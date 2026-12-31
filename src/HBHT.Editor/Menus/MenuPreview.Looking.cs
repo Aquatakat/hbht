@@ -177,16 +177,22 @@ public partial class MenuPreview
 
     /// <summary>What's shown, to change it from, or null where there's nothing.</summary>
     /// <param name="beneath">The menu as it is without the mod.</param>
-    internal MenuSight? See(MenuRecord? beneath) =>
-        _shown is { } shown && _view is not null ? new(shown.Plugins, shown.Menu, beneath, shown.Style, shown.Sample, (Screen.CanvasSize.X, Screen.CanvasSize.Y), Prompts) : null;
+    /// <param name="scrolled">Where its lists are, or null for where they're shown.</param>
+    internal MenuSight? See(MenuRecord? beneath, IReadOnlyList<MenuScrolled>? scrolled = null) =>
+        _shown is { } shown && _view is not null ? new(shown.Plugins, shown.Menu, beneath, shown.Style, shown.Sample, (Screen.CanvasSize.X, Screen.CanvasSize.Y), Prompts, scrolled ?? _view.Menu.ScrolledTo()) : null;
+
+    /// <summary>Where its lists are.</summary>
+    /// <param name="row">The row that's to stay where it is, or −1.</param>
+    internal IReadOnlyList<MenuScrolled> ScrolledTo(int row) => _view?.Menu.ScrolledTo(row) ?? [];
 
     /// <summary>Which of the made-up values it shows, whose change is one of where things are.</summary>
     internal int Version => _shown?.Sample.Version ?? 0;
 
     /// <summary>Shows the menu as it would be, until it's shown by its record again.</summary>
-    internal void Try(MenuRecord menu)
+    /// <param name="scrolled">Where its lists are to be, or null for where they are.</param>
+    internal void Try(MenuRecord menu, IReadOnlyList<MenuScrolled>? scrolled = null)
     {
-        _view?.Reshape(menu);
+        _view?.Reshape(menu, scrolled);
         Tell();
     }
 

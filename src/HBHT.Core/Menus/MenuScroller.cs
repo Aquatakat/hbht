@@ -2,6 +2,9 @@ using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Menus;
 
+/// <summary>Where a list that scrolls is, for another run of its menu to have it there: which of its rows is how far down from the top of what's in sight, and the row the cursor was on.</summary>
+public readonly record struct MenuScrolled(string Element, string List, int Row, int Down, int Cursor);
+
 /// <summary>
 /// A list that scrolls (docs/systems/menus.md#a-list-that-scrolls): how tall each of its rows is, which of them are in sight, and the way there. It lasts from one layout to the next, and it's the view's, as the
 /// core knows only which row the cursor is on.
@@ -24,6 +27,8 @@ internal sealed class MenuScroller(string list, MenuScroll scroll, MenuEase ease
     private int _gap, _window, _cursor;
     // The row the cursor was on as the wheel or the pointer moved it: until it's on another, the view stays where they left it.
     private int? _heldAt;
+    // Where it's to be once its rows are measured, by one of them.
+    private MenuScrolled? _stays;
     // Each way it's still on: how far off that was as it set out, and when. They add up.
     private readonly List<(float Off, int From)> _ways = [];
 
@@ -86,6 +91,11 @@ internal sealed class MenuScroller(string list, MenuScroll scroll, MenuEase ease
     public void Settle(int window, int cursor, bool isAtOnce, int from)
     {
         (_window, _cursor) = (window, cursor);
+        if (_stays is { } there)
+        {
+            (Target, _heldAt, _stays) = (there.Row < Count ? _rows[there.Row].Top - there.Down : 0, there.Cursor, null);
+            Target = Math.Clamp(Target, 0, Furthest);
+        }
         if (cursor != _heldAt)
             _heldAt = null;
         var to = _heldAt is null && cursor >= 0 && cursor < Count ? For(cursor) : Target;
@@ -93,6 +103,16 @@ internal sealed class MenuScroller(string list, MenuScroll scroll, MenuEase ease
         if (isAtOnce)
             _ways.Clear();
         ShowFrom(from);
+    }
+
+    /// <summary>Has it be where another was, until the cursor goes to another row.</summary>
+    public void StayAt(MenuScrolled there) => _stays = there;
+
+    /// <summary>Where it is, or is going, by a row that's in sight there, or by the first that is.</summary>
+    public MenuScrolled Now(string element, int row)
+    {
+        row = row >= 0 && row < Count && _rows[row].Top < Target + _window && _rows[row].Top + _rows[row].Height > Target ? row : Math.Min(After(Target), Count - 1);
+        return new(element, list, row, _rows[row].Top - Target, _cursor);
     }
 
     /// <summary>Where the view starts so that a row is where it's to be kept.</summary>

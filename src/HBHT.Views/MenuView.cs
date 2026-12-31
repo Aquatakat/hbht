@@ -94,9 +94,10 @@ public partial class MenuView : Control
     }
 
     /// <summary>Shows it as another record of the same kind has it, from where it was (<see cref="MenuRun.Reshape"/>).</summary>
-    public void Reshape(MenuRecord menu)
+    /// <param name="scrolled">Where its lists are to be, or null for where they are.</param>
+    public void Reshape(MenuRecord menu, IReadOnlyList<MenuScrolled>? scrolled = null)
     {
-        Menu.Reshape(menu);
+        Menu.Reshape(menu, scrolled);
         Settle();
         Fit();
         QueueRedraw();

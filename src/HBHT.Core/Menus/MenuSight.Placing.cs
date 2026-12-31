@@ -129,7 +129,7 @@ public sealed partial class MenuSight
             var parent = menu.Elements.GetValueOrDefault(inside)?.Parent;
             if (parent is null || !menu.Elements.TryGetValue(parent, out var holder))
                 return null;
-            if (holder.Stack is null || holder.Rows is not null)
+            if (StackIn(MenuParts.RoomOf(plugins, holder)) is null)
                 return Put(name, row, parent, In(parent).ToList().IndexOf(inside) + 1).Touch;
             inside = parent;
         }
@@ -152,8 +152,9 @@ public sealed partial class MenuSight
             return new(null, why);
         var elements = Ordered(name, parent, others, before);
         var now = elements.GetValueOrDefault(name, e) with { Parent = parent };
-        var holder = parent is null ? null : menu.Elements[parent];
-        var way = holder is { Stack: { } stack, Rows: null } ? stack : (MenuStack?)null;
+        // What it's really in, which for one that holds a part is the part's slot.
+        var holder = parent is null ? null : MenuParts.RoomOf(plugins, menu.Elements[parent]);
+        var way = StackIn(holder);
         var among = before == 0 ? others.Count == 0 ? "" : $", before {others[0]}" : $", after {others[before - 1]}";
         if (isSame)
         {
@@ -163,20 +164,20 @@ public sealed partial class MenuSight
                 : $"{name} goes{(among.Length == 0 ? " where it is" : among[1..])}.");
         }
 
-        var says = new List<string> { $"{name} goes in {parent}{among}." };
+        var says = new List<string> { parent is null ? $"{name} goes in nothing else{among}." : StackerOf(parent) is var into && into == parent ? $"{name} goes in {parent}{among}." : $"{name} goes in the slot of {into}{among}." };
         var start = PlaceOf(name, row);
         if (way is { } its)
         {
             now = now with { At = null, Pivot = null, X = Kept(e.X), Y = Kept(e.Y) };
-            says.Add($"{parent} puts what's in it {(its == MenuStack.Row ? "side by side" : "one under another")}, so it takes its turn there{(StackOf(e) is null && (e.At, e.Pivot, e.X, e.Y) != default ? ", and the place it had is let go of" : "")}.");
+            says.Add($"{Began(StackerOf(parent!))} puts what's in it {(its == MenuStack.Row ? "side by side" : "one under another")}, so it takes its turn there{(StackOf(e) is null && (e.At, e.Pivot, e.X, e.Y) != default ? ", and the place it had is let go of" : "")}.");
         }
         now = Settled(now, true);
         now = Settled(now, false);
         elements[name] = now;
-        var touch = new MenuTouch($"Put {name} in {parent}", elements);
+        var touch = new MenuTouch(parent is null ? $"Take {name} out of {e.Parent}" : $"Put {name} in {parent}", elements);
         var there = Find(Laid(touch.On(menu)), name, row);
         if (way is null && (start is null || there is null))
-            says.Add($"It isn't there in what's shown, so its place is by the same numbers as before, in {parent}.");
+            says.Add($"It isn't there in what's shown, so its place is by the same numbers as before{(parent is null ? "" : $", in {parent}")}.");
         else if (way is null)
         {
             now = Moved(now, name, start!.Box.Left - there!.Box.Left, start.Box.Top - there.Box.Top);
@@ -203,7 +204,7 @@ public sealed partial class MenuSight
             if (start is null || kind is not (MenuSizeKind.Share or MenuSizeKind.Fill) || holder is null || HasRoom(holder, isAcross) || kind == MenuSizeKind.Fill && isAlong)
                 return of;
             var large = isAcross ? start.Box.Right - start.Box.Left : start.Box.Bottom - start.Box.Top;
-            says.Add($"{parent} is as {(isAcross ? "wide" : "tall")} as what's in it, so {name}'s {(isAcross ? "width" : "height")} is {large} from now on, and not {(kind == MenuSizeKind.Fill ? "all there is" : "a share")}.");
+            says.Add($"{Began(StackerOf(parent!))} is as {(isAcross ? "wide" : "tall")} as what's in it, so {name}'s {(isAcross ? "width" : "height")} is {large} from now on, and not {(kind == MenuSizeKind.Fill ? "all there is" : "a share")}.");
             return isAcross ? of with { Width = MenuSize.Pixels(large) } : of with { Height = MenuSize.Pixels(large) };
         }
     }
@@ -220,10 +221,15 @@ public sealed partial class MenuSight
     {
         if (menu.Styles?.Values.Any(s => s?.Root == name) == true)
             return $"{name} is what the menu shows, with all that's in it, so it's on the screen itself.";
+        // A part that's in no style shows all of its elements.
+        if (parent is null && menu.Kind == MenuKind.Part && menu.Styles is not { Count: > 0 })
+            return null;
         if (parent is null)
             return $"Only what a style names as its root is shown on the screen itself, so {name} would be nowhere. Put it in one of the others.";
         if (!menu.Elements.ContainsKey(parent))
             return $"There's no {parent}.";
+        if (MenuParts.In(plugins, menu.Elements[parent]) is { } part && MenuParts.SlotOf(part) is null)
+            return $"{parent} holds the part {part.Label ?? part.Id.ToString()}, which has no slot for anything to go in. Put {name} beside {parent}.";
         var above = 0;
         for (var at = parent; at is not null; at = menu.Elements.GetValueOrDefault(at)?.Parent)
         {
@@ -241,6 +247,10 @@ public sealed partial class MenuSight
                 return $"{list} draws a row for each of a list, and {other} is a list too, which can't be in another's row.";
             if (inside.FirstOrDefault(i => menu.Elements[i.Name].Map is not null).Name is { } map)
                 return $"{list} draws a row for each of a list, and there's one minimap, which is {map}'s.";
+            if (inside.FirstOrDefault(i => menu.Elements[i.Name].Scene is not null).Name is { } scene)
+                return $"{list} draws a row for each of a list, and {scene} shows a 3D scene, which can't be in one.";
+            if (inside.FirstOrDefault(i => menu.Elements[i.Name].Screen is not null).Name is { } shown)
+                return $"{list} draws a row for each of a list, and {shown} shows one of the game's screens, which there's one of.";
         }
         return null;
     }

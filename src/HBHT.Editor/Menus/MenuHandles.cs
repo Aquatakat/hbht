@@ -27,6 +27,8 @@ internal sealed class MenuHandles(MenuPreview preview)
     private MenuDrag? _drag;
     private (Vector2 At, MenuGrip? Grip)? _pressed;
     private Vector2 _pointer;
+    // Where the menu's lists were as something was taken hold of, by the row that it's in, which stays there whatever becomes of its size.
+    private IReadOnlyList<MenuScrolled> _scrolled = [];
     // How far the arrows have moved it since the first of them was pressed.
     private Vector2I _nudged;
     private MenuTouch? _nudge;
@@ -39,6 +41,9 @@ internal sealed class MenuHandles(MenuPreview preview)
 
     /// <summary>Which row of a list the picked element was taken hold of in, or −1.</summary>
     public int Row { get; set; } = -1;
+
+    /// <summary>Why what's picked can't be changed here, as it's in a part that this menu holds, or null for one of its own.</summary>
+    public string? Inside { get; set; }
 
     /// <summary>Whether what's dragged is brought to the lines near it, unless Alt is held.</summary>
     public bool Snaps { get; set; } = true;
@@ -75,6 +80,21 @@ internal sealed class MenuHandles(MenuPreview preview)
         return sight;
     }
 
+    /// <summary>Has all that moves by itself or was on its way somewhere be still, and the menu as it is then to be changed from.</summary>
+    private void Still()
+    {
+        preview.IsStill = true;
+        _scrolled = preview.ScrolledTo(Row);
+        _sight = preview.See(Beneath, _scrolled);
+        _of = _sight?.Menu;
+        if (_of is not { } menu)
+            return;
+        // Which is forgotten as the menu's shown again.
+        var sight = _sight;
+        preview.Try(menu, _scrolled);
+        _sight = sight;
+    }
+
     /// <summary>The menu, what's in it or where it all is has changed. What's held is let go of with nothing done.</summary>
     public void Forget()
     {
@@ -92,7 +112,7 @@ internal sealed class MenuHandles(MenuPreview preview)
         if (wasBusy)
             Told?.Invoke(null);
         if (wasBusy && _of is { } was)
-            preview.Try(was);
+            preview.Try(was, _scrolled);
         _sight = null;
         preview.Redraw();
     }
@@ -137,6 +157,9 @@ internal sealed class MenuHandles(MenuPreview preview)
         preview.TakeKeys();
         _pointer = at;
         _pressed = (at, preview.CanPick ? GripAt(at) : null);
+        // What's about to be dragged doesn't go off from under the pointer.
+        if (_pressed is { Grip: not null } && WhyNot is null)
+            preview.IsStill = true;
     }
 
     private bool Move(InputEventMouseMotion motion)
@@ -154,6 +177,11 @@ internal sealed class MenuHandles(MenuPreview preview)
         }
         if (pressed.At.DistanceTo(motion.Position) <= Holds)
             return true;
+        if (pressed.Grip is null && Inside is { } inside && Frame?.HasPoint(pressed.At) == true)
+        {
+            Refuse(inside);
+            return true;
+        }
         if (pressed.Grip is not { } grip)
         {
             // Where there's nothing to take hold of, it's the menu that's dragged about.
@@ -175,9 +203,9 @@ internal sealed class MenuHandles(MenuPreview preview)
             return;
         }
         _sight = Fresh();
-        if (Hold is not { } hold || _sight is not { } sight)
+        if (Hold is not { } hold)
         {
-            _pressed = null;
+            Refuse(null);
             return;
         }
         if (grip.Kind == MenuGripKind.Side && hold.WhyNot(grip.Sides) is { } still)
@@ -190,25 +218,29 @@ internal sealed class MenuHandles(MenuPreview preview)
             Refuse($"{across} {down}");
             return;
         }
-        preview.IsStill = true;
+        // Where it was as it was pressed, wherever settling it has it go.
         var from = preview.On(at);
+        Still();
+        if (_sight is not { } sight)
+            return;
         _drag = new MenuDrag(sight, Picked!, Row, grip, from.X, from.Y, OnlyStop);
         // One way only is worth a word.
         Told?.Invoke(grip.Kind == MenuGripKind.Move ? hold.Across ?? hold.Down ?? (hold.Says.Length > 0 ? hold.Says : null) : null);
     }
 
-    private void Refuse(string why)
+    private void Refuse(string? why)
     {
         _pressed = null;
+        preview.IsStill = false;
         Told?.Invoke(why);
     }
 
     private void Drag(Vector2 at, bool isFree)
     {
         var on = preview.On(at);
-        if (!_drag!.To(on.X, on.Y, Snaps && !isFree, Near / preview.PixelsAUnit))
+        if (!_drag!.To(on.X, on.Y, Snaps && !isFree, Near / preview.PixelsAUnit, Place?.Carried ?? default))
             return;
-        preview.Try(_drag.Touch.On(_sight!.Menu));
+        preview.Try(_drag.Touch.On(_sight!.Menu), _scrolled);
         if (_drag.Grip.Kind == MenuGripKind.Turn)
             Told?.Invoke(_drag.Says);
     }
@@ -230,6 +262,7 @@ internal sealed class MenuHandles(MenuPreview preview)
         }
         var wasPressed = _pressed is { } pressed && pressed.At.DistanceTo(at) <= Holds;
         _pressed = null;
+        preview.IsStill = false;
         if (wasPressed && preview.CanPick)
             preview.Click(at);
     }
@@ -242,7 +275,7 @@ internal sealed class MenuHandles(MenuPreview preview)
         Done?.Invoke(touch);
         // One that was refused, or came to nothing, is as it was.
         if (preview.See(Beneath)?.Menu == was && was is not null)
-            preview.Try(was);
+            preview.Try(was, _scrolled);
         preview.Redraw();
     }
 
@@ -253,6 +286,11 @@ internal sealed class MenuHandles(MenuPreview preview)
         if (WhyNot is { } why)
         {
             Told?.Invoke(why);
+            return;
+        }
+        if (Inside is { } inside)
+        {
+            Told?.Invoke(inside);
             return;
         }
         if (_nudge is null)
@@ -276,10 +314,13 @@ internal sealed class MenuHandles(MenuPreview preview)
             return;
         }
         if (_nudge is null)
-            preview.IsStill = true;
+        {
+            Still();
+            sight = _sight!;
+        }
         _nudged += by;
         _nudge = sight.Move(name, Row, _nudged.X, _nudged.Y, OnlyStop);
-        preview.Try(_nudge.On(sight.Menu));
+        preview.Try(_nudge.On(sight.Menu), _scrolled);
         Told?.Invoke(MenuDrag.Way(_nudged.X, _nudged.Y));
     }
 
@@ -380,7 +421,8 @@ internal sealed class MenuHandles(MenuPreview preview)
 
     private IEnumerable<Rect2> Gaps(MenuElement e, MenuPlace place)
     {
-        if (e.Stack is not { } stack || preview.Shown is not { } menu)
+        // What a part has in it is spaced by the part.
+        if (e.Stack is not { } stack || e.Menu is not null || preview.Shown is not { } menu)
             yield break;
         // A list's rows are what's in it; anything else has them each once.
         var inIt = e.Rows is null ? preview.Places.Where(p => p.Row == place.Row && menu.Elements.GetValueOrDefault(p.Element)?.Parent == Picked).Select(p => p.Box).ToList()
@@ -467,8 +509,10 @@ internal sealed class MenuHandles(MenuPreview preview)
         }
         foreach (var guide in _drag?.Guides ?? [])
         {
+            // Drawn where what it's in is now, as a list that has scrolled has its rows elsewhere than they're laid out.
+            var off = new Vector2(place.Carried.X, place.Carried.Y);
             var (from, to) = guide.IsDown ? (new Vector2(guide.At, guide.From), new Vector2(guide.At, guide.To)) : (new Vector2(guide.From, guide.At), new Vector2(guide.To, guide.At));
-            over.DrawLine(preview.Here(from), preview.Here(to), Guide, 1);
+            over.DrawLine(preview.Here(from + off), preview.Here(to + off), Guide, 1);
         }
         Write(over, place);
     }

@@ -161,6 +161,9 @@ internal static class MenuLayout
         public MenuChanger? Changer;
         public Scrolling? Scrolling;
 
+        /// <summary>What cuts off what's in it, where that has to be worked out as it moves.</summary>
+        public MenuClip? Cut;
+
         /// <summary>What a press on it asks for, and the list whose row it's in.</summary>
         public MenuCommandInfo? Command;
         public string? List;
@@ -204,7 +207,7 @@ internal static class MenuLayout
         Collect(screen, 1, null, null, null, laid);
         laid.CopyScenes();
         if (laid.Places is not null)
-            Note(screen, null, true, null, laid.Places);
+            Note(screen, null, true, null, null, laid.Places);
 
         // Where each is in what it's in, whose own moves are its own.
         static void Place(MenuMover mover, Node node, Node holder)
@@ -302,7 +305,10 @@ internal static class MenuLayout
     public static bool IsWhole(MenuPlan plan, MenuPlan.Part part, IMenuModel model) => ScopeOf(plan, model).Is(part.Element.Map?.Whole);
 
     /// <summary>What names mean in a menu's own elements. A part that's looked at by itself is told nothing.</summary>
-    private static MenuScope ScopeOf(MenuPlan plan, IMenuModel model) => new(model, plan.Model, Held: plan.Menu.Kind == MenuKind.Part ? new MenuHeld(plan.Menu, plan.Model, null) : null);
+    private static MenuScope ScopeOf(MenuPlan plan, IMenuModel model) => ScopeOf(plan.Menu, plan.Model, model);
+
+    /// <param name="known">What's known in the menu (<see cref="MenuModels.For"/>).</param>
+    internal static MenuScope ScopeOf(MenuRecord menu, MenuModel known, IMenuModel model) => new(model, known, Held: menu.Kind == MenuKind.Part ? new MenuHeld(menu, known, null) : null);
 
     private static void Fill(Node node, List<MenuPlan.Part> parts, MenuScope scope, (Func<RecordId, (int Width, int Height)> ImageSize, ButtonPrompts Prompts, PluginSet Plugins) from, float scale, MenuMover? above, Laid laid)
     {
@@ -797,7 +803,7 @@ internal static class MenuLayout
             if (laid.Movers.Count > 0 || laid.HasSides)
             {
                 within = within.Value with { Moved = new MenuClip(edges, mover, node.Mover is not null, clip?.Moved, node.Sides) };
-                laid.Clips.Add(within.Value.Moved!);
+                laid.Clips.Add(node.Cut = within.Value.Moved!);
             }
         }
         if (node.Part is { } part)
@@ -829,14 +835,14 @@ internal static class MenuLayout
     }
 
     /// <summary>Notes where everything is, each after what it's in and what's drawn before it.</summary>
-    private static void Note(Node node, Node? holder, bool isSeen, MenuMover? above, List<MenuPlace> places)
+    private static void Note(Node node, Node? holder, bool isSeen, MenuMover? above, MenuClip? cut, List<MenuPlace> places)
     {
         isSeen &= node.Opacity > 0;
         var mover = node.Mover ?? above;
         if (node.Part is { } part)
-            places.Add(new MenuPlace(part.Name, node.Row, BoxOf(node), isSeen) { Mover = mover, MovesItself = node.Mover is not null, Room = InsideOf(holder!) });
+            places.Add(new MenuPlace(part.Name, node.Row, BoxOf(node), isSeen) { Mover = mover, MovesItself = node.Mover is not null, Room = InsideOf(holder!), Cut = cut });
         foreach (var child in node.In)
-            Note(child, node, isSeen, node.Scrolling?.Mover ?? mover, places);
+            Note(child, node, isSeen, node.Scrolling?.Mover ?? mover, node.Cut ?? cut, places);
     }
 
     /// <summary>Where what's in a node is placed: within its padding.</summary>

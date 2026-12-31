@@ -14,6 +14,18 @@ public sealed record MenuPlace(string Element, int Row, ScreenRect Box, bool IsS
     internal MenuMover? Mover { get; init; }
     internal bool MovesItself { get; init; }
 
+    /// <summary>What it's cut off by as its list scrolls, or by the edges of what it's in where those can move, or null.</summary>
+    internal MenuClip? Cut { get; init; }
+
+    /// <summary>How far from where that's laid out what it's in is drawn, as a list that has scrolled has its rows elsewhere, right and down.</summary>
+    public (float X, float Y) Carried => (MovesItself ? Mover?.Above : Mover) is { } by ? (by.Dx, by.Dy) : (0, 0);
+
+    /// <summary>What of it is in sight, whatever it's cut off by, or null for nothing.</summary>
+    public ScreenRect? InSight => Cut?.Now is not { } cut ? Box : MenuRect.Of(Box).Within(cut) is { Width: > 0, Height: > 0 } its ? new((int)MathF.Round(its.Left), (int)MathF.Round(its.Top), (int)MathF.Round(its.Right), (int)MathF.Round(its.Bottom)) : null;
+
+    /// <summary>Whether a point is on it where it can be seen, whatever it's cut off by.</summary>
+    internal bool IsAt(float x, float y) => x >= Box.Left && x < Box.Right && y >= Box.Top && y < Box.Bottom && (Cut?.Now is not { } cut || x >= cut.Left && x < cut.Right && y >= cut.Top && y < cut.Bottom);
+
     /// <summary>The room it's placed in, as it's laid out: what it's in, within its padding, or the row of a list.</summary>
     internal ScreenRect Room { get; init; }
 }
@@ -86,7 +98,7 @@ public static class MenuOutline
     }
 }
 
-/// <summary>Which element a click on a menu is for. A click where the last one was goes to what's behind it.</summary>
+/// <summary>Which element a click on a menu is for. A click where the last one was goes to what's behind it. An element that holds a part is before what's in that, which another menu has.</summary>
 public sealed class MenuPicker
 {
     // How far apart two clicks in one place are, in the menus' pixels.
@@ -102,9 +114,22 @@ public sealed class MenuPicker
         // Where the first was, so that many small steps aren't all one place.
         if (!isAgain)
             _last = (x, y);
-        var under = places.Where(p => x >= p.Box.Left && x < p.Box.Right && y >= p.Box.Top && y < p.Box.Bottom).Reverse().OrderByDescending(p => p.IsSeen).DistinctBy(p => p.Element).ToList();
+        var under = places.Where(p => p.IsAt(x, y)).Reverse().OrderByDescending(p => p.IsSeen).DistinctBy(p => p.Element).ToList();
         if (under.Count == 0)
             return null;
+        for (var i = 0; i < under.Count; i++)
+        {
+            // From the outermost of those that hold it in, so that each comes to be before the next.
+            for (var dot = under[i].Element.IndexOf('.'); dot > 0; dot = under[i].Element.IndexOf('.', dot + 1))
+            {
+                if (under.FindIndex(i + 1, p => p.Element.Length == dot && under[i].Element.StartsWith(p.Element, StringComparison.Ordinal)) is > 0 and var holder)
+                {
+                    var its = under[holder];
+                    under.RemoveAt(holder);
+                    under.Insert(i++, its);
+                }
+            }
+        }
         return under[isAgain ? (under.FindIndex(p => p.Element == picked) + 1) % under.Count : 0];
     }
 }

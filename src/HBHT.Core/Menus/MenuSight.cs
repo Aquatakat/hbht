@@ -63,7 +63,9 @@ public sealed record MenuGrasp(string? Across, string? Down, string? Wide, strin
 /// </summary>
 /// <param name="beneath">The menu as it is without the mod, whose numbers are gone back to where they do, or null for one of the mod's own.</param>
 /// <param name="screen">How large its screen is, in its units.</param>
-public sealed partial class MenuSight(PluginSet plugins, MenuRecord menu, MenuRecord? beneath, MenuStyleRecord style, IMenuModel model, (int Width, int Height) screen, ButtonPrompts? prompts = null)
+/// <param name="scrolled">Where its lists that scroll are, or null for at their cursors.</param>
+public sealed partial class MenuSight(PluginSet plugins, MenuRecord menu, MenuRecord? beneath, MenuStyleRecord style, IMenuModel model, (int Width, int Height) screen, ButtonPrompts? prompts = null,
+    IReadOnlyList<MenuScrolled>? scrolled = null)
 {
     private const MenuSide Everywhere = MenuSide.Left | MenuSide.Top | MenuSide.Right | MenuSide.Bottom;
 
@@ -74,16 +76,22 @@ public sealed partial class MenuSight(PluginSet plugins, MenuRecord menu, MenuRe
     /// <summary>Where every element is laid out.</summary>
     public IReadOnlyList<MenuPlace> Places => _places ??= Laid(menu);
 
+    // What names mean in the menu, with whether its lists have more than is in sight.
+    private MenuScope Scope => field ??= MenuLayout.ScopeOf(menu, MenuModels.For(menu, model.Declared), model) with { Scrollers = Run(menu).Scrollers };
+
     /// <summary>How many times it has been laid out, to see where something goes.</summary>
     internal int Layouts { get; private set; }
 
-    private IReadOnlyList<MenuPlace> Laid(MenuRecord of)
+    private IReadOnlyList<MenuPlace> Laid(MenuRecord of) => Run(of).LaidPlaces;
+
+    private MenuRun Run(MenuRecord of)
     {
         Layouts++;
         var run = new MenuRun(plugins, model, of, style, keepsPlaces: true, prompts);
+        run.ScrollTo(scrolled ?? []);
         run.Resize(screen.Width, screen.Height);
         run.Update();
-        return run.LaidPlaces;
+        return run;
     }
 
     /// <summary>Where an element is: in the row that's asked for, or in the first it's in, or null where it isn't there.</summary>
@@ -109,8 +117,16 @@ public sealed partial class MenuSight(PluginSet plugins, MenuRecord menu, MenuRe
 
     private MenuElement? Holder(MenuElement e) => e.Parent is { } parent ? menu.Elements.GetValueOrDefault(parent) : null;
 
+    /// <summary>What an element is placed in: what it's in, or where that holds a part, the part's slot.</summary>
+    private MenuElement? Around(MenuElement e) => MenuParts.RoomOf(plugins, Holder(e));
+
     /// <summary>Which way the stack goes that places an element, or null where none does. A list's rows are stacked, and what's in one of them isn't.</summary>
-    private MenuStack? StackOf(MenuElement e) => Holder(e) is { Stack: { } way, Rows: null } ? way : null;
+    private MenuStack? StackOf(MenuElement e) => StackIn(Around(e));
+
+    private static MenuStack? StackIn(MenuElement? room) => room is { Stack: { } way, Rows: null } ? way : null;
+
+    /// <summary>What to call what stacks the things in an element: that, or the part it holds.</summary>
+    private string StackerOf(string name) => MenuParts.In(plugins, menu.Elements.GetValueOrDefault(name)) is { } part && MenuParts.SlotOf(part) is not null ? $"the part in {name}" : name;
 
     // ---- What can be done ----------------------------------------------------------------------------------------------------
 
@@ -147,7 +163,7 @@ public sealed partial class MenuSight(PluginSet plugins, MenuRecord menu, MenuRe
         var (wide, tall) = (Size(true), Size(false));
         if (place is not null && (wide is not null || tall is not null))
             says.Clear();
-        var sides = stack is null ? Everywhere : SidesIn(Holder(e)!.Align ?? default);
+        var sides = stack is null ? Everywhere : SidesIn(Around(e)!.Align ?? default);
         if (stack is not null && OutOf(name, row) is { } outside)
             offers.Add(new($"Take it out of {e.Parent}", outside.Says, outside));
         return new MenuGrasp(x, y, wide, tall, sides, stack, string.Join(" ", says), offers)
@@ -187,15 +203,13 @@ public sealed partial class MenuSight(PluginSet plugins, MenuRecord menu, MenuRe
     /// <summary>What a name stands for where an element is, in one row of the list it's in.</summary>
     private object? ValueOf(MenuElement e, string bind, int row)
     {
-        var known = MenuModels.Of(menu.Kind);
         for (var (at, left) = (Holder(e), MenuRecord.MostDeep); at is not null && left > 0; at = Holder(at), left--)
         {
             if (at.Rows is not { } rows || !bind.StartsWith(rows.As + ".", StringComparison.Ordinal))
                 continue;
-            var own = bind[(rows.As.Length + 1)..];
-            return known.List(rows.Bind) is { } list && list.Values.Any(v => v.Name == own) && model.Rows(list.Name) > Math.Max(row, 0) ? model.Value(list.Name, Math.Max(row, 0), own) : null;
+            return Scope.Known.List(rows.Bind) is { } list && model.Rows(list.Name) > Math.Max(row, 0) ? (Scope with { List = list, As = rows.As, Row = Math.Max(row, 0) })[bind] : null;
         }
-        return known.Value(bind) is null ? null : model.Value(bind);
+        return Scope[bind];
     }
 
     private int Whole(MenuElement e, MenuValue<int> value, int row) =>
@@ -373,7 +387,7 @@ public sealed partial class MenuSight(PluginSet plugins, MenuRecord menu, MenuRe
     public string? WhyNoPoints(string name)
     {
         var e = menu.Elements[name];
-        return StackOf(e) is not null ? $"{e.Parent} is a stack, which places what's in it by its align."
+        return StackOf(e) is not null ? $"{Began(StackerOf(e.Parent!))} is a stack, which places what's in it by its align."
             : HoldOf(name) is var hold && (hold.Across ?? hold.Down) is { } why ? why : null;
     }
 
@@ -398,6 +412,9 @@ public sealed partial class MenuSight(PluginSet plugins, MenuRecord menu, MenuRe
     /// <summary>Has a stack line what's in it up elsewhere.</summary>
     public MenuTouch Align(string name, Vector2 to) =>
         One($"Line up what's in {name}", name, menu.Elements[name] with { Align = to == default && beneath?.Elements.GetValueOrDefault(name)?.Align is null ? null : to });
+
+    /// <summary>Some words as a sentence begins, but for an element's name, which is as it's written.</summary>
+    private static string Began(string words) => words.StartsWith("the ", StringComparison.Ordinal) ? "T" + words[1..] : words;
 
     /// <summary>One of the nine points, in words: "top left", "middle", "bottom".</summary>
     public static string WordsOf(Vector2 point)

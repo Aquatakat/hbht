@@ -15,6 +15,20 @@ public static class MenuParts
     /// <summary>What everything in an element is really in: the element, or where that holds a part, the part's slot.</summary>
     public static MenuElement? RoomOf(PluginSet plugins, MenuElement? holder) => In(plugins, holder) is { } part && SlotOf(part) is { } slot ? slot : holder;
 
+    /// <summary>What's called <c>card.title</c> in a menu, which is an element of a part that one of its own holds, or of a part in that. Null for one of the menu's own, or for none.</summary>
+    /// <returns>The part that has it, what it's called there, and the element of the menu's own that holds it all.</returns>
+    public static (MenuRecord Part, string Element, string Holder)? Within(PluginSet plugins, MenuRecord menu, string name)
+    {
+        var (names, of) = (name.Split('.'), menu);
+        foreach (var holder in names[..^1])
+        {
+            if (In(plugins, of.Elements.GetValueOrDefault(holder)) is not { } part)
+                return null;
+            of = part;
+        }
+        return names.Length > 1 && of.Elements.ContainsKey(names[^1]) ? (of, names[^1], names[0]) : null;
+    }
+
     /// <summary>Whether what a part is told by a name is a length, in the units of the menu that holds it, as it's a place or a size in the part just as it is.</summary>
     public static bool IsLength(PluginSet plugins, MenuRecord part, string parameter) => IsLength(plugins, part, parameter, MenuRecord.MostDeep);
 

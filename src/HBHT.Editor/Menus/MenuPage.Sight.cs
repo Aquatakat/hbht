@@ -97,7 +97,7 @@ public partial class MenuPage
         more.AddItem("Paste  Ctrl+V", (int)More.Paste);
         _what.AboutToPopup += () =>
         {
-            var (picked, can) = (Preview.Picked is not null, _fields.CanChange);
+            var (picked, can) = (Own is not null, _fields.CanChange);
             foreach (var (which, isOff) in new[] { (More.Rename, !picked || !can), (More.Duplicate, !picked || !can), (More.Copy, !picked), (More.Paste, _copied is null || !can) })
                 more.SetItemDisabled(more.GetItemIndex((int)which), isOff);
         };
@@ -159,8 +159,29 @@ public partial class MenuPage
             button.Pressed += () => Make(offer.Touch);
             _offers.AddChild(button);
         }
+        // What a part has in it is changed in the part's own menu, for all that hold it.
+        var part = Held?.Part ?? MenuParts.In(State.Plugins, _menu?.Elements.GetValueOrDefault(picked ?? ""));
+        _hand.Inside = Held is { } held ? InWords(held) : null;
+        if (part is not null)
+        {
+            var open = new Button { Text = "Open its menu", TooltipText = $"Go to \"{NameOf(part)}\". What you change there changes in every menu that holds it.", FocusMode = FocusModeEnum.None };
+            var to = Held?.Element;
+            open.Pressed += () =>
+            {
+                if (to is null)
+                    Tab.Open(part.Id);
+                else
+                    Tab.OpenAt(part.Id, Elements.Entry(to).Text);
+            };
+            _offers.AddChild(open);
+        }
         Note(null);
     }
+
+    private static string NameOf(MenuRecord part) => part.Label is { Length: > 0 } label ? label : part.Id.ToString();
+
+    private static string InWords((MenuRecord Part, string Element, string Holder) held) =>
+        $"{held.Element} is in \"{NameOf(held.Part)}\", a part that {held.Holder} holds. Change it in the part's own menu, for all that hold it.";
 
     /// <summary>Another element is picked, which is moved as things of its kind are.</summary>
     private void Unhand(string? element)
@@ -175,7 +196,7 @@ public partial class MenuPage
     {
         _note = text;
         // What there is to know of what's picked, where there's nothing newer to say.
-        _why.Text = text ?? (Preview.Picked is not null && IsMenu ? _hand.WhyNot is { } why && _menu is not null ? why : _hand.IsBusy ? "" : _hand.Hold?.Says ?? "" : "");
+        _why.Text = text ?? (Preview.Picked is not null && IsMenu ? _hand.WhyNot is { } why && _menu is not null ? why : _hand.IsBusy ? "" : _hand.Inside ?? _hand.Hold?.Says ?? "" : "");
     }
 
     private void SayWhere()
@@ -196,7 +217,7 @@ public partial class MenuPage
 
     private void Gesture(Func<MenuSight, string, MenuTouch> gesture)
     {
-        if (_hand.Sight is { } sight && Preview.Picked is { } picked)
+        if (_hand.Sight is { } sight && Own is { } picked)
             Make(gesture(sight, picked));
     }
 
@@ -212,7 +233,7 @@ public partial class MenuPage
 
     private void TakeOut()
     {
-        if (Preview.Picked is { } picked && _fields.CanChange)
+        if (Own is { } picked && _fields.CanChange)
         {
             Change($"Take out {picked}", json =>
             {
@@ -226,7 +247,7 @@ public partial class MenuPage
     {
         if (_menu is null || !IsMenu || more != More.Copy && !_fields.CanChange)
             return;
-        var picked = Preview.Picked;
+        var picked = more == More.Paste ? Own ?? Held?.Holder : Own;
         switch (more)
         {
             case More.Rename when picked is not null:
@@ -299,7 +320,7 @@ public partial class MenuPage
                 _snaps.ButtonPressed = !_snaps.ButtonPressed;
                 return true;
             case Key.Escape when Preview.HasKeys && Preview.Picked is not null:
-                Pick(_menu.Elements.GetValueOrDefault(Preview.Picked)?.Parent);
+                Pick(Held is { } held ? held.Holder : _menu.Elements.GetValueOrDefault(Preview.Picked)?.Parent);
                 return true;
             default:
                 return false;

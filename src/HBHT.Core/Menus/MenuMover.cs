@@ -66,6 +66,9 @@ internal sealed class MenuMover(MenuPlan.Part part, int row, MenuMover? above, o
     /// <summary>Whether all it's in is new, so that it has nowhere to come from.</summary>
     public bool IsNew { get; init; }
 
+    /// <summary>The nearest it's in, which it goes with, or null for none.</summary>
+    public MenuMover? Above => _above;
+
     /// <summary>Whether it's the same element as another, in the same row.</summary>
     public bool IsOf(MenuMover other) => scroller is null && !other.IsScroll && ReferenceEquals(part, other.Part) && IsSameRow(row, key, other.Row, other.Key);
     private object? Key => key;

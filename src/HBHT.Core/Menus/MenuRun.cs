@@ -112,13 +112,26 @@ public sealed class MenuRun
     }
 
     /// <summary>Has it be another record of the same kind from its next <see cref="Update"/>, as one that's being changed by hand is at every step. It goes on fading and pulsing from where it was, and nothing glides there.</summary>
-    public void Reshape(MenuRecord menu)
+    /// <param name="scrolled">Where its lists are to be, or null for where they are.</param>
+    public void Reshape(MenuRecord menu, IReadOnlyList<MenuScrolled>? scrolled = null)
     {
         if (_plan is null || menu.Kind != _plan.Menu.Kind)
             return;
+        scrolled ??= ScrolledTo();
         (_plan, _version) = (MenuPlan.Of(_plugins, menu, Picked, Model.Declared), -1);
         Ready();
+        _scrollers = new(scrolled);
     }
+
+    /// <summary>Where its lists that scroll are, or are on their way to.</summary>
+    /// <param name="row">The row that's to stay where it is in a list that has it in sight, as one that's being changed does, or −1 for the first there is.</param>
+    public IReadOnlyList<MenuScrolled> ScrolledTo(int row = -1) => _scrollers.At(row);
+
+    /// <summary>Has one that hasn't been shown yet have its lists where another run of the menu had them.</summary>
+    public void ScrollTo(IReadOnlyList<MenuScrolled> there) => _scrollers = new(there);
+
+    /// <summary>What says whether its lists have more rows than are in sight.</summary>
+    internal MenuScrollers Scrollers => _scrollers;
 
     /// <summary>How solid the whole of it is, from 0 to 1.</summary>
     public float Opacity => _alpha / WidgetFade.Opaque;

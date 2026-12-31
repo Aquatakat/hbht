@@ -57,11 +57,12 @@ public sealed class MenuDrag(MenuSight sight, string name, int row, MenuGrip gri
     /// <summary>The pointer is somewhere else. Whether that comes to anything else.</summary>
     /// <param name="snaps">Whether it's brought to the lines near it.</param>
     /// <param name="near">How near that is, in units.</param>
-    public bool To(float toX, float toY, bool snaps, float near = 0)
+    /// <param name="carried">How far what it's in is drawn from where that's laid out (<see cref="MenuPlace.Carried"/>), which the points are by.</param>
+    public bool To(float toX, float toY, bool snaps, float near = 0, (float X, float Y) carried = default)
     {
         if (grip.Kind == MenuGripKind.Turn)
         {
-            var slot = sight.SlotAt(name, row, toX, toY);
+            var slot = sight.SlotAt(name, row, toX - carried.X, toY - carried.Y);
             if (Slot == slot)
                 return false;
             Slot = slot;

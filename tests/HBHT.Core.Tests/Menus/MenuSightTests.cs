@@ -9,16 +9,32 @@ using static HBHT.Core.Tests.Menus.MenuWorld;
 namespace HBHT.Core.Tests.Menus;
 
 /// <summary>A menu changed by hand (docs/systems/editor.md#editing-a-menu-by-sight): what each gesture makes of an element, by whatever it goes by, in whatever it's in.</summary>
-public sealed class MenuSightTests(MenuWorld world) : IClassFixture<MenuWorld>
+public sealed class MenuSightTests : IClassFixture<MenuWorld>, IDisposable
 {
+    private readonly TempPlugins _temp = new();
+    private readonly PluginSet _set;
+
+    /// <summary>A part that's as large as what holds it, one that's as large as what's in it with a stack for its slot, and one with none.</summary>
+    private static readonly RecordId Whole = RecordId.Parse("s:menu/whole"), Stacked = RecordId.Parse("s:menu/stacked"), Closed = RecordId.Parse("s:menu/closed");
+
+    public MenuSightTests(MenuWorld world) => _set = PluginSet.Load([world.Folder, _temp.Mod("s", """
+        [{ "id": "s:menu/whole", "kind": "Part", "resolution": "Lines", "elements": { "box": { "width": "100%", "height": "100%", "padding": { "left": 4, "top": 3 }, "slot": true, "look": "aidyn:menulook/conversation_line" } } },
+         { "id": "s:menu/stacked", "kind": "Part", "resolution": "Lines", "label": "A stack", "elements": {
+             "box": { "stack": "Column", "gap": 2, "padding": { "left": 5, "right": 1 }, "look": "aidyn:menulook/conversation_line" }, "title": { "parent": "box", "width": 30, "height": 7, "look": "aidyn:menulook/conversation_line" },
+             "inside": { "parent": "box", "order": 1, "slot": true, "stack": "Row", "gap": 3 } } },
+         { "id": "s:menu/closed", "kind": "Part", "resolution": "Lines", "elements": { "box": { "width": 20, "height": 10, "look": "aidyn:menulook/conversation_line" } } }]
+        """)]);
+
+    public void Dispose() => _temp.Dispose();
+
     private static MenuSize Px(int pixels) => MenuSize.Pixels(pixels);
 
     private static MenuElement Block(int width, int height, string? parent = null, int order = 0) => new(parent, order, Width: Px(width), Height: Px(height), Look: Look);
 
-    private MenuSight Sight(MenuRecord menu, TestModel? model = null, MenuRecord? beneath = null, int width = 320, int height = 240) =>
-        new(world.Set, menu, beneath, MenuStyles.For(world.Set).Offered[0], model ?? new TestModel(), (width, height));
+    private MenuSight Sight(MenuRecord menu, IMenuModel? model = null, MenuRecord? beneath = null, int width = 320, int height = 240, IReadOnlyList<MenuScrolled>? scrolled = null) =>
+        new(_set, menu, beneath, MenuStyles.For(_set).Offered[0], model ?? new TestModel(), (width, height), scrolled: scrolled);
 
-    private MenuSight After(MenuSight sight, MenuTouch touch, TestModel? model = null, int width = 320, int height = 240) => Sight(touch.On(sight.Menu), model, null, width, height);
+    private MenuSight After(MenuSight sight, MenuTouch touch, IMenuModel? model = null, int width = 320, int height = 240) => Sight(touch.On(sight.Menu), model, null, width, height);
 
     private static (int X, int Y, int W, int H) Box(MenuSight sight, string name, int row = -1) =>
         sight.PlaceOf(name, row) is { Box: var b } ? (b.Left, b.Top, b.Right - b.Left, b.Bottom - b.Top) : throw new InvalidOperationException($"{name} isn't there.");
@@ -296,6 +312,151 @@ public sealed class MenuSightTests(MenuWorld world) : IClassFixture<MenuWorld>
         });
     }
 
+    // ---- In what scrolls, in a part, and on its way ----------------------------------------------------------------------------
+
+    private static MenuRecord Scrolled(int width = 60, int height = 20) => Menu(("s", Block(320, 240)),
+        ("list", new("s", X: 10, Y: 20, Width: Px(100), Height: Px(50), Stack: MenuStack.Column, Gap: 2, Rows: new MenuRows("choices", "c"), Scroll: new MenuScroll(8))),
+        ("row", new("list", Width: MenuSize.Percent(100), Height: Px(height), Look: Look)), ("in", new("row", X: 3, Width: Px(width), Height: Px(8), Look: Look)));
+
+    private MenuRun Shown(MenuRecord menu, IMenuModel model)
+    {
+        var run = new MenuRun(_set, model, menu, keepsPlaces: true);
+        run.Resize(320, 240);
+        run.Update();
+        return run;
+    }
+
+    private static int TopOf(MenuRun run, string name, int row) => run.Places.Single(p => p.Element == name && p.Row == row).Box.Top;
+
+    [Fact]
+    public void WhatsInAListThatHasScrolledStaysWhereItIsAsItsChanged()
+    {
+        var model = new TestModel { Choices = [.. Enumerable.Range(0, 20).Select(_ => "a")] };
+        var run = Shown(Scrolled(), model);
+        Assert.True(run.Turn(15, 25, 5, out _));
+        run.Update();
+        model.Ticks += 20;
+        run.Update();
+        var (top, there) = (TopOf(run, "row", 6), run.ScrolledTo(6));
+        Assert.InRange(top, 20, 69);
+        var sight = Sight(run.Menu!, model, scrolled: there);
+        // It's sized as it is in that row, and each row above it that's taller too has it no further down.
+        foreach (var by in new[] { 1, 9, 30, -5, -18, 0 })
+        {
+            var touch = sight.Size("row", 6, MenuSide.Bottom, 0, by);
+            Assert.Equal(20 + by, touch.Elements["row"].Height!.Value.Given!.Value.Value);
+            run.Reshape(touch.On(sight.Menu), there);
+            run.Update();
+            Assert.Equal(top, TopOf(run, "row", 6));
+        }
+        // Another run of the menu, as one that's saved is, has it there too, until the cursor goes elsewhere.
+        var after = new MenuRun(_set, model, run.Menu, keepsPlaces: true);
+        after.ScrollTo(run.ScrolledTo());
+        after.Update();
+        Assert.Equal(top, TopOf(after, "row", 6));
+        (model.CursorOn, model.Version) = (1, 2);
+        after.Update();
+        model.Ticks += 20;
+        after.Update();
+        Assert.Equal(20, TopOf(after, "row", 1));
+    }
+
+    /// <summary>What a list has scrolled away is as far from where it's laid out, which is what a line it's brought to and its turn in a stack go by. What's cut off can't be clicked.</summary>
+    [Fact]
+    public void WhereSomethingsCarriedIsKnownAndWhatsCutOffIsntUnderAPoint()
+    {
+        var model = new TestModel { Choices = [.. Enumerable.Range(0, 20).Select(_ => "a")] };
+        var menu = Scrolled();
+        var run = Shown(menu, model);
+        run.Turn(15, 25, 5, out _);
+        run.Update();
+        model.Ticks += 20;
+        run.Update();
+        var place = run.Places.First(p => p.Element == "in");
+        var laid = run.LaidPlaces.First(p => p.Element == "in" && p.Row == place.Row);
+        Assert.Equal((0f, (float)(place.Box.Top - laid.Box.Top)), place.Carried);
+        Assert.NotEqual(0, place.Carried.Y);
+        var last = run.Places.Last(p => p.Element == "row");
+        Assert.True(last.Box.Bottom > 70);
+        Assert.Equal(70, last.InSight!.Value.Bottom);
+        Assert.Equal("row", new MenuPicker().At(run.Places, 100, 69, null)!.Element);
+        Assert.Equal("s", new MenuPicker().At(run.Places, 100, 71, null)!.Element);
+
+        // Of its own shift, that's none of it.
+        var shifted = Shown(Menu(("s", Block(320, 240) with { Shift = new(5f, 6f) }), ("a", Block(10, 10, "s") with { Shift = new(50f, null) })), new TestModel()).Places;
+        Assert.Equal([(0f, 0f), (5f, 6f)], shifted.Select(p => p.Carried));
+        Assert.Equal(55, shifted[1].Box.Left);
+    }
+
+    [Fact]
+    public void WhatsInAPartsSlotGoesByTheSlot()
+    {
+        var sight = Sight(Menu(("s", Block(320, 240)), ("card", new("s", X: 20, Y: 30, Menu: Stacked)), ("a", Block(20, 10, "card")), ("b", Block(8, 8, "card", 1)), ("shut", new("s", X: 200, Menu: Closed)), ("free", Block(9, 9, "s", 3) with { X = 5, Y = 6 }),
+            ("big", new("s", 4, Width: Px(100), Height: Px(100), Menu: Whole)), ("c", Block(10, 10, "big") with { X = 7 })));
+        Assert.Equal((25, 39), (Box(sight, "a").X, Box(sight, "a").Y));
+        var hold = sight.HoldOf("a");
+        Assert.Equal((MenuStack.Row, MenuSide.Right | MenuSide.Bottom), (hold.Stack, hold.Sides));
+        Assert.Equal("Take it out of card", Assert.Single(hold.Offers).Label);
+        Assert.Equal((25, 39, 20, 10), Box(After(sight, hold.Offers[0].Touch), "a"));
+        Assert.Contains("The part in card is a stack", sight.WhyNoPoints("a"));
+        Assert.Equal(1, sight.SlotAt("a", -1, 60, 40)!.Value.Before);
+
+        // Where the slot is a stack it takes its turn, and where it isn't it stays where it is.
+        var put = sight.Put("free", -1, "card", 1);
+        Assert.StartsWith("free goes in the slot of the part in card, after a. The part in card puts what's in it side by side", put.Says);
+        Assert.Equal((48, 39, 9, 9), Box(After(sight, put.Touch!), "free"));
+        Assert.Equal((5, 6, 9, 9), Box(After(sight, sight.Put("free", -1, "big", 1).Touch!), "free"));
+        Assert.Equal((11, 5), (Box(sight, "c").X, sight.HoldOf("c").Offers.Count + 5));
+        Assert.Contains("which has no slot for anything to go in", sight.Put("free", -1, "shut", 0).Says);
+        // A share of what's as large as what's in it can't be, in a slot as anywhere.
+        var share = Sight(Menu(("s", Block(320, 240)), ("card", new("s", Menu: Stacked)), ("a", new("s", 1, Width: MenuSize.Percent(25), Height: Px(5), Look: Look))));
+        Assert.Contains("The part in card is as wide as what's in it, so a's width is 80 from now on", share.Put("a", -1, "card", 0).Says);
+    }
+
+    /// <summary>What's in a part is the part's, and is come to after what holds it.</summary>
+    [Fact]
+    public void AClickIsForWhatHoldsAPartBeforeWhatsInThat()
+    {
+        var menu = Menu(("s", Block(320, 240)), ("card", new("s", Menu: Stacked)), ("a", Block(20, 10, "card")));
+        var (places, picker) = (Shown(menu, new TestModel()).Places, new MenuPicker());
+        var picked = new List<string>();
+        for (var i = 0; i < 5; i++)
+            picked.Add(picker.At(places, 8, 3, picked.LastOrDefault())!.Element);
+        Assert.Equal(["card", "card.title", "card.box", "s", "card"], picked);
+        // What's in the slot is the menu's own.
+        Assert.Equal("a", new MenuPicker().At(places, 8, 12, null)!.Element);
+        Assert.Equal((Stacked, "title", "card"), MenuParts.Within(_set, menu, "card.title") is var (part, element, holder) ? (part.Id, element, holder) : default);
+        Assert.Null(MenuParts.Within(_set, menu, "a"));
+        Assert.Null(MenuParts.Within(_set, menu, "card.nothing"));
+        Assert.Null(MenuParts.Within(_set, menu, "a.title"));
+    }
+
+    [Fact]
+    public void APartWithNoStylesHasAsManyOnTheScreenAsItLikes()
+    {
+        var part = Menu(("box", Block(100, 50)), ("a", Block(10, 10, "box") with { X = 5, Y = 6 })) with { Kind = MenuKind.Part, Parameters = new Dictionary<string, MenuParameter> { ["wide"] = new(MenuValueKind.Number, Otherwise: 40f) } };
+        var sight = Sight(part, new MenuSample(MenuKind.Part, new Dictionary<string, object?>(), new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>>()));
+        var put = sight.Put("a", -1, null, 1);
+        Assert.Equal("a goes in nothing else, after box. It stays where it is on the screen.", put.Says);
+        Assert.Null(put.Touch!.Elements["a"].Parent);
+        // What it's told is what it is where it isn't.
+        var told = Sight(part with { Elements = new Dictionary<string, MenuElement> { ["box"] = Block(10, 10) with { X = new MenuValue<int>("wide", null) } } }, new MenuSample(MenuKind.Part, new Dictionary<string, object?>(), new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>>()));
+        Assert.Equal(40, told.HoldOf("box").Offers[0].Touch.Elements["box"].X!.Value.Given);
+    }
+
+    /// <summary>A size that goes by whether there's more of a list, or by the row that's chosen, is at one of its stops like any other.</summary>
+    [Fact]
+    public void WhatAListAndItsRowsSayIsKnown()
+    {
+        var model = new TestModel { Choices = ["a", "a", "a", "a", "a"], CursorOn = 1 };
+        var menu = Menu(("s", Block(320, 240)), ("list", new("s", Width: Px(100), Height: Px(30), Stack: MenuStack.Column, Rows: new MenuRows("choices", "c"), Scroll: new MenuScroll())),
+            ("row", new("list", Width: Stops("c.chosen", (0, Px(40)), (1, Px(60))), Height: Px(11), Look: Look)), ("more", new("s", 1, Width: Stops("choices.below", (0, Px(4)), (1, Px(9))), Height: Px(5), Look: Look)));
+        var sight = Sight(menu, model);
+        Assert.Equal([40f, 65f], sight.Size("row", 1, MenuSide.Right, 5, 0).Elements["row"].Width!.Value.Stops!.Select(s => s.Value.Value));
+        Assert.Equal([45f, 60f], sight.Size("row", 0, MenuSide.Right, 5, 0).Elements["row"].Width!.Value.Stops!.Select(s => s.Value.Value));
+        Assert.Equal([4f, 14f], sight.Size("more", -1, MenuSide.Right, 5, 0).Elements["more"].Width!.Value.Stops!.Select(s => s.Value.Value));
+    }
+
     // ---- Over random menus -----------------------------------------------------------------------------------------------------
 
     /// <summary>
@@ -315,11 +476,11 @@ public sealed class MenuSightTests(MenuWorld world) : IClassFixture<MenuWorld>
             for (var i = 0; i < count; i++)
                 elements.Add((names[i], Element(random, elements, i)));
             var menu = Menu([.. elements]);
-            var model = new TestModel { Line = "aab cad bab", Speaking = random.Next(2) == 0, Choices = [.. Enumerable.Range(0, random.Next(4)).Select(i => new string('a', i + 2))] };
+            var model = new TestModel { Line = "aab cad bab", Speaking = random.Next(2) == 0, Choices = [.. Enumerable.Range(0, random.Next(9)).Select(i => new string('a', i + 2))], CursorOn = random.Next(4) };
             var (width, height) = (random.Next(100, 900), random.Next(100, 700));
             var sight = Sight(menu, model, null, width, height);
             MenuSight Then(MenuTouch touch) => After(sight, touch, model, width, height);
-            foreach (var place in sight.Places.Where(_ => random.Next(2) == 0).Take(4))
+            foreach (var place in sight.Places.Where(p => !p.Element.Contains('.') && random.Next(2) == 0).Take(4))
             {
                 var (name, e) = (place.Element, menu.Elements[place.Element]);
                 var hold = sight.HoldOf(name, place.Row);
@@ -332,7 +493,7 @@ public sealed class MenuSightTests(MenuWorld world) : IClassFixture<MenuWorld>
                 var inIt = sight.Within(name);
                 foreach (var (before, after) in sight.Places.Zip(moved.Places))
                 {
-                    var (x, y) = inIt.Contains(before.Element) ? (dx, dy) : (0, 0);
+                    var (x, y) = inIt.Contains(before.Element.Split('.')[0]) ? (dx, dy) : (0, 0);
                     Assert.True((before.Box.Left + x, before.Box.Top + y, before.Box.Right + x, before.Box.Bottom + y) == (after.Box.Left, after.Box.Top, after.Box.Right, after.Box.Bottom), $"seed {seed}: {name} by {a}, {b}: {before} is {after}");
                 }
                 Interlocked.Increment(ref done[0]);
@@ -354,7 +515,7 @@ public sealed class MenuSightTests(MenuWorld world) : IClassFixture<MenuWorld>
                     Interlocked.Increment(ref done[2]);
                 }
                 var other = names[random.Next(count)];
-                if (hold is { Across: null, Down: null } && e.Parent is not null && menu.Elements[other] is { Stack: null } && sight.Put(name, place.Row, other, random.Next(5)) is { Touch: { } touch } put
+                if (hold is { Across: null, Down: null } && e.Parent is not null && MenuParts.RoomOf(_set, menu.Elements[other]) is { Stack: null } && sight.Put(name, place.Row, other, random.Next(5)) is { Touch: { } touch } put
                     && Then(touch).PlaceOf(name, place.Row) is { } there && there.Row == place.Row && other != e.Parent)
                 {
                     Assert.True((place.Box.Left, place.Box.Top) == (there.Box.Left, there.Box.Top), $"seed {seed}: {name} in {other}: {place} is {there}. {put.Says}");
@@ -384,17 +545,28 @@ public sealed class MenuSightTests(MenuWorld world) : IClassFixture<MenuWorld>
     {
         var parent = index == 0 ? ((string Name, MenuElement Element)?)null : before[random.Next(before.Count)];
         var isInRow = parent is { } p && IsInRow(p.Element);
-        var isStacked = parent is { Element: { Stack: not null, Rows: null } };
+        // Where it's really placed, which a part's slot says of its own.
+        var isHeld = parent is { Element.Menu: not null };
+        var isStacked = parent is { } above ? isHeld ? above.Element.Menu == Stacked : above.Element is { Stack: not null, Rows: null } : false;
         var stack = random.Next(3) switch { 0 => MenuStack.Row, 1 => MenuStack.Column, _ => (MenuStack?)null };
         Vector2? Point() => isStacked || random.Next(3) == 0 ? null : new(random.Next(5) / 4f, random.Next(3) == 0 ? 0.3f : random.Next(3) / 2f);
         MenuSides? Sides(int least) => random.Next(3) == 0 ? new(random.Next(least, 9), random.Next(least, 9), random.Next(least, 9), random.Next(least, 9)) : null;
-        return new MenuElement(parent?.Name, random.Next(3), Point(), Point(), Offset(), Offset(), Size(true), Size(false), random.Next(5) == 0 ? random.Next(40) : null, random.Next(5) == 0 ? random.Next(40, 90) : null,
+        var made = new MenuElement(parent?.Name, random.Next(3), Point(), Point(), Offset(), Offset(), Size(true), Size(false), random.Next(5) == 0 ? random.Next(40) : null, random.Next(5) == 0 ? random.Next(40, 90) : null,
             random.Next(5) == 0 ? random.Next(40) : null, random.Next(5) == 0 ? random.Next(40, 90) : null, stack, stack is null ? 0 : random.Next(6), stack is null || random.Next(2) == 0 ? null : new(random.Next(3) / 2f, random.Next(3) / 2f),
             Sides(0), Sides(-6), Glide: random.Next(4) == 0 ? 20 : 0, Rows: stack is not null && !isInRow && random.Next(3) == 0 ? new MenuRows("choices", "c") : null, Visible: random.Next(8) == 0 ? new MenuGate("speaking") : null,
             Opacity: random.Next(9) == 0 ? 0f : null, Look: Look, Text: random.Next(3) == 0 ? "{line}" : null, Wrap: random.Next(2) == 0)
         {
             Shift = random.Next(6) == 0 ? new MenuShift(2.5f, Stops("speaking", (0, 1f), (1, 7.5f))) : null, Orbit = random.Next(9) == 0 ? new MenuOrbit(30f, 12f) : null,
+            Change = random.Next(6) == 0 ? new MenuChange(["speaking", "choices"], 12, random.Next(2) == 0 ? MenuChangeHow.Slide : MenuChangeHow.Fade, 40, 3) : null,
+            Group = random.Next(6) == 0, Press = random.Next(6) == 0 ? "accept" : null, Clip = random.Next(6) == 0 ? new MenuClipping(random.Next(2) == 0 ? null : 3f) : null,
         };
+        // A list that scrolls says how wide it is, and how tall or the most it is.
+        if (made is { Rows: not null, Stack: MenuStack.Column } && IsSaid(made.Width) && random.Next(2) == 0)
+            made = made with { Scroll = new MenuScroll(random.Next(9), random.Next(2) == 0 ? MenuKeep.Middle : MenuKeep.InSight), MaxHeight = IsSaid(made.Height) ? made.MaxHeight : 50 };
+        // One that's as large as what holds it has to be told how large that is.
+        return made.Rows is not null || random.Next(5) != 0 ? made : made with { Menu = IsSaid(made.Width) && IsSaid(made.Height) ? Whole : Stacked, Stack = null, Gap = 0, Align = null };
+
+        static bool IsSaid(MenuValue<MenuSize>? size) => size is { } its && (its.Stops?[0].Value.Kind ?? its.Given!.Value.Kind) != MenuSizeKind.Content;
 
         // What's in a row, or in what is.
         bool IsInRow(MenuElement e) => e.Rows is not null || e.Parent is { } above && IsInRow(before.First(b => b.Name == above).Element);
@@ -406,7 +578,7 @@ public sealed class MenuSightTests(MenuWorld world) : IClassFixture<MenuWorld>
 
         MenuValue<MenuSize>? Size(bool isAcross)
         {
-            var isGiven = parent is not { } holder || (holder.Element.Rows is null || holder.Element.Stack == (isAcross ? MenuStack.Column : MenuStack.Row))
+            var isGiven = parent is not { } holder || (!isHeld || holder.Element.Menu == Whole) && (holder.Element.Rows is null || holder.Element.Stack == (isAcross ? MenuStack.Column : MenuStack.Row))
                 && (isAcross ? holder.Element.Width : holder.Element.Height) is { } its && (its.Stops?[0].Value.Kind ?? its.Given!.Value.Kind) != MenuSizeKind.Content;
             return random.Next(isGiven ? 7 : 4) switch
             {
@@ -426,9 +598,9 @@ public sealed class MenuSightTests(MenuWorld world) : IClassFixture<MenuWorld>
             var random = new Random(seed);
             var elements = new List<(string Name, MenuElement Element)>();
             for (var i = 0; i < 8; i++)
-                elements.Add(($"e{i}", Element(random, elements, i) with { Rows = null }));
+                elements.Add(($"e{i}", Element(random, elements, i) with { Rows = null, Scroll = null }));
             var sight = Sight(Menu([.. elements]), new TestModel { Line = "aab cad", Speaking = true });
-            foreach (var place in sight.Places)
+            foreach (var place in sight.Places.Where(p => !p.Element.Contains('.')))
             {
                 foreach (var offer in sight.HoldOf(place.Element).Offers)
                 {

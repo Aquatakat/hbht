@@ -64,7 +64,7 @@ public sealed class MenuSightEditTests(MenuWorld world) : IClassFixture<MenuWorl
     {
         const int Menus = 24;
         var random = new Random(7);
-        var text = new System.Text.StringBuilder("// Menus, made up.\r\n[\r\n");
+        var text = new System.Text.StringBuilder("// Menus, made up.\r\n[\r\n").Append("""  { "id": "undoes:menu/frame", "kind": "Part", "resolution": "Lines", "elements": { "in": { "stack": "Column", "gap": 1, "slot": true } } }""").Append(",\r\n");
         for (var m = 0; m < Menus; m++)
         {
             var elements = new JsonObject { ["screen"] = new JsonObject { ["width"] = "100%", ["height"] = "100%" } };
@@ -77,10 +77,23 @@ public sealed class MenuSightEditTests(MenuWorld world) : IClassFixture<MenuWorl
                     e["stack"] = random.Next(2) == 0 ? "Row" : "Column";
                 if (random.Next(3) == 0)
                     e["margin"] = new JsonObject { ["left"] = 2, ["bottom"] = -1 };
+                if (random.Next(4) == 0)
+                    e["change"] = JsonNode.Parse("""{ "on": "line", "ticks": 9, "how": "Slide", "x": 40 }""");
+                if (random.Next(5) == 0)
+                    e["clip"] = JsonNode.Parse("""{ "left": 2 }""");
+                if (random.Next(5) == 0)
+                    e["group"] = true;
+                if (random.Next(5) == 0)
+                    e["opacity"] = JsonNode.Parse("""{ "bind": "up", "stops": [[0, 0.5], [9, 1]] }""");
+                if (random.Next(4) == 0)
+                {
+                    e.Remove("stack");
+                    e["menu"] = "undoes:menu/frame";
+                }
                 elements[$"e{i}"] = e;
             }
             // Each element on a line of its own, with its author's words about it.
-            text.Append($"  {{ \"id\": \"undoes:menu/m{m}\", \"kind\": \"Conversation\", \"resolution\": \"Lines\", /* its styles */ \"styles\": {{ \"aidyn:menustyle/original\": {{ \"height\": 240, \"root\": \"screen\" }} }},\r\n    \"elements\": {{\r\n");
+            text.Append($"  {{ \"id\": \"undoes:menu/m{m}\", \"kind\": \"Conversation\", \"resolution\": \"Lines\", /* its styles */ \"styles\": {{ \"aidyn:menustyle/original\": {{ \"height\": 240, \"root\": \"screen\" }} }}, \"tracks\": {{ \"up\": {{ \"stops\": {{ \"away\": 0, \"there\": 9 }} }} }},\r\n    \"elements\": {{\r\n");
             text.AppendJoin(",\r\n", elements.Select(e => $"      \"{e.Key}\":   {JsonSerializer.Serialize(e.Value)} // {e.Key}'s own")).Append("\r\n    } }").Append(m < Menus - 1 ? ",\r\n" : "\r\n");
         }
         // One comment a line, after the comma it would otherwise hide.
@@ -94,7 +107,7 @@ public sealed class MenuSightEditTests(MenuWorld world) : IClassFixture<MenuWorl
             for (var step = 0; step < 8; step++)
             {
                 var sight = Sight(session, menu);
-                var places = sight.Places.Where(p => p.Element != "screen").ToList();
+                var places = sight.Places.Where(p => p.Element != "screen" && !p.Element.Contains('.')).ToList();
                 var name = places[random.Next(places.Count)].Element;
                 var others = sight.Menu.Elements.Keys.ToList();
                 var touch = random.Next(6) switch
