@@ -24,7 +24,7 @@ LICENSE   README.md   THIRD-PARTY-NOTICES.txt   portable.txt (the portable zip o
 
 The game and the editor are one Godot project, exported as one program, since they share the engine and nearly all of the .NET data folder.
 
-- **`src/HBHT` is the one Godot project,** with `project.godot`, the export presets and `Main.tscn`, whose `Boot` node starts one of three ways: the game; the editor, given `--edit`; or, with no current import (`BasePlugin.Diagnose`), the editor's import page alone in the game's window, whose **Play** starts the game in the same window by reloading the scene, which brings `Boot` back to decide again ([runtime](runtime.md#with-no-import)). The editor takes its own window size and title.
+- **`src/HBHT` is the one Godot project,** with `project.godot`, the export presets and `Main.tscn`, whose `Boot` node starts one of three ways: the game; the editor, given `--edit`; or, with no current import (`BasePlugin.Diagnose`), the editor's import page alone in the game's window, whose **Play** starts the game in the same window by reloading the scene, which brings `Boot` back to decide again ([runtime](runtime.md#with-no-import)). The editor takes its own window size, title and icon.
 - **The game and the editor are class libraries,** `src/HBHT.Game` and `src/HBHT.Editor`, made like the views library ([ADR 0022](../adr/0022-views-library.md)): Godot's SDK for its source generators, without script paths, as `Boot` makes `Game` and `Editor` by code. `HBHT.Game` doesn't reference `HBHT.Rom` ([ADR 0001](../adr/0001-importer-owns-the-rom.md)); the editor does.
 - **A game run loads only the game.** Each of `Boot`'s starts is a method of its own, and .NET loads an assembly when code naming it is first compiled, so the game's run never loads the editor's assemblies or `HBHT.Rom`. Keep it so: a game path that names an editor type loads them.
 - **The project's settings serve both.** The raised global shader variable buffer is the editor's, for a whole map set's instance uniforms ([editor](editor.md)), and costs the game only its memory; Godot uploads the parts that change. The editor turns physics interpolation off on its own node.
@@ -32,6 +32,14 @@ The game and the editor are one Godot project, exported as one program, since th
 - **`--edit`** and not `--editor`, which is Godot's own option and in development opens Godot's editor. The command line's parser (`CommandLine.Parse`) takes an option without a value, `--edit` among them, when another option or nothing follows it.
 
 The release number carries on across the alphas and betas rather than starting again, as the MSI's upgrade needs it to rise.
+
+## The icons
+
+The game and the editor each have an icon, drawn in `assets/branding` and made into the files in `src/HBHT` by `tools/icons.py` ([branding](../../assets/branding/README.md)). Under 32 pixels an icon is a drawing of its own, without the letters.
+
+- **The files'.** `hbht.exe` and the installer have `icon.ico`, which the export preset and `package.ps1` name, and `hbht-editor.exe`, whose Start menu shortcut shows it, has `editor.ico`.
+- **The window's.** The editor runs in `hbht.exe`, so its window would have the game's. `Boot` puts each one's own on it (`WindowIcon`). On Windows that hands the window the `.ico`'s frames at the two sizes it asks for at the display's scale, as Godot's own ways (`SetIcon` and `SetNativeIcon`) have Windows stretch one picture to both, which shows. So both `.ico` files are in the Windows PCK (the preset's `include_filter`). Elsewhere it's the PNG.
+- **Until `Boot` runs,** the window has the project's `config/icon`, the game's `icon.png`, the editor's too.
 
 ## The command line
 
@@ -87,7 +95,7 @@ The **MSI** (`packaging/windows/HBHT.wxs`, WiX 6.0.2 from the repository's tool 
 
 The **portable zip** is the same folder with `portable.txt` beside the executables, which tells HBHT to keep its data in that folder.
 
-The executables carry the logo and version resources. Neither package is signed, so SmartScreen may warn on the first run ("More info", then "Run anyway").
+The executables carry their [icons](#the-icons) and version resources. Neither package is signed, so SmartScreen may warn on the first run ("More info", then "Run anyway").
 
 ## Linux
 
@@ -114,7 +122,7 @@ The script:
 
 1. Fetches the pinned Godot editor and the .NET export templates into `.tools/godot/` (`tools/godot-pin.ps1`, which `tools/godot.ps1` shares), checked against the release's SHA-512 sums.
 2. Builds HBHT's template for this platform, if `.tools/godot-template/` doesn't have it yet, and checks it ([the engine](#the-engine)). `-StockTemplate` skips this and exports with the stock template; `-Template <file>` exports with that one.
-3. Puts in place what the project's export needs and takes it away after: `config/version="N"` in `project.godot` (committed as `"0"`), which Godot gives to the Windows version resources, and `config/release`, the release's name (committed as `"dev"`, [the release's name](#the-releases-name)); copies of `assets/branding/hbht.ico` and `hbht.icns` as `icon.ico` and `icon.icns`, which the presets name (gitignored, and excluded from the PCK); and `HBHT.sln`, which Godot's .NET export refuses to run without, though it publishes the `.csproj` (the repository's solution is `HBHT.slnx`). `icon.png`, the project's `config/icon`, is a committed copy of `assets/branding/logo.png`, refreshed if they differ. With HBHT's template, the preset's `custom_template/release` names it for the run.
+3. Puts in place what the project's export needs and takes it away after: `config/version="N"` in `project.godot` (committed as `"0"`), which Godot gives to the Windows version resources, and `config/release`, the release's name (committed as `"dev"`, [the release's name](#the-releases-name)); and `HBHT.sln`, which Godot's .NET export refuses to run without, though it publishes the `.csproj` (the repository's solution is `HBHT.slnx`). With HBHT's template, the preset's `custom_template/release` names it for the run.
 4. Imports and exports the project headless with its preset (`--export-release`). Godot exits 0 from a failed .NET export, so the script fails on any `ERROR:` line, and keeps Godot's output in `out/packages/work-<platform>/logs/`. It then fails if the export's assemblies use a class the template lacks.
 5. Puts `hbht-cli` beside it, and `hbht-editor`: on Windows it publishes `src/HBHT.EditorLauncher` (NativeAOT, which links with Visual Studio's C++ tools), and on Linux it copies the script.
 6. Lays out the folder in `out/packages/work-<platform>/` and writes the packages to `out/packages/`.

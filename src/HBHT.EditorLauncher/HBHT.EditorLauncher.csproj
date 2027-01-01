@@ -17,7 +17,7 @@
     <StackTraceSupport>false</StackTraceSupport>
     <DebugType>none</DebugType>
     <!-- What Explorer shows: tools/package.ps1 passes the release's number as Version. -->
-    <ApplicationIcon>..\..\assets\branding\hbht.ico</ApplicationIcon>
+    <ApplicationIcon>..\HBHT\editor.ico</ApplicationIcon>
     <Product>HBHT Editor</Product>
     <AssemblyTitle>HBHT Editor</AssemblyTitle>
     <Company>Aquatakat</Company>

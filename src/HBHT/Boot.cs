@@ -73,14 +73,18 @@ public partial class Boot : Node
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private void StartGame() => AddChild(new GameNode
+    private void StartGame()
     {
-        Update = () =>
+        WindowIcon.Use(WindowIcon.Game);
+        AddChild(new GameNode
         {
-            _updating = true;
-            GetTree().ReloadCurrentScene();
-        },
-    });
+            Update = () =>
+            {
+                _updating = true;
+                GetTree().ReloadCurrentScene();
+            },
+        });
+    }
 
     /// <summary>
     /// The game as the editor plays a mod (docs/systems/runtime.md#a-play-test): over the plugins it's handed, with no import to look for, and only for as long as the program that
@@ -165,6 +169,7 @@ public partial class Boot : Node
     {
         var window = GetWindow();
         window.Title = "HBHT Editor";
+        WindowIcon.Use(WindowIcon.Editor);
         // At most the screen's usable area, in its middle.
         var args = CommandLine.Parse(CommandLine.Args());
         var wanted = args.TryGetValue("window", out var typed) && typed.Split('x') is [var across, var down] && int.TryParse(across, out var x) && int.TryParse(down, out var y) ? new Vector2I(x, y) : EditorWindow;
@@ -180,5 +185,9 @@ public partial class Boot : Node
 
     /// <summary>The import page alone, in the game's window, whose Play starts the game once it has imported.</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private void StartImport() => AddChild(new EditorNode { Play = () => GetTree().ReloadCurrentScene() });
+    private void StartImport()
+    {
+        WindowIcon.Use(WindowIcon.Game);
+        AddChild(new EditorNode { Play = () => GetTree().ReloadCurrentScene() });
+    }
 }

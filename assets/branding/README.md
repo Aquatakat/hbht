@@ -1,12 +1,13 @@
 # Branding
 
-`logo.png` is the user's logo (256×256). `hbht.ico` (16–256 px) and `hbht.icns` are made from it with Pillow:
+The drawings, all SVG, with their letters drawn for HBHT, so there's no font to have a licence for:
 
-```python
-from PIL import Image
-im = Image.open("logo.png").convert("RGBA")
-im.save("hbht.ico", sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
-im.save("hbht.icns")
-```
+| Drawing | Where it goes |
+| --- | --- |
+| `logo.svg` | The logo: the letters in a row over the four schools of magic, Star, Naming, Necromancy and Elemental. For a page's header and anywhere wide |
+| `icon.svg` | The game's icon, from 32 pixels up |
+| `icon-small.svg` | The game's icon under 32 pixels, where the letters can't be read: the four schools |
+| `editor-icon.svg` | The editor's icon, from 32 pixels up: a quill in the schools' place, on brown, so the two are told apart at a glance |
+| `editor-icon-small.svg` | The editor's icon under 32 pixels: the quill |
 
-Make them again after changing the logo. The Godot projects and the installers take their icons from here: each project's `icon.png` (its `config/icon`) is a copy of `logo.png`, which `tools/package.ps1` refreshes, and the script copies the `.ico` and `.icns` beside each project for the export ([releases](../../docs/systems/releases.md)).
+`python tools/icons.py` makes the icon files from them, with Pillow and Chrome or Edge. Run it after changing a drawing, and commit what it writes: `icon.ico`, `icon.png`, `icon.icns`, `editor.ico` and `editor.png` in `src/HBHT`, and the landing page's `logo.svg`, `icon.svg` and `icon.png` in `site`. Where the program uses each is in [releases](../../docs/systems/releases.md#the-icons).

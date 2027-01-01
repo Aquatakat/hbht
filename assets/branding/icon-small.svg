@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="t">
+<title id="t">HBHT</title>
+<defs><radialGradient id="p" cx=".5" cy=".42" r=".62"><stop offset="0" stop-color="#2a4a43"/><stop offset="1" stop-color="#0d1a18"/></radialGradient>
+<linearGradient id="g" x1=".2" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#ecd3a0"/><stop offset=".5" stop-color="#9a7242"/><stop offset="1" stop-color="#4f3418"/></linearGradient>
+<linearGradient id="orb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#67508f"/><stop offset=".55" stop-color="#b3a2cd"/><stop offset="1" stop-color="#f1ecf5"/></linearGradient>
+<linearGradient id="gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6c487"/><stop offset="1" stop-color="#9a6439"/></linearGradient>
+<linearGradient id="gd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bd9156"/><stop offset="1" stop-color="#5f381d"/></linearGradient></defs>
+<circle cx="256" cy="256" r="252" fill="#0a1210"/><circle cx="256" cy="256" r="244" fill="url(#g)"/><circle cx="256" cy="256" r="219" fill="#0a1210"/><circle cx="256" cy="256" r="213" fill="url(#p)"/>
+<path fill="#0a1210" opacity=".42" d="M256,256 V43 A213,213 0 0 1 469,256Z M256,256 V469 A213,213 0 0 1 43,256Z"/>
+<path stroke="#0a1210" stroke-width="19" d="M256,43 V469 M43,256 H469"/><path stroke="#b08a54" stroke-width="9" d="M256,39 V473 M39,256 H473"/>
+<path d="M167,103 L186.2,147.8 L231,167 L186.2,186.2 L167,231 L147.8,186.2 L103,167 L147.8,147.8Z" fill="#0a1210" stroke="#0a1210" stroke-width="7" stroke-linejoin="round"/><path fill="#f4da86" d="M167,167 L147.8,147.8 L167,103Z M167,167 L103,167 L147.8,147.8Z M167,167 L186.2,147.8 L231,167Z M167,167 L147.8,186.2 L167,231Z"/><path fill="#c08c36" d="M167,167 L167,103 L186.2,147.8Z M167,167 L103,167 L147.8,186.2Z M167,167 L231,167 L186.2,186.2Z M167,167 L167,231 L186.2,186.2Z"/>
+<circle cx="345" cy="167" r="57.3" fill="#0a1210"/><circle cx="345" cy="167" r="53.8" fill="url(#orb)"/><path fill="#2a1a4a" opacity=".3" d="M345,113.2 A53.8,53.8 0 0 1 345,220.8Z"/>
+<path d="M167,280 C174.8,314.1 210.4,328.1 210.4,360.6 A43.4,43.4 0 0 1 167,404 A43.4,43.4 0 0 1 123.6,360.6 C123.6,328.1 159.2,314.1 167,280Z" fill="#0a1210" stroke="#0a1210" stroke-width="7" stroke-linejoin="round"/><path fill="#b8392d" d="M167,280 C159.2,314.1 123.6,328.1 123.6,360.6 A43.4,43.4 0 0 0 167,404Z"/><path fill="#74150f" d="M167,280 C174.8,314.1 210.4,328.1 210.4,360.6 A43.4,43.4 0 0 1 167,404Z"/>
+<path d="M291.1,287.3 H396.9 L344,344 L396.9,400.7 H291.1 L344,344Z" fill="#0a1210" stroke="#0a1210" stroke-width="7" stroke-linejoin="round"/><path fill="url(#gl)" d="M291.1,287.3 H344 V400.7 H291.1 L344,344Z"/><path fill="url(#gd)" d="M396.9,287.3 H344 V400.7 H396.9 L344,344Z"/>
+</svg>

@@ -54,12 +54,6 @@ function Invoke-Native([string]$exe, [string[]]$arguments) {
     if ($LASTEXITCODE -ne 0) { throw "$exe $($arguments -join ' ') exited with $LASTEXITCODE" }
 }
 
-function Copy-IfChanged([string]$from, [string]$to) {
-    if ((Test-Path -LiteralPath $to) -and
-        (Get-FileHash -LiteralPath $from).Hash -eq (Get-FileHash -LiteralPath $to).Hash) { return }
-    Copy-Item -LiteralPath $from -Destination $to -Force
-}
-
 function Reset-Folder([string]$path) {
     if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
     New-Item -ItemType Directory -Force $path | Out-Null
@@ -75,15 +69,6 @@ function Export-App($app, [string]$preset, [string]$target) {
     $originalPresets = [IO.File]::ReadAllBytes($presetsFile)
     $created = @()
     try {
-        # The icons the presets name. The PNG is committed (it's the project's icon);
-        # the .ico and .icns are only needed here, and are gitignored.
-        $branding = Join-Path $repo 'assets/branding'
-        Copy-IfChanged (Join-Path $branding 'logo.png') (Join-Path $dir 'icon.png')
-        foreach ($icon in @(@('hbht.ico', 'icon.ico'), @('hbht.icns', 'icon.icns'))) {
-            $to = Join-Path $dir $icon[1]
-            if (-not (Test-Path -LiteralPath $to)) { $created += $to }
-            Copy-Item -LiteralPath (Join-Path $branding $icon[0]) -Destination $to -Force
-        }
         # Godot's .NET export insists on <assembly>.sln beside the project, though it
         # publishes the .csproj; the repository's solution is HBHT.slnx at the root.
         $sln = Join-Path $dir "$($app.Project).sln"
@@ -201,7 +186,7 @@ function New-WindowsPackages {
             '-d', "Version=$Version.0.0",
             '-d', "AppDir=$stage",
             '-d', "LicenseRtf=$rtf",
-            '-d', "Icon=$(Join-Path $repo 'assets/branding/hbht.ico')",
+            '-d', "Icon=$(Join-Path $repo 'src/HBHT/icon.ico')",
             '-intermediatefolder', (Join-Path $work 'wixobj'),
             '-pdb', (Join-Path $work 'HBHT.wixpdb'),
             '-o', $msi)
