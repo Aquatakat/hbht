@@ -61,6 +61,23 @@ public sealed partial class Character
 
     public bool HasEffect(RecordId source) => FindEffect(source) is not null;
 
+    /// <summary>What an aspect comes to under the spells on it, and then the potions.</summary>
+    private RecordId? AspectUnder(RecordId? aspect)
+    {
+        foreach (var slots in new[] { _spellEffects, _potionEffects })
+        {
+            foreach (var on in slots ?? [])
+            {
+                foreach (var effect in on?.Effects ?? [])
+                {
+                    if (effect is AspectEffect changes && aspect is { } now)
+                        aspect = changes.Becomes.GetValueOrDefault(now, now);
+                }
+            }
+        }
+        return aspect;
+    }
+
     /// <summary>Whether a Cheat Death is on it (<c>Character.HasCheatDeath</c>, <c>0x8006EB4C</c>).</summary>
     public bool HasCheatDeath => Effects.Any(e => e.Effects.Any(x => x is CheatDeathEffect));
 

@@ -58,6 +58,7 @@ public sealed record EffectDuration(int PerLevel = 0, uint Flat = 0, bool EndsWi
 [JsonDerivedType(typeof(SkillEffect), "skill")]
 [JsonDerivedType(typeof(ProtectionEffect), "protection")]
 [JsonDerivedType(typeof(WardEffect), "ward")]
+[JsonDerivedType(typeof(AspectEffect), "aspect")]
 [JsonDerivedType(typeof(DamageEffect), "damage")]
 [JsonDerivedType(typeof(DamagePerRoundEffect), "damagePerRound")]
 [JsonDerivedType(typeof(PoisonEffect), "poison")]
@@ -141,6 +142,13 @@ public sealed record ProtectionEffect(Magnitude Amount, Magnitude? Leaves = null
 /// <param name="School">The school (<c>aidyn:school/n</c>) whose spells the target resists better.</param>
 /// <param name="Amount">What it adds to the resist roll at the cast's level.</param>
 public sealed record WardEffect([property: RefersTo(RecordTypes.School)] RecordId School, Magnitude Amount) : Effect;
+
+/// <summary>
+/// The target is of another aspect while it lasts, for whatever goes by it: how it fights and casts by the time of day and the moon, its morale, what it can put on, and the icon the
+/// menus show. The base game has none, and the bugfix mod's Aspect Potion does.
+/// </summary>
+/// <param name="Becomes">Which aspect (<c>aidyn:aspect/n</c>) each becomes. One that isn't here stays as it is.</param>
+public sealed record AspectEffect([property: RefersTo(RecordTypes.Aspect)] IReadOnlyDictionary<RecordId, RecordId> Becomes) : Effect;
 
 /// <summary>
 /// Damage, once: (the cast's margin + <see cref="DiceCount"/>) d6, times the target's resistances to the spell

@@ -1,0 +1,50 @@
+[
+  {
+    // He offers to train Alaron and has no sheet to teach from. 1.0 read the wrong table, and taught what a stallholder in Ugarit knows. What he teaches is the mod's own: he has just told
+    // the party how Lugash is beaten, and every spell of Lugash's is Star or Necromancy. Sense Aura is for a blind man who tells fortunes.
+    "fix": "Fyrsil teaches",
+    "finds": {
+      "aidyn:entity/0x140D": { "name": "Fyrsil", "sheet": null, "trainsAs": null },
+      "aidyn:script/0x04D4": { "nodes": [{ "index": 97, "effect": { "op": "training.open", "trainer": "aidyn:entity/0x140D" } }] },
+      "aidyn:spell/0x0320": { "name": "vs. Star" },
+      "aidyn:spell/0x031F": { "name": "vs. Necromancy" },
+      "aidyn:spell/0x0324": { "name": "Dispel Star" },
+      "aidyn:spell/0x0323": { "name": "Dispel Necro" },
+      "aidyn:spell/0x0312": { "name": "Sense Aura" }
+    },
+    "records": [
+      {
+        "patch": "aidyn:entity/0x140D",
+        "sheet": {
+          "category": "Generic", "aspect": "aidyn:aspect/1", "school": "aidyn:school/4", "trueName": true, "level": 1,
+          "attributes": { "aidyn:stat/0": 15, "aidyn:stat/1": 15, "aidyn:stat/2": 15, "aidyn:stat/3": 15, "aidyn:stat/4": 15, "aidyn:stat/5": 15 },
+          "skills": { "aidyn:skill/3": 8, "aidyn:skill/11": 10 },
+          "spells": { "aidyn:spell/0x0320": 10, "aidyn:spell/0x031F": 10, "aidyn:spell/0x0324": 8, "aidyn:spell/0x0323": 8, "aidyn:spell/0x0312": 8 },
+          "weaponSkills": {}, "weapons": {}, "damage": 1
+        },
+        "combat": { "bystander": true }
+      }
+    ]
+  },
+  {
+    // The potion called "A" has no effect or description, and turns into a Healing Potion as it's picked up. Here it's kept, and does what its place among the potions was for.
+    "fix": "The Aspect Potion",
+    "finds": {
+      "aidyn:item/0x100B": { "name": "A", "becomes": "aidyn:item/0x1004", "effects": null, "description": null },
+      "aidyn:aspect/1": { "name": "Lunar" },
+      "aidyn:aspect/2": { "name": "Solar" }
+    },
+    "records": [
+      {
+        "patch": "aidyn:item/0x100B",
+        "name": "Aspect Potion",
+        "description": "Turns the drinker's aspect around for a day: Solar becomes Lunar, and Lunar becomes Solar. No one remembers how to make it.",
+        "becomes": null,
+        "effects": [{ "type": "aspect", "becomes": { "aidyn:aspect/1": "aidyn:aspect/2", "aidyn:aspect/2": "aidyn:aspect/1" }, "for": "Any" }],
+        // 24 hours of the game's clock.
+        "duration": { "flat": 5184000 },
+        "keptAfterBattle": true
+      }
+    ]
+  }
+]

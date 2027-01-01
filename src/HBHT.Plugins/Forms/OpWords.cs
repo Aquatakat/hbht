@@ -118,6 +118,7 @@ public static partial class OpWords
         ["skill"] = ("Change a skill", "[: {skill}][ by {amount}]"),
         ["protection"] = ("Change protection", "[ by {amount}]"),
         ["ward"] = ("Ward against a school", "[: {school}][, {amount}]"),
+        ["aspect"] = ("Change aspect", "[: {becomes}]"),
         ["damage"] = ("Damage", "[: {elements}][, {diceCount} dice]"),
         ["damagePerRound"] = ("Damage each round", "[: {dice}]"),
         ["poison"] = ("Poison", "[: {amount} Endurance each round]"),

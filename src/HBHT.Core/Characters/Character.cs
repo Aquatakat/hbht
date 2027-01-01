@@ -95,7 +95,8 @@ public sealed partial class Character
     /// </summary>
     public List<Item> Spares { get; } = [];
 
-    public RecordId? Aspect => Sheet.Aspect;
+    /// <summary>Its aspect (<c>aidyn:aspect/n</c>): its record's, or what the effects on it have made of that (<see cref="AspectEffect"/>).</summary>
+    public RecordId? Aspect => AspectUnder(Sheet.Aspect);
 
     /// <summary>The school it learns spells from (<c>aidyn:school/n</c>). Chaos learns any.</summary>
     public RecordId School => Sheet.School;

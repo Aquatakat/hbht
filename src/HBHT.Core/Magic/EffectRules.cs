@@ -19,7 +19,7 @@ internal static class EffectRules
     /// Whether an effect leaves something on its target that lasts, so a spell or potion with a duration leaves a record for it.
     /// The others happen once, as the cast lands.
     /// </summary>
-    public static bool Lasting(Effect effect) => effect is StatEffect or SkillEffect or ProtectionEffect or WardEffect
+    public static bool Lasting(Effect effect) => effect is StatEffect or SkillEffect or ProtectionEffect or WardEffect or AspectEffect
         or DamagePerRoundEffect or PoisonEffect or HealPerRoundEffect or ImmobiliseEffect or CharmEffect or FieldRadiusEffect
         or MoraleEffect or StaminaEffect or WeatherEffect or PartOfDayEffect or CheatDeathEffect or ReflectEffect or DrainStatEffect;
 
