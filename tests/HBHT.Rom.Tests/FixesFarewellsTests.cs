@@ -139,6 +139,40 @@ public sealed class FixesFarewellsTests(Na10Import fixture, ITestOutputHelper ou
         Assert.Equal(offered, Assert.Single(menus));
     }
 
+    /// <summary>Rheda's talking takes her toward Alaron, by more or less with how fast her lines are read, and she goes back unseen, so that she's never in him.</summary>
+    [Theory]
+    [InlineData(15)]
+    [InlineData(45)]
+    [InlineData(90)]
+    [InlineData(150)]
+    public void RhedaDoesntWalkIntoAlaronAsTheyTalk(int ticks)
+    {
+        var host = HeadlessHost.From(GameState.NewGame(Plugins), HeadlessOptions.Default, null, opening: false);
+        Assert.Equal(HostRun.Done, host.RunUntilControl(10_000));
+        host.Conversations = new Reads(ticks);
+        var placed = Plugins.Get<ChunkRecord>(RecordId.Parse("aidyn:chunk/4/A01")).Objects.OfType<ScriptObject>().Single(o => o.Plays == Script(0x0502));
+        host.Session.Cue(Plugins.Get<ScriptRecord>(Script(0x0502)), new ScriptStart(placed.Marks), placed.Stage!.Value);
+        var (least, last) = (float.MaxValue, 0);
+        host.RunUntil(h =>
+        {
+            if (h.Session.Scene is { Actors: [var alaron, var rheda], Runner.Page.Line: { } line })
+            {
+                var apart = rheda.Body.Sphere.Position - alaron.Body.Sphere.Position;
+                (least, last) = (MathF.Min(least, new System.Numerics.Vector2(apart.X, apart.Z).Length()), line.Node);
+            }
+            return last > 0 && h.PlayerHasControl;
+        }, 100_000);
+        Assert.Equal(24, last);
+        Assert.True(least > 0.35f, $"{least} apart");
+    }
+
+    private sealed class Reads(int ticks) : IConversationPolicy
+    {
+        public int ReadTicks => ticks;
+
+        public int Choose(ChoiceContext page) => 0;
+    }
+
     /// <summary>The bot's planner finds the way to the ending through the farewells, from a party that has some to say.</summary>
     [Fact]
     public void TheBotFindsTheEnding()

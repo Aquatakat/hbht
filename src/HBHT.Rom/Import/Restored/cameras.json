@@ -1,10 +1,13 @@
 [
   {
     // Most of their shots aim at marks, which are at the floor or a chest, and so have the top of someone's head out of the picture or no one in it. Whoever's eyes a shot is from, it's now of the
-    // other's face, and a shot from a mark is of the two of them. Keelin's and Baird's were right as they were.
+    // other's face, and a shot from a mark is of the two of them. Keelin's and Baird's from marks are right, but for where she walks to the camera's own mark and stands in front of it.
+    // Rheda's talking takes her forward, a little with each line that's pressed on soon, until she's in Alaron. She goes back while it's out of her eyes that he's seen.
     "fix": "The farewells' cameras are on faces",
     "finds": {
       "aidyn:script/0x0502": { "nodes": [{ "index": 3, "setup": [{ "op": "camera.cutTo", "mark": 10 }, { "op": "camera.lookAt", "mark": 12 }] }] },
+      "aidyn:script/0x0505": { "nodes": [{ "index": 3, "setup": [{ "op": "camera.cutTo", "mark": 2 }, { "op": "camera.lookAt", "mark": 30 }] }] },
+      "aidyn:script/0x0506": { "nodes": [{ "index": 18, "setup": [{ "op": "camera.cutTo", "entity": "aidyn:entity/0x023F" }, { "op": "camera.lookAt", "mark": 12 }] }] },
       "aidyn:script/0x0501": { "nodes": [{ "index": 3, "setup": [{ "op": "camera.cutTo", "mark": 30 }, { "op": "camera.lookAt", "mark": 4 }] }] },
       "aidyn:script/0x0508": { "nodes": [{ "index": 3, "setup": [{ "op": "camera.cutTo", "mark": 8 }, { "op": "camera.lookAt", "mark": 14 }] }] },
       "aidyn:script/0x0507": { "nodes": [{ "index": 3, "setup": [{ "op": "camera.cutTo", "mark": 8 }, { "op": "camera.lookAt", "mark": 14 }] }] },
@@ -16,14 +19,45 @@
         "patch": "aidyn:script/0x0502",
         "nodes": [
           { "index": 3, "setup": [{ "op": "camera.cutTo", "mark": 10 }, { "op": "camera.lookAt", "entity": "aidyn:entity/0x023F", "and": "aidyn:entity/0x024C" }] },
+          { "index": 10, "setup": [{ "op": "camera.cutTo", "entity": "aidyn:entity/0x024C" }, { "op": "camera.lookAt", "entity": "aidyn:entity/0x023F" }, { "op": "actor.face", "entity": "aidyn:entity/0x023F", "mark": 14 }], "effect": { "op": "actor.walkTo", "entity": "aidyn:entity/0x024C", "mark": 9 } },
+          { "index": 11, "setup": [{ "op": "camera.cutTo", "entity": "aidyn:entity/0x023F" }, { "op": "camera.lookAt", "entity": "aidyn:entity/0x024C" }, { "op": "actor.face", "entity": "aidyn:entity/0x024C", "mark": 12 }] },
           { "index": 12, "setup": [{ "op": "camera.cutTo", "entity": "aidyn:entity/0x023F" }, { "op": "camera.lookAt", "entity": "aidyn:entity/0x024C" }] },
-          { "index": 13, "setup": [{ "op": "camera.cutTo", "entity": "aidyn:entity/0x024C" }, { "op": "camera.lookAt", "entity": "aidyn:entity/0x023F" }] },
-          { "index": 14, "setup": [{ "op": "camera.cutTo", "entity": "aidyn:entity/0x023F" }, { "op": "camera.lookAt", "entity": "aidyn:entity/0x024C" }] },
-          { "index": 15, "setup": [{ "op": "camera.cutTo", "entity": "aidyn:entity/0x024C" }, { "op": "camera.lookAt", "entity": "aidyn:entity/0x023F" }] },
-          { "index": 16, "setup": [{ "op": "camera.cutTo", "mark": 8 }, { "op": "camera.lookAt", "entity": "aidyn:entity/0x023F", "and": "aidyn:entity/0x024C" }] },
-          { "index": 21, "setup": [{ "op": "camera.cutTo", "mark": 10 }, { "op": "camera.lookAt", "entity": "aidyn:entity/0x023F", "and": "aidyn:entity/0x024C" }] },
+          { "index": 13, "setup": [{ "op": "camera.cutTo", "entity": "aidyn:entity/0x024C" }, { "op": "camera.lookAt", "entity": "aidyn:entity/0x023F" }], "effect": { "op": "actor.walkTo", "entity": "aidyn:entity/0x024C", "mark": 9 } },
+          { "index": 14, "setup": [{ "op": "camera.cutTo", "entity": "aidyn:entity/0x023F" }, { "op": "camera.lookAt", "entity": "aidyn:entity/0x024C" }, { "op": "actor.face", "entity": "aidyn:entity/0x024C", "mark": 12 }] },
+          { "index": 15, "setup": [{ "op": "camera.cutTo", "entity": "aidyn:entity/0x024C" }, { "op": "camera.lookAt", "entity": "aidyn:entity/0x023F" }], "effect": { "op": "actor.walkTo", "entity": "aidyn:entity/0x024C", "mark": 9 } },
+          { "index": 16, "setup": [{ "op": "camera.cutTo", "mark": 8 }, { "op": "camera.lookAt", "entity": "aidyn:entity/0x023F", "and": "aidyn:entity/0x024C" }, { "op": "actor.face", "entity": "aidyn:entity/0x024C", "mark": 12 }] },
+          { "index": 19, "setup": [{ "op": "camera.cutTo", "entity": "aidyn:entity/0x024C" }, { "op": "camera.lookAt", "entity": "aidyn:entity/0x023F" }], "effect": { "op": "actor.walkTo", "entity": "aidyn:entity/0x024C", "mark": 9 } },
+          { "index": 20, "setup": [{ "op": "camera.cutTo", "mark": 8 }, { "op": "camera.lookAt", "entity": "aidyn:entity/0x023F", "and": "aidyn:entity/0x024C" }, { "op": "actor.face", "entity": "aidyn:entity/0x024C", "mark": 12 }] },
+          { "index": 21, "setup": [{ "op": "camera.cutTo", "entity": "aidyn:entity/0x024C" }, { "op": "camera.lookAt", "entity": "aidyn:entity/0x023F" }], "effect": { "op": "actor.walkTo", "entity": "aidyn:entity/0x024C", "mark": 9 } },
+          { "index": 22, "setup": [{ "op": "camera.cutTo", "mark": 8 }, { "op": "camera.lookAt", "entity": "aidyn:entity/0x023F", "and": "aidyn:entity/0x024C" }, { "op": "actor.face", "entity": "aidyn:entity/0x024C", "mark": 12 }] },
           { "index": 23, "setup": [{ "op": "camera.cutTo", "entity": "aidyn:entity/0x023F" }, { "op": "camera.lookAt", "entity": "aidyn:entity/0x024C" }] },
-          { "index": 24, "setup": [{ "op": "camera.cutTo", "entity": "aidyn:entity/0x024C" }, { "op": "camera.lookAt", "entity": "aidyn:entity/0x023F" }] }
+          { "index": 24, "setup": [{ "op": "camera.cutTo", "mark": 30 }, { "op": "camera.lookAt", "entity": "aidyn:entity/0x023F", "and": "aidyn:entity/0x024C" }] }
+        ]
+      },
+      {
+        "patch": "aidyn:script/0x0505",
+        "nodes": [
+          { "index": 3, "setup": [{ "op": "camera.cutTo", "mark": 27 }, { "op": "camera.lookAt", "entity": "aidyn:entity/0x023F", "and": "aidyn:entity/0x0249" }] },
+          { "index": 9, "setup": [{ "op": "camera.cutTo", "entity": "aidyn:entity/0x0249" }, { "op": "camera.lookAt", "entity": "aidyn:entity/0x023F" }] },
+          { "index": 13, "setup": [{ "op": "camera.cutTo", "entity": "aidyn:entity/0x0249" }, { "op": "camera.lookAt", "entity": "aidyn:entity/0x023F" }] },
+          { "index": 14, "setup": [{ "op": "camera.cutTo", "entity": "aidyn:entity/0x023F" }, { "op": "camera.lookAt", "entity": "aidyn:entity/0x0249" }] },
+          { "index": 16, "setup": [{ "op": "camera.cutTo", "entity": "aidyn:entity/0x0249" }, { "op": "camera.lookAt", "entity": "aidyn:entity/0x023F" }] },
+          { "index": 18, "setup": [{ "op": "camera.cutTo", "entity": "aidyn:entity/0x0249" }, { "op": "camera.lookAt", "entity": "aidyn:entity/0x023F" }] },
+          { "index": 22, "setup": [{ "op": "camera.cutTo", "entity": "aidyn:entity/0x023F" }, { "op": "camera.lookAt", "entity": "aidyn:entity/0x0249" }] },
+          { "index": 23, "setup": [{ "op": "camera.cutTo", "entity": "aidyn:entity/0x0249" }, { "op": "camera.lookAt", "entity": "aidyn:entity/0x023F" }] },
+          { "index": 24, "setup": [{ "op": "camera.cutTo", "entity": "aidyn:entity/0x023F" }, { "op": "camera.lookAt", "entity": "aidyn:entity/0x0249" }] },
+          { "index": 25, "setup": [{ "op": "camera.cutTo", "entity": "aidyn:entity/0x0249" }, { "op": "camera.lookAt", "entity": "aidyn:entity/0x023F" }] },
+          { "index": 26, "setup": [{ "op": "camera.cutTo", "entity": "aidyn:entity/0x023F" }, { "op": "camera.lookAt", "entity": "aidyn:entity/0x0249" }] },
+          { "index": 32, "setup": [{ "op": "camera.cutTo", "entity": "aidyn:entity/0x0249" }, { "op": "camera.lookAt", "entity": "aidyn:entity/0x023F" }] },
+          { "index": 43, "setup": [{ "op": "camera.cutTo", "mark": 4 }, { "op": "camera.lookAt", "entity": "aidyn:entity/0x023F" }] },
+          { "index": 45, "setup": [{ "op": "camera.cutTo", "entity": "aidyn:entity/0x023F" }, { "op": "camera.lookAt", "entity": "aidyn:entity/0x0249" }] },
+          { "index": 50, "setup": [{ "op": "camera.cutTo", "mark": 12 }, { "op": "camera.lookAt", "entity": "aidyn:entity/0x023F" }] }
+        ]
+      },
+      {
+        "patch": "aidyn:script/0x0506",
+        "nodes": [
+          { "index": 18, "setup": [{ "op": "camera.cutTo", "entity": "aidyn:entity/0x023F" }, { "op": "camera.lookAt", "entity": "aidyn:entity/0x0241" }] }
         ]
       },
       {
