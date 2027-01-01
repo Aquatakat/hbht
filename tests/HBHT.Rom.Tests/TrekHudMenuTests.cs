@@ -67,18 +67,19 @@ public sealed class TrekHudMenuTests(Na10Import fixture) : IDisposable
         Assert.True(Math.Abs(expected.R - actual.R) <= 1 && Math.Abs(expected.G - actual.G) <= 1 && Math.Abs(expected.B - actual.B) <= 1 && Math.Abs(expected.A - actual.A) <= 1, $"{expected} and {actual}");
 
     [Fact]
-    public void EveryMinuteOfTheDayTheSunIsWhere10HasItAndInItsColour()
+    public void EveryMinuteOfTheDayTheSunIsOnItsWayRoundAndInItsColour()
     {
         var hud = new Hud(fixture.Data.Set);
         for (var minute = 0; minute < 24 * 60; minute++)
         {
             hud.Game.Clock.SetTimeOfDay(minute / 60f);
             hud.Tick();
-            // Sundial::Draw: 720° a day from the top, in whole degrees, on quarters of a pixel.
-            var degrees = (int)(hud.Game.Clock.TimeOfDay * 720) % 720;
-            var (sin, cos) = (MathF.Sin(degrees * 0.0174532924f), MathF.Cos(degrees * 0.0174532924f));
-            Assert.Equal(((int)((49 + 25 * sin - 10) * 4) / 4f, (int)((199 - 25 * cos - 10) * 4) / 4f), At(hud["sun"]));
-            var (color, glow, dot) = Light(degrees / 30f);
+            // Twice round from the top in a day (Sundial::Draw, which goes by whole degrees), drawn on quarters of a pixel.
+            var hour = minute / 60f;
+            var (sin, cos) = MathF.SinCos(hour * 30 * (MathF.PI / 180));
+            Assert.InRange(At(hud["sun"]).X - (49 + 25 * sin - 10), -0.26f, 0.01f);
+            Assert.InRange(At(hud["sun"]).Y - (199 - 25 * cos - 10), -0.26f, 0.01f);
+            var (color, glow, dot) = Light(hour);
             Alike(color with { A = glow }, hud["sun"].Tint);
             Alike(color with { A = dot }, hud["sun_by_night"].Tint);
             Alike(color with { A = 80 }, hud["rays"].Tint);

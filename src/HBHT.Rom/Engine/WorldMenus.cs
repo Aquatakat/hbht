@@ -10,9 +10,9 @@ public static class WorldMenus
 {
     public static readonly RecordId World = RecordId.Named(RecordTypes.Menu, "world"), Journal = RecordId.Named(RecordTypes.Menu, "journal"), Backdrop = RecordId.Named(RecordTypes.Menu, "backdrop");
 
-    private static readonly RecordId Text = Look("world_text"), Piece = Look("world_piece"), Ring = Look("world_ring"), Place = Look("world_place"), PlaceChosen = Look("world_place_chosen"),
+    private static readonly RecordId Text = Look("world_text"), Piece = Look("world_piece"), Ring = Look("world_ring"), Place = Look("world_place"),
         Entry = Look("journal_entry"), EntryNew = Look("journal_entry_new"), Arrow = Look("journal_arrow"),
-        Shade = Look("backdrop_darkness"), Picture = Look("backdrop_picture"), Page = Look("backdrop_text"), PageChosen = Look("backdrop_choice");
+        Shade = Look("backdrop_darkness"), Picture = Look("backdrop_picture"), Page = Look("backdrop_text"), PageChoice = Look("backdrop_choice");
 
     private static RecordId Look(string name) => RecordId.Named(RecordTypes.MenuLook, name);
 
@@ -33,16 +33,15 @@ public static class WorldMenus
         new(Text, "The season, on the World tab", Color: Red),
         new(Piece, "The pieces of the World tab's map", Picture: new PictureStyle(Tint: Red)),
         new(Ring, "The ring round the party on the World tab's map", Picture: new PictureStyle(Tint: new Rgba(0, 0, 0, 255), Pulse: new ColorPulse(new Rgba(160, 150, 250, 255), 20))),
-        new(Place, "Camp and Journal, on the World tab", Picture: new PictureStyle(Tint: Red)),
-        new(PlaceChosen, "Whichever of Camp and Journal the cursor is on", Picture: new PictureStyle(Tint: new Rgba(68, 42, 34, 255), Pulse: new ColorPulse(new Rgba(148, 122, 174, 255), 40))),
+        new(Place, "Camp and Journal, on the World tab", Picture: new PictureStyle(Tint: Red), Chosen: new MenuChosen(Picture: new PictureStyle(Tint: new Rgba(68, 42, 34, 255), Pulse: new ColorPulse(new Rgba(148, 122, 174, 255), 40)))),
         new(Entry, "The journal's entries", Color: new Rgba(98, 70, 60, 255)),
         new(EntryNew, "The journal's newest entry, the first time it's read", Color: new Rgba(130, 80, 140, 255)),
         new(Arrow, "The journal's arrows", Picture: new PictureStyle(Tint: Red)),
         new(Shade, "The world, darkened behind a book", Box: new BoxStyle(new Rgba(0, 0, 0, 255))),
         // Over what 1.0's overscan bars hide of its raw edges, which is the port's choice.
         new(Picture, "The picture of a book, a sign or help", Picture: new PictureStyle(Feather: new BoxSides(16, 12, 16, 12), Ramp: BoxStyle.Popup.Ramp)),
-        new(Page, "The text of a book, a sign or help, and its choices", Color: Brown),
-        new(PageChosen, "The choice that the cursor is on in a book or in help", Color: new Rgba(100, 100, 100, 100), Chosen: new MenuChosen(Pulse: new ColorPulse(new Rgba(255, 255, 255, 255), 38))),
+        new(Page, "The text of a book, a sign or help", Color: Brown),
+        new(PageChoice, "The choices in a book or in help", Color: Brown, Chosen: new MenuChosen(new Rgba(100, 100, 100, 100), new ColorPulse(new Rgba(255, 255, 255, 255), 38))),
     ];
 
     /// <summary>
@@ -87,9 +86,6 @@ public static class WorldMenus
     private static MenuGate Not(string bind) => new(bind, Inverted: true);
     private static Dictionary<RecordId, MenuInStyle> InAll(string root) => Menus.Styles.ToDictionary(s => s.Id, s => new MenuInStyle(s.Lines, root));
 
-    /// <summary>Today's square is painted 1 or 2 left of its column, by which one it is (a table at <c>0x800d0b50</c>, whose others are 2).</summary>
-    private static readonly HashSet<int> OneLeft = [4, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 21, 23, 26, 28, 29];
-
     /// <summary>How long the pieces of the map take to come in: 5 of 255 a tick (<c>0x80049428</c>).</summary>
     private const int PiecesTake = 51;
 
@@ -116,16 +112,11 @@ public static class WorldMenus
         ["here"] = new("page", 2, Width: Whole, Height: Whole, Visible: Is(MenuModels.WorldOpen)),
         ["ring"] = new("here", X: new MenuValue<int>(MenuModels.HereX, null), Y: new MenuValue<int>(MenuModels.HereY, null), Look: Ring, Image: From(MenuModels.HerePicture), Visible: Is(MenuModels.Here)),
         ["season"] = new("page", 3, X: 160, Y: 40, Width: Px(100), Look: Text, Text: $"{{{MenuModels.Season}}}", Wrap: true),
-        ["day"] = new("page", 4, X: new MenuValue<int>(MenuModels.DayColumn, null, [new(0, 160), new(6, 160 + 6 * 14)]), Y: new MenuValue<int>(MenuModels.DayRow, null, [new(0, 65), new(4, 65 + 4 * 14)]), Width: Px(17), Height: Px(17)),
-        ["today"] = new("day", X: new MenuValue<int>(MenuModels.DaySquare, null, [.. Enumerable.Range(0, 35).Select(i => new MenuStop<int>(i, OneLeft.Contains(i) ? -1 : -2))]), Width: Px(17), Height: Px(17),
-            Image: Of(MenuImages.Today)),
+        // The calendar's squares are painted 14 apart, or a pixel from it: 1.0 has a table of which (0x800d0b50).
+        ["today"] = new("page", 4, X: new MenuValue<int>(MenuModels.DayColumn, null, From: 159, Each: 14), Y: new MenuValue<int>(MenuModels.DayRow, null, From: 65, Each: 14), Width: Px(17), Height: Px(17), Image: Of(MenuImages.Today)),
         ["places"] = new("page", 5, X: 192, Y: 155, Width: Px(66), Stack: MenuStack.Column, Gap: 2, Rows: new MenuRows(MenuModels.WorldPlaces, "place")),
-        ["camp"] = new("places", X: 23, Visible: Is($"place.{MenuModels.PlaceWhat}", MenuModels.Camp)),
-        ["camp_title"] = new("camp", Look: Place, Image: Of(MenuImages.CampTitle), Visible: Not($"place.{MenuModels.Chosen}")),
-        ["camp_chosen"] = new("camp", 1, Look: PlaceChosen, Image: Of(MenuImages.CampTitle), Visible: Is($"place.{MenuModels.Chosen}")),
-        ["journal"] = new("places", 1, Visible: Is($"place.{MenuModels.PlaceWhat}", MenuModels.ToJournal)),
-        ["journal_title"] = new("journal", Look: Place, Image: Of(MenuImages.JournalTitle), Visible: Not($"place.{MenuModels.Chosen}")),
-        ["journal_chosen"] = new("journal", 1, Look: PlaceChosen, Image: Of(MenuImages.JournalTitle), Visible: Is($"place.{MenuModels.Chosen}")),
+        ["camp"] = new("places", X: 23, Look: Place, Image: Of(MenuImages.CampTitle), Visible: Is($"place.{MenuModels.PlaceWhat}", MenuModels.Camp)),
+        ["journal"] = new("places", 1, Look: Place, Image: Of(MenuImages.JournalTitle), Visible: Is($"place.{MenuModels.PlaceWhat}", MenuModels.ToJournal)),
         // Round the arrow that's painted at the map's foot, with a little room.
         ["arrow"] = new("page", 6, X: 141, Y: 194, Width: Px(39), Height: Px(14), Press: MenuModels.TabPrevious),
         ["veil"] = new("page", 7, Width: Whole, Height: Whole, Image: Of(MenuImages.WorldTabPlain), Opacity: new MenuValue<float>(MenuModels.Veil, null)),
@@ -185,10 +176,8 @@ public static class WorldMenus
             Ink: Written),
         ["choices"] = new("words", 1, Width: MenuSize.Fill, Height: MenuSize.Fill, Margin: new MenuSides(Left: 11), Stack: MenuStack.Column, Gap: 4, Rows: new MenuRows(MenuModels.Choices, "choice"), Scroll: new MenuScroll(8),
             Ease: MenuEase.Out),
-        ["choice"] = new("choices", Width: MenuSize.Fill, Look: Page, Text: $"{{choice.{MenuModels.ChoiceText}}}", Wrap: true, Visible: Not($"choice.{MenuModels.Chosen}"), Ink: Written),
-        // The cursor's has no shadow (WidgetScrollMenu.Step, 0x800b0248).
-        ["choice_chosen"] = new("choices", 1, Width: MenuSize.Fill, Look: PageChosen, Text: $"{{choice.{MenuModels.ChoiceText}}}", Wrap: true, Visible: Is($"choice.{MenuModels.Chosen}"),
-            Ink: new MenuInk(new MenuValue<Rgba>(MenuModels.PulseFrom, null), new MenuValue<Rgba>(MenuModels.PulseTo, null))),
+        ["choice"] = new("choices", Width: MenuSize.Fill, Look: PageChoice, Text: $"{{choice.{MenuModels.ChoiceText}}}", Wrap: true,
+            Ink: Written with { Chosen = new MenuValue<Rgba>(MenuModels.PulseFrom, null), Pulse = new MenuValue<Rgba>(MenuModels.PulseTo, null) }),
     }, "A book, a sign that's a picture, or help", FadeIn: 5, FadeOut: 5, Styles: InAll("backdrop"));
 
     private static MenuInk Written => new(new MenuValue<Rgba>(MenuModels.PageColor, null), Shadow: new MenuValue<Rgba>(MenuModels.PageShadow, null), ShadowX: new MenuValue<int>(MenuModels.PageShadowX, null),

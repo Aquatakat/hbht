@@ -283,13 +283,8 @@ internal static partial class MenuRules
                 yield return ("glide", $"{name}'s glide takes from 0 to {MenuRecord.Longest} ticks, and there are 60 in a second.");
             if (!Enum.IsDefined(e.Ease))
                 yield return ("ease", $"{name}'s ease is {string.Join(", ", Enum.GetNames<MenuEase>().SkipLast(1))} or {Enum.GetNames<MenuEase>()[^1]}.");
-            foreach (var (field, ease) in new[] { ("x", e.EaseBy?.X), ("y", e.EaseBy?.Y), ("width", e.EaseBy?.Width), ("height", e.EaseBy?.Height) })
-            {
-                if (ease is { } its && !Enum.IsDefined(its))
-                    yield return ($"easeBy.{field}", $"{name}'s {field} goes by {string.Join(", ", Enum.GetNames<MenuEase>().SkipLast(1))} or {Enum.GetNames<MenuEase>()[^1]}.");
-            }
-            if (e.Glide == 0 && (e.Enter is not null ? "enter" : e.EaseBy is not null ? "easeBy" : null) is { } still)
-                yield return (still, $"{name} has no glide, so it's where it's to be at once: give it one, for how many ticks it takes, or take its {still} out.");
+            if (e.Glide == 0 && e.Enter is not null)
+                yield return ("enter", $"{name} has no glide, so it's where it's to be at once: give it one, for how many ticks it takes, or take its enter out.");
             if (e.Enter is { } enter)
             {
                 foreach (var problem in Bindable("enter.x", enter.X, IsFar, far).Concat(Bindable("enter.y", enter.Y, IsFar, far)).Concat(Bindable("enter.width", enter.Width, IsSize, size)).Concat(Bindable("enter.height", enter.Height, IsSize, size)))
@@ -323,8 +318,6 @@ internal static partial class MenuRules
                     yield return ("rows.as", $"\"{rows.As}\" already means something in {_model.What}, so a row can't be called that.");
                 else if (_model.List(rows.As) is not null)
                     yield return ("rows.as", $"\"{rows.As}\" is a list of {_model.What}'s, so a row can't be called that.");
-                if (rows.GapAfter && (e.Stack is null || e.Gap <= 0))
-                    yield return ("rows.gapAfter", $"{name} has no gap between its rows for its last to have after it: give it a stack and a gap, or take this out.");
                 if (above.Any(a => menu.Elements[a].Rows is not null))
                     yield return ("rows", $"{name} is in a row of {above.First(a => menu.Elements[a].Rows is not null)}'s, and a list can't be in another's row.");
             }

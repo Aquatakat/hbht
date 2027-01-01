@@ -27,7 +27,7 @@ What a menu can show. A row's values come after what the element with `rows` cal
 | `heading.east` | measure | The same for east |
 | `heading.south` | measure | The same for south |
 | `heading.west` | measure | The same for west |
-| `time.hour` | measure | The hour of the day, from 0 to 24, in thirtieths, which are the sundial's degrees. **Moving** |
+| `time.hour` | measure | The hour of the day, from 0 to 24. **Moving** |
 | `time` | text | The time of day, as `06:30` |
 | `date` | text | The half of the season it is, as the World tab has it |
 | `moon.phase` | choice | `New`, `Crescent`, `Quarter` or `Full` |
@@ -388,7 +388,6 @@ The pause menu's [World tab](pause-menu.md#the-world-tab).
 | `day` | number | The day of that half, from 1 to 28 |
 | `day.row` | number | Which row of the calendar the day is in, from 0 to 4 |
 | `day.column` | number | Which column it's in, from 0 to 6. The calendar's first day is in column 3 |
-| `day.square` | number | Which square that is, counted along the rows from 0 to 34, for a picture whose squares aren't quite even |
 | `moon.phase` | choice | The moon's phase: `New`, `Crescent`, `Quarter` or `Full` |
 | `moon.waxing` | flag | Whether a crescent or a quarter is on its way to full |
 | `moon.picture` | picture | The game's picture of the moon as it is |

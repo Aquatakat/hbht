@@ -556,7 +556,7 @@ This is a whole HUD in one file, `records/hud.json`, with none of your own art i
       "rays": { "parent": "sundial", "at": [0.5, 0.5], "image": "aidyn:image/0x01BA", "tint": [255, 214, 150, 110] },
       "moon": { "parent": "sundial", "order": 1, "at": [0.5, 0.5], "visible": { "bind": "sky" }, "image": { "bind": "moon.picture" }, "tint": [190, 200, 255, 200] },
       "sun": { "parent": "sundial", "order": 2, "at": [0.5, 0.5], "visible": { "bind": "sky" }, "image": "aidyn:image/0x01BB",
-        "orbit": { "angle": { "bind": "time.hour", "stops": [[0, 180], [24, 540]] }, "radius": 26 },
+        "orbit": { "angle": { "bind": "time.hour", "from": 180, "each": 15 }, "radius": 26 },
         "tint": { "bind": "time.hour", "stops": [[5, [120, 100, 190, 120]], [7, [255, 200, 130, 255]], [19, [255, 200, 130, 255]], [21, [120, 100, 190, 120]]] } },
 
       "party": { "parent": "hud", "order": 1, "at": [0.5, 1], "y": { "bind": "raised", "stops": [[0, 90], [1, -10]] }, "glide": 28, "look": "mymod:menulook/panel",

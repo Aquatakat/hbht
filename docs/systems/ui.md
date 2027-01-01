@@ -310,13 +310,15 @@ The user chose where the screen sits on a screen of another shape, and it follow
 ### In the port
 
 - **Ticks:** the portraits' tweens go by the tick (the original's delta), and the radar's pulse by the frame at 30 fps.
+- **The portraits go straight to their places,** slow at both ends, where the original has an ease for each way.
+- **The radar has one throb:** everyone that what's aimed would take goes to black and back together, as the original's near ones do. Its pulse wraps a byte for those past 20 pixels, which makes them flash. One held at the edge is as bright as the rest.
 - **The fade** darkens the whole UI screen, as for the HUD; the original fades each widget's colour but not the HP bars' black.
 - **The target sets** are the battle's ([combat](combat-actions.md#an-attack)), which the tints and the radar read through `Battle.Marks`, with the AI's fleeing flag (`Combatant.Fleeing`).
 - **The aim's marker** (`Combat.DrawTargetCounts`, `0x80021448`) isn't the GUI's and draws no numbers: it's a cylinder in the arena ([combat](combat-actions.md#spells-potions-and-skills-in-a-turn)), the runtime's `AimMarkerView`.
 
 ### The held menus
 
-C-down's spells and skills and C-up's potions and item spells (`CombatMenu`, states 22 and 23), open while their button is held and chosen from as it's let go; [combat](combat-actions.md#spells-potions-and-skills-in-a-turn) has what they list and do. `Ui.CombatMenu` is what the battle holds (`Battle.Menu`): its rows, the cursor's, and how long it has been open. Where its rows are and how far they've scrolled is `aidyn:menu/battle_menu`'s ([menus](menus.md#the-battle-screen)), over a `BattleMenuModel`. The numbers here are 1.0's.
+C-down's spells and skills and C-up's potions and item spells (`CombatMenu`, states 22 and 23), open while their button is held and chosen from as it's let go; [combat](combat-actions.md#spells-potions-and-skills-in-a-turn) has what they list and do. `Ui.CombatMenu` is what the battle holds (`Battle.Menu`): its rows, the cursor's, and how long it has been open. Where its rows are and how far they've scrolled is `aidyn:menu/battle_menu`'s ([menus](menus.md#the-battle-screen)), over a `BattleMenuModel`. The numbers here are 1.0's. The port's list is 140 wide, which the longest name has room in, in the middle of the screen with no gap under its last row, and it's cut off at its foot, so that nothing of the next row shows.
 
 - **The list** is a `ChoicePopup` (`ChoicePopup.CreateList`, `0x80045AF4`, with 120 and 95; 55 without the Expansion Pak, and the port has the Pak's): a `WidgetPulseMenu` 120 wide at x 99, cut to x 99–221 and its top to its bottom, inclusive (`Widget.SetClipRect`, `0x80004C38`). `ChoicePopup.Layout` (`0x80046488`) makes it as tall as its rows up to 95 and puts its top at 120 less half that, so 73 for a full list.
 - **The panel** is the conversation box's feathered black one (`ChoicePopup.CreatePanel`, `0x80045F24`: `0x01C4` drawn black, edges `0x01C0`–`0x01C3`, corners `0x01BC`–`0x01BF`), each piece an inclusive rectangle (`Widget.CreateImageBoxItem`, `0x800B310C`): the centre 100 to 220 across, the list's height down, a pixel right of the list's left edge; the top and bottom edges a pixel taller than their images, the sides a pixel wider and a pixel further out. No title, no padding.

@@ -51,7 +51,6 @@ public sealed class WorldModel(PauseMenu? menu) : IMenuModel
         MenuModels.Day => World.Day,
         MenuModels.DayRow => World.DayRow,
         MenuModels.DayColumn => World.DayColumn,
-        MenuModels.DaySquare => World.DayRow * 7 + World.DayColumn,
         MenuModels.MoonPhase => MenuModels.MoonPhaseOf(_moon.Phase),
         MenuModels.MoonWaxing => _moon.Waxing,
         MenuModels.MoonPicture => TrekHudModel.PictureOf(_moon),
