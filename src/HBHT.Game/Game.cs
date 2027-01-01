@@ -1064,8 +1064,8 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
     /// </summary>
     private void StreamFurther()
     {
-        // Not under a cinematic or the credits either, which draw their own scenes through the same material.
-        var trek = Scene is null && Battle is null && _session is { StreamsTrek: true, Mode: not (GameMode.Cinematic or GameMode.Credits) };
+        // Not under a cinematic or the credits either, which draw their own scenes through the same material, whether they play or the short pause holds them.
+        var trek = Scene is null && Battle is null && _session is { StreamsTrek: true, Cinematic: null, CreditsRolling: false };
         _ring!.Enabled = trek;
         _ring.Extended = _extendedDrawDistance;
         _ring.Update();
