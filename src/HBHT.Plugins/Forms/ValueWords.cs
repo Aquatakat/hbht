@@ -61,6 +61,8 @@ public sealed class ValueWords(PluginCatalog catalog)
         {
             case FieldKind.Link:
                 return Link(FieldText.Of(value, type));
+            case FieldKind.Bound when type.LinkOf(value) is { } link:
+                return Link(link);
             case FieldKind.Switch:
                 return IsOn(value) ? "yes" : "no";
             case FieldKind.Choice:

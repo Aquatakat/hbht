@@ -148,7 +148,7 @@ internal static partial class MenuRules
                 yield return ("scene", $"{name} is in a list's row, and a scene is drawn by itself, not for each: put it outside the list.");
             foreach (var (field, bound) in new[] { ("width", e.Width), ("height", e.Height) })
             {
-                if ((KindOf(bound) ?? MenuSizeKind.Content) == MenuSizeKind.Content)
+                if ((MenuSize.KindOf(bound) ?? MenuSizeKind.Content) == MenuSizeKind.Content)
                     yield return ("scene", $"{name} shows a scene, which has no size of its own: give {name} a {field}.");
             }
             // One that isn't there is a problem of its own.

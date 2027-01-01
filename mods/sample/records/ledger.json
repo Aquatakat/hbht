@@ -15,8 +15,9 @@
 
   { "id": "sample:menulook/heading", "label": "A heading in the ledger", "color": [122, 44, 28, 255] },
   { "id": "sample:menulook/ink", "label": "Maren's hand", "slim": "Always", "color": [66, 42, 28, 255] },
-  { "id": "sample:menulook/picked", "label": "The beast that's picked", "box": {
-    "fill": [206, 172, 112, 255], "corners": { "topLeft": 2, "topRight": 2, "bottomRight": 2, "bottomLeft": 2 } } },
+  // It has a box only while the cursor's on it.
+  { "id": "sample:menulook/beast", "label": "A beast's row in the ledger", "chosen": { "box": {
+    "fill": [206, 172, 112, 255], "corners": { "topLeft": 2, "topRight": 2, "bottomRight": 2, "bottomLeft": 2 } } } },
   { "id": "sample:menulook/unmarked", "label": "A beast still to be brought down", "box": {
     "fill": [0, 0, 0, 0], "border": 1, "borderColor": [150, 104, 64, 255],
     "corners": { "topLeft": 3, "topRight": 3, "bottomRight": 3, "bottomLeft": 3 } } },
@@ -66,8 +67,7 @@
       "title": { "parent": "left", "text": "Maren's Bounty", "look": "sample:menulook/heading" },
       "title_line": { "parent": "left", "y": 14, "width": "fill", "height": 1, "look": "sample:menulook/line" },
       "beasts": { "parent": "left", "y": 18, "width": "fill", "stack": "Column", "rows": { "bind": "beasts", "as": "beast" } },
-      "beast": { "parent": "beasts", "width": "fill", "height": 15 },
-      "picked": { "parent": "beast", "width": "fill", "height": "fill", "look": "sample:menulook/picked", "visible": { "bind": "beast.chosen" } },
+      "beast": { "parent": "beasts", "width": "fill", "height": 15, "look": "sample:menulook/beast" },
       "unmarked": { "parent": "beast", "order": 1, "at": [0, 0.5], "x": 4, "width": 7, "height": 7, "look": "sample:menulook/unmarked" },
       "marked": { "parent": "beast", "order": 2, "at": [0, 0.5], "x": 4, "width": 7, "height": 7, "look": "sample:menulook/marked", "visible": { "bind": "beast.bagged" } },
       "name": { "parent": "beast", "order": 1, "at": [0, 0.5], "x": 16, "y": 1, "text": "{beast.name}", "look": "sample:menulook/ink" },

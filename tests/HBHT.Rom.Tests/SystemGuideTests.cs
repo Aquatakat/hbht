@@ -45,7 +45,7 @@ public sealed class SystemGuideTests(Na10Import fixture) : IDisposable
                 sample.Step(run.IsFading);
                 run.Update();
             }
-            var picked = Enumerable.Range(0, run.Pieces.Count).Where(i => run.Pieces[i].Element == "picked").Select(i => run.DrawnOf(i).Box).Single();
+            var picked = Enumerable.Range(0, run.Pieces.Count).Where(i => run.Pieces[i] is { Element: "save", Look.Box: not null }).Select(i => run.DrawnOf(i).Box).Single();
             Assert.InRange(picked.Top, 150, 150 + 660 - 102 + 1);
             Assert.Equal((MenuModels.ShowSave, at), run.PressAt(960, picked.Top + 50) is { } press ? (press.Command, press.Number) : default);
         }

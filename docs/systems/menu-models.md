@@ -30,7 +30,7 @@ What a menu can show. A row's values come after what the element with `rows` cal
 | `time.hour` | measure | The hour of the day, from 0 to 24, in thirtieths, which are the sundial's degrees. **Moving** |
 | `time` | text | The time of day, as `06:30` |
 | `date` | text | The half of the season it is, as the World tab has it |
-| `moon.phase` | number | 0 new, 1 crescent, 2 quarter, 3 full |
+| `moon.phase` | choice | `New`, `Crescent`, `Quarter` or `Full` |
 | `moon.waxing` | flag | Whether a crescent or a quarter is on its way to full |
 | `moon.picture` | picture | The game's picture of it |
 | `gold` | number | The party's |
@@ -75,8 +75,8 @@ A new kind of menu needs a member of `MenuKind`, its model in `MenuModels`, an `
 | Name | | |
 | --- | --- | --- |
 | `shown` | flag | Whether the menu itself is there: once the world has darkened, until it has gone and the world brightens |
-| `tab` | number | Which tab is open or being gone to: 0 is System, 1 Party and 2 World |
-| `tab.position` | measure | Where the tabs are, as `tab` counts them: 0.5 is halfway from System to Party. Moving |
+| `tab` | choice | Which tab is open or being gone to: `System`, `Party` or `World` |
+| `tab.position` | measure | Where the tabs are: 0 is on System, 1 on Party and 2 on World, and 0.5 is halfway from System to Party. Moving |
 | `tabs.system` | flag | Whether there's a System tab |
 | `tabs.party` | flag | Whether there's a Party tab, which loot, a shop, training and what a battle came to are as well |
 | `tabs.world` | flag | Whether there's a World tab, which there isn't in a battle |
@@ -389,7 +389,7 @@ The pause menu's [World tab](pause-menu.md#the-world-tab).
 | `day.row` | number | Which row of the calendar the day is in, from 0 to 4 |
 | `day.column` | number | Which column it's in, from 0 to 6. The calendar's first day is in column 3 |
 | `day.square` | number | Which square that is, counted along the rows from 0 to 34, for a picture whose squares aren't quite even |
-| `moon.phase` | number | The moon's phase: 0 is new, 1 a crescent, 2 a quarter and 3 full |
+| `moon.phase` | choice | The moon's phase: `New`, `Crescent`, `Quarter` or `Full` |
 | `moon.waxing` | flag | Whether a crescent or a quarter is on its way to full |
 | `moon.picture` | picture | The game's picture of the moon as it is |
 | `here` | flag | Whether the party is somewhere that's on the map: under the open sky in its country |
@@ -532,7 +532,7 @@ What any [menu of a mod's own](menus.md#a-menu-of-a-mods-own) knows without decl
 | `time.hour` | measure | The hour of the day, from 0 to 24. **Moving** |
 | `time` | text | The time of day, as `06:30` |
 | `date` | text | The half of the season it is |
-| `moon.phase` | number | 0 new, 1 crescent, 2 quarter, 3 full |
+| `moon.phase` | choice | `New`, `Crescent`, `Quarter` or `Full` |
 | `moon.waxing` | flag | Whether a crescent or a quarter is on its way to full |
 | `moon.picture` | picture | The game's picture of it |
 | `gold` | number | The party's |

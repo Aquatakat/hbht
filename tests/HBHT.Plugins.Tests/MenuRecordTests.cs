@@ -193,7 +193,7 @@ public sealed class MenuRecordTests : IDisposable
         { """{ "map": { "width": null } }""", "map.map", "map shows the minimap, which has no size of its own: give map a width." },
         { """{ "face": { "map": {}, "width": 5, "height": 5 } }""", "face.map", "face is in a list's row, and there's one minimap: put it outside the list." },
         { """{ "face": { "text": "{member.health}", "look": "aidyn:menulook/conversation_line" } }""", "face.text",
-            "{member.health} is a number for a size, a place or a colour to go by, and no text shows it. There's time, date, moon.phase, gold, member.name, member.health.now, member.health.most, member.number." },
+            "{member.health} is a number for a size, a place or a colour to go by, and no text shows it. There's time, date, gold, member.name, member.health.now, member.health.most, member.number." },
     };
 
     [Theory]
@@ -254,8 +254,8 @@ public sealed class MenuRecordTests : IDisposable
         { """{ "h": { "menu": "moda:menu/card", "with": { "title": true } } }""", "h.with.title", "title is words, and \"true\" isn't." },
         { """{ "h": { "menu": "moda:menu/card", "with": { "title": "a", "size": 1.5 } } }""", "h.with.size", "size is a whole number, and \"1.5\" isn't." },
         { """{ "h": { "menu": "moda:menu/card", "with": { "title": "a", "size": { "bind": "heading" } } } }""", "h.with.size.bind", "heading changes all the time, and moda:menu/card doesn't say that size may: its parameter needs moves to be true." },
-        { """{ "h": { "menu": "moda:menu/card", "with": { "title": { "bind": "raised" } } } }""", "h.with.title.bind", "title is words, and raised is a flag, true or false. There's time, date, moon.phase, gold." },
-        { """{ "h": { "menu": "moda:menu/card", "with": { "title": { "bind": "tiem" } } } }""", "h.with.title.bind", "h goes by \"tiem\", and the trek HUD knows nothing called that. There's time, date, moon.phase, gold." },
+        { """{ "h": { "menu": "moda:menu/card", "with": { "title": { "bind": "raised" } } } }""", "h.with.title.bind", "title is words, and raised is a flag, true or false. There's time, date, gold." },
+        { """{ "h": { "menu": "moda:menu/card", "with": { "title": { "bind": "tiem" } } } }""", "h.with.title.bind", "h goes by \"tiem\", and the trek HUD knows nothing called that. There's time, date, gold." },
         { """{ "h": { "menu": "moda:menu/card", "with": { "title": "a", "face": "aidyn:image/0x0999" } } }""", "h.with.face", "There's no picture aidyn:image/0x0999." },
         { """{ "h": { "with": { "title": "a" } } }""", "h.with", "h holds no part to tell anything: give it a menu, which names one." },
         { """{ "h": { "menu": "aidyn:menu/popup" } }""", "h.menu", "aidyn:menu/popup is a popup, which can't be in another menu. What can is a menu whose kind is Part." },
@@ -378,6 +378,77 @@ public sealed class MenuRecordTests : IDisposable
         Assert.Equal(["2"], With("""{ "patch": "aidyn:menu/trek_hud", "elements": { "party": { "visible": { "bind": "party", "is": 2 } } } }""").Get<MenuRecord>(hud).Elements["party"].Visible!.Is!);
     }
 
+    /// <summary>So much for each, a look, a picture and a fade by a name or a flag, and what a row's box is with the cursor on it, are all sound, and read back as they were.</summary>
+    [Fact]
+    public void SoMuchForEachAndLooksByNameAreSoundAndReadBack()
+    {
+        var look = RecordId.Parse("moda:menulook/lit");
+        var set = With("""
+            [{ "id": "moda:menulook/lit", "color": [1, 2, 3, 255], "box": { "fill": [0, 0, 0, 255] }, "chosen": { "box": { "fill": [9, 9, 9, 255], "border": 1, "borderColor": [1, 1, 1, 255] },
+                 "picture": { "corners": { "topLeft": 3 }, "pulse": { "color": [255, 0, 0, 255], "ticks": 30 } } } },
+             { "patch": "aidyn:menu/trek_hud", "fadeIn": { "bind": "raised", "stops": [[0, 5], [1, 13]] }, "fadeOut": { "bind": "moon.phase", "stops": [["New", 5], ["Full", 13]] }, "elements": {
+               "party": { "x": { "bind": "gold", "from": -10, "each": 28 }, "look": { "bind": "raised", "stops": [[0, "aidyn:menulook/conversation_line"], [1, "moda:menulook/lit"]] } },
+               "line": { "parent": "party", "width": 30 }, "bar": { "parent": "line", "width": { "bind": "member.health", "each": "100%" }, "height": { "bind": "member.number", "from": 3, "each": 0.5 } },
+               "needle": { "turn": { "bind": "heading", "from": 90, "each": -1 }, "image": { "bind": "moon.phase", "stops": [["New", "aidyn:image/0x0001"], ["Full", "aidyn:image/0x0001"]] },
+                 "look": { "bind": "moon.phase", "stops": [["Quarter", "aidyn:menulook/conversation_line"], ["Full", "moda:menulook/lit"]] } } } }]
+            """);
+        Assert.Empty(set.ValidateHeld().Problems);
+        var hud = RecordId.Named(RecordTypes.Menu, "trek_hud");
+        foreach (var (id, record) in new (RecordId, object)[] { (hud, set.Get<MenuRecord>(hud)), (look, set.Get<MenuLookRecord>(look)) })
+            Assert.True(JsonNode.DeepEquals(set.GetJson(id), JsonSerializer.SerializeToNode(record, record.GetType(), PluginJson.Options)));
+        // Every look that it can have is one it uses.
+        Assert.Equal(["elements.needle.look.stops[0][1]", "elements.needle.look.stops[1][1]", "elements.party.look.stops[0][1]", "elements.party.look.stops[1][1]"],
+            RecordSchema.References(set.GetJson(hud)!, typeof(MenuRecord)).Where(r => r.Path.Contains(".look", StringComparison.Ordinal)).Select(r => r.Path).Order());
+        Assert.Equal([Line, look], set.Get<MenuRecord>(hud).Elements["party"].Look.All());
+    }
+
+    public static TheoryData<string, string, string> BrokenEach => new()
+    {
+        { """{ "hud": { "x": { "bind": "gold", "from": 5 } } }""", "hud.x.from", "hud's x says what it is while gold is 0, and not how much more for each: give it each too, or take from out." },
+        { """{ "hud": { "x": { "bind": "gold", "each": 5, "stops": [[0, 1]] } } }""", "hud.x.each", "hud's x has so much for each of gold, or goes by stops, not both: take one of them out, by null in a patch." },
+        { """{ "hud": { "x": { "bind": "gold", "each": 1e9 } } }""", "hud.x.each", "hud's x has at most 36000 for each, and from as far, either way." },
+        { """{ "hud": { "x": { "bind": "moon.phase", "each": 5 } } }""", "hud.x.each", "moon.phase is one of a few names, so there's no so much for each of it: hud's x needs stops, each as [name, what it is then]. There's New, Crescent, Quarter, Full." },
+        { """{ "hud": { "height": { "bind": "gold", "from": 5, "each": "10%" } } }""", "hud.height.from", "hud's height is from 5, and has 10% for each of gold: they're both pixels or both shares." },
+        { """{ "hud": { "look": { "bind": "raised" } } }""", "hud.look.stops",
+            "raised is a flag, so hud's look needs stops, what it is while that's off and while it's on: [[0, \"my_mod:menulook/plain\"], [1, \"my_mod:menulook/plain\"]]." },
+        { """{ "hud": { "look": { "bind": "raised", "stops": [[0, "aidyn:menulook/conversation_line"], [0.5, "aidyn:menulook/conversation_line"]] } } }""", "hud.look.stops",
+            "Stop 2 of hud's look is at 0.5, and raised is a flag, which is 0 while it's off and 1 while it's on." },
+        { """{ "hud": { "look": { "bind": "gold", "stops": [[0, "aidyn:menulook/conversation_line"], [1, "aidyn:menulook/conversation_line"]] } } }""", "hud.look.bind",
+            "gold is neither a flag nor one of a few names, so hud's look can't go by it. There's raised, outdoors, sky, minimap, moon.phase, moon.waxing." },
+        { """{ "hud": { "look": { "bind": "moon.phase", "stops": [["Ful", "aidyn:menulook/conversation_line"]] } } }""", "hud.look.stops", "moon.phase is never \"Ful\". Did you mean Full?" },
+        { """{ "face": { "image": { "bind": "member.portrait", "stops": [[0, "aidyn:image/0x0001"], [1, "aidyn:image/0x0001"]] } } }""", "face.image.bind",
+            "member.portrait is neither a flag nor one of a few names, so face's image can't go by it. There's raised, outdoors, sky, minimap, moon.phase, moon.waxing, member.there, member.dead." },
+        { """{ "hud": { "text": "a", "look": "aidyn:menulook/conversation_line", "ink": { "chosen": [1, 2, 3, 255] } } }""", "hud.ink.chosen",
+            "hud isn't in the rows of a list with a cursor, so it's never in the cursor's row: its color is all it needs." },
+    };
+
+    [Theory]
+    [MemberData(nameof(BrokenEach))]
+    public void AProblemWithSoMuchForEachOrALookByNameSaysWhatToWrite(string elements, string path, string message)
+    {
+        var problem = Assert.Single(With($$"""{ "patch": "aidyn:menu/trek_hud", "elements": {{elements}} }""").ValidateHeld().Problems);
+        Assert.Equal(($"elements.{path}", message), (problem.Path, problem.Message));
+    }
+
+    /// <summary>What a look has in the cursor's row is held to what it has elsewhere.</summary>
+    [Theory]
+    [InlineData("""{ "chosen": { "box": { "fill": [0, 0, 0, 0], "border": 1 } } }""", "chosen.box.borderColor")]
+    [InlineData("""{ "chosen": { "box": { "fill": [0, 0, 0, 0], "corners": { "topLeft": -1 } } } }""", "chosen.box.corners")]
+    [InlineData("""{ "chosen": { "picture": { "pulse": { "color": [0, 0, 0, 255], "ticks": 1 } } } }""", "chosen.picture.pulse.ticks")]
+    [InlineData("""{ "chosen": { "picture": { "feather": { "left": 5000 } } } }""", "chosen.picture.feather")]
+    public void WhatALookHasInTheCursorsRowIsHeldToTheSame(string fields, string path)
+    {
+        var problem = Assert.Single(With($$"""{ "id": "moda:menulook/x", {{fields[1..]}}""").ValidateHeld().Problems);
+        Assert.Equal(path, problem.Path);
+    }
+
+    [Theory]
+    [InlineData("""{ "box": { "look": { "bind": "speaking", "stops": [[0, "aidyn:menulook/conversation_line"], [1, "aidyn:menulook/missing"]] } } }""", "elements.box.look.stops[1][1]")]
+    [InlineData("""{ "box": { "look": { "bind": "speaking", "stops": [[0, "aidyn:menulook/conversation_line"], [1, "aidyn:font/0"]] } } }""", "elements.box.look.stops[1][1]")]
+    [InlineData("""{ "box": { "image": { "bind": "speaking", "stops": [[0, "aidyn:image/0x0999"], [1, "aidyn:image/0x0001"]] } } }""", "elements.box.image.stops[0][1]")]
+    public void ARecordAtAStopThatIsntThereIsRefusedAsAnywhere(string elements, string path) =>
+        Assert.Equal(path, Assert.Single(With(Patch(elements)).Validate().Problems, p => p.Plugin == "moda").Path);
+
     /// <summary>A list that scrolls, a change and a press are sound, and read back as they were.</summary>
     [Fact]
     public void AListThatScrollsAChangeAndAPressAreSoundAndReadBack()
@@ -420,7 +491,7 @@ public sealed class MenuRecordTests : IDisposable
         Assert.Equal(["A menu has at most 256 elements, and this has 264."], Messages(Patch($"{{ {many} }}")));
         var deep = string.Join(", ", Enumerable.Range(0, 26).Select(i => $"\"e{i}\": {{{(i == 0 ? "" : $" \"parent\": \"e{i - 1}\" ")}}}"));
         Assert.Equal(["e24 is 25 elements deep, and 24 is the most.", "e25 is 26 elements deep, and 24 is the most."], Messages(Patch($"{{ {deep} }}")));
-        Assert.Equal(["A fade takes from 0 to 3600 ticks, and there are 60 in a second."], Messages("""{ "patch": "aidyn:menu/conversation", "fadeIn": -1 }"""));
+        Assert.Equal(["The menu's fadeIn is from 0 to 3600 whole ticks, and there are 60 in a second."], Messages("""{ "patch": "aidyn:menu/conversation", "fadeIn": -1 }"""));
     }
 
     private IEnumerable<string> Messages(string mod) => With(mod).ValidateHeld().Problems.Select(p => p.Message);
@@ -641,6 +712,15 @@ public sealed class MenuRecordTests : IDisposable
         var image = element["image"]!["anyOf"]!.AsArray();
         Assert.Equal(["image"], image[0]!["x-refersTo"]!.AsArray().Select(t => (string)t!));
         Assert.Contains("speaker.portrait", (string)image[1]!["properties"]!["bind"]!["description"]!, StringComparison.Ordinal);
+        // A look goes by stops alone, each a look's ID, and only a size has a share for each.
+        var look = element["look"]!["anyOf"]!.AsArray();
+        Assert.Equal(["bind", "stops"], look[1]!["properties"]!.AsObject().Select(p => p.Key));
+        foreach (var id in new[] { look[0]!, look[1]!["properties"]!["stops"]!["items"]!["prefixItems"]![1]! })
+            Assert.Equal(["menulook"], id["x-refersTo"]!.AsArray().Select(t => (string)t!));
+        Assert.Contains("moon.phase", (string)look[1]!["properties"]!["bind"]!["description"]!, StringComparison.Ordinal);
+        Assert.Contains("string", element["width"]!["anyOf"]![1]!["properties"]!["each"]!["type"]!.AsArray().Select(t => (string)t!));
+        Assert.Equal(["number", "null"], element["x"]!["anyOf"]![1]!["properties"]!["from"]!["type"]!.AsArray().Select(t => (string)t!));
+        Assert.Null(element["tint"]!["anyOf"]![1]!["properties"]!["each"]);
         var patch = RecordSchema.JsonSchema(typeof(MenuRecord), patch: true)["properties"]!["elements"]!["additionalProperties"]!;
         Assert.Contains("null", patch["type"]!.AsArray().Select(t => (string)t!));
         Assert.Null(patch["properties"]!["rows"]!["required"]);
@@ -662,6 +742,14 @@ public sealed class MenuRecordTests : IDisposable
     [InlineData("elements.box.x", "{speaking} 0: 56; 1: -4", "{\"bind\":\"speaking\",\"stops\":[[0,56],[1,-4]]}")]
     [InlineData("elements.box.opacity", "{speaking}", "{\"bind\":\"speaking\"}")]
     [InlineData("elements.box.width", "{speaking} 0: 10%; 1: 50%", "{\"bind\":\"speaking\",\"stops\":[[0,\"10%\"],[1,\"50%\"]]}")]
+    [InlineData("elements.box.x", "{choices} from -10 each 28", "{\"bind\":\"choices\",\"from\":-10,\"each\":28}")]
+    [InlineData("elements.box.x", "{choices} each -0.5", "{\"bind\":\"choices\",\"each\":-0.5}")]
+    [InlineData("elements.box.width", "{choices} from 10% each 12.5%", "{\"bind\":\"choices\",\"from\":\"10%\",\"each\":\"12.5%\"}")]
+    [InlineData("elements.box.look", "aidyn:menulook/conversation_line", "\"aidyn:menulook/conversation_line\"")]
+    [InlineData("elements.box.look", "{speaking} 0: aidyn:menulook/conversation_line; 1: aidyn:menulook/conversation_line",
+        "{\"bind\":\"speaking\",\"stops\":[[0,\"aidyn:menulook/conversation_line\"],[1,\"aidyn:menulook/conversation_line\"]]}")]
+    [InlineData("fadeIn", "13", "13")]
+    [InlineData("fadeIn", "{speaking} 0: 5; 1: 13", "{\"bind\":\"speaking\",\"stops\":[[0,5],[1,13]]}")]
     [InlineData("elements.box.tint", "{speaking} 0: 1, 2, 3, 4; 0.5: 5, 6, 7, 8", "{\"bind\":\"speaking\",\"stops\":[[0,[1,2,3,4]],[0.5,[5,6,7,8]]]}")]
     public void AFieldIsTypedOnOneLine(string path, string typed, string written)
     {
@@ -681,7 +769,14 @@ public sealed class MenuRecordTests : IDisposable
     [InlineData("elements.box.image", "aidyn:font/0")]
     [InlineData("elements.box.x", "{speaking} 0; 1")]
     [InlineData("elements.box.x", "{speaking} or 5")]
-    [InlineData("elements.box.image", "{speaker.portrait} 0: aidyn:image/0x0001")]
+    [InlineData("elements.box.visible.bind", "{speaking}")]
+    [InlineData("elements.box.x", "{speaking} each 50%")]
+    [InlineData("elements.box.x", "{speaking} from 5")]
+    [InlineData("elements.box.x", "{speaking} from 5 each")]
+    [InlineData("elements.box.width", "{speaking} each wide")]
+    [InlineData("elements.box.tint", "{speaking} each 5")]
+    [InlineData("elements.box.look", "{speaking} each 5")]
+    [InlineData("elements.box.look", "{speaking} 0: aidyn:font/0; 1: aidyn:menulook/conversation_line")]
     public void WhatIsntOneIsRefusedAsItsTyped(string path, string typed)
     {
         var form = Form();
@@ -711,9 +806,28 @@ public sealed class MenuRecordTests : IDisposable
         Assert.Equal(new ColorPulse(new Rgba(255, 120, 60, 255), 60), look.Chosen!.Pulse);
         Assert.Equal(new PictureStyle(new BoxCorners(TopLeft: 4), new BoxSides(Left: 8)), look.Picture);
         Assert.Empty(_session.Plugins.ValidateHeld().Problems);
-        var schema = RecordSchema.JsonSchema(typeof(MenuLookRecord))["properties"]!["picture"]!["properties"]!.AsObject();
+        // The cursor's row can have a picture of its own, which comes first and which the look's is written as.
+        var schema = RecordSchema.JsonSchema(typeof(MenuLookRecord))["properties"]!["chosen"]!["properties"]!["picture"]!["properties"]!.AsObject();
         Assert.Equal(["corners", "feather", "ramp", "tint", "pulse"], schema.Select(p => p.Key));
         Assert.Equal(["topLeft", "topRight", "bottomRight", "bottomLeft"], schema["corners"]!["properties"]!.AsObject().Select(p => p.Key));
+    }
+
+    /// <summary>A look is picked as any link is, one that goes by something names all it can be, and a look given another ID is followed to each.</summary>
+    [Fact]
+    public void ALookThatGoesByAFlagIsPickedNamedAndFollowed()
+    {
+        var form = Form();
+        var at = FieldPath.Find("elements.box.look", form.Json!, typeof(MenuRecord));
+        form.Link(at, new LinkPick(Line));
+        Assert.Equal(("\"aidyn:menulook/conversation_line\"", null), (at.In(form.Json)!.ToJsonString(), form.Broken(form.At(at)!)));
+        Assert.Throws<ModEditException>(() => form.Link(at, new LinkPick(RecordId.Parse("aidyn:font/0"))));
+        var own = RecordId.Parse("mm:menulook/own");
+        _session!.Edit("Add it", m => m.Set(own, new JsonObject { ["id"] = own.ToString(), ["color"] = new JsonArray(1, 2, 3, 255) }));
+        form.Write(at, "{speaking} 0: aidyn:menulook/conversation_line; 1: mm:menulook/own");
+        Assert.Equal([Line, own], RecordForm.LinksIn(form.At(at)!));
+        _session.Edit("Rename it", m => m.Rename(new NewIds(new Dictionary<RecordId, RecordId> { [own] = RecordId.Parse("mm:menulook/mine") })));
+        Assert.Equal([Line, RecordId.Parse("mm:menulook/mine")], RecordForm.LinksIn(form.At(at)!));
+        Assert.Empty(_session.Plugins.ValidateHeld().Problems);
     }
 
     /// <summary>Two mods that each change a picture's edges are both seen, as each field is its own.</summary>
@@ -839,7 +953,7 @@ public sealed class MenuRecordTests : IDisposable
               "styles": { "mm:menustyle/a": { "height": 240, "root": "box" }, "mm:menustyle/b": { "height": "tall", "root": "box" }, "nonsense": { "height": 240, "root": "box" }, "mm:menustyle/c": 5, "mm:menustyle/d": { "height": 240 } }, "elements": {
               "box": { "width": "wide", "x": 5, "at": [0.5, "x"], "padding": { "left": 4 } }, "line": { "parent": "box", "text": "{line}", "stack": "Pile" }, "none": 7 } }
             """)!.AsObject())!;
-        Assert.Equal((MenuResolution.Lines, 3f), (menu.Resolution, menu.FadeIn));
+        Assert.Equal((MenuResolution.Lines, 3), (menu.Resolution, menu.FadeIn?.Given));
         Assert.Equal(["box", "line"], menu.Elements.Keys);
         Assert.Equal([KeyValuePair.Create(RecordId.Parse("mm:menustyle/a"), new MenuInStyle(240, "box")), KeyValuePair.Create(RecordId.Parse("mm:menustyle/d"), new MenuInStyle(240, null!))], menu.Styles!);
         Assert.Equal(new MenuElement(X: 5, Padding: new MenuSides(Left: 4)), menu.Elements["box"]);

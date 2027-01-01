@@ -29,7 +29,7 @@ public static partial class MenuBeginnings
               "way": { "parent": "row", "order": 1, "width": "fill", "text": "{row.text}", "press": "accept", "visible": { "bind": "row.kind", "is": ["Link", "Command", "Binding"] }, "look": "aidyn:menulook/popup_answer" },
               "option": { "parent": "row", "order": 1, "width": "fill", "text": "{row.text}", "press": "choose", "visible": { "bind": "row.kind", "is": ["Choice", "Volume"] }, "look": "aidyn:menulook/popup_answer" },
               "bar": { "parent": "row", "order": 2, "width": 160, "height": 6, "press": "volume", "visible": { "bind": "row.kind", "is": ["Volume"] }, "look": "aidyn:menulook/popup_box" },
-              "loud": { "parent": "bar", "width": { "bind": "row.share", "stops": [[0, "0%"], [1, "100%"]] }, "height": "fill", "look": "aidyn:menulook/naming_slot_lit" },
+              "loud": { "parent": "bar", "width": { "bind": "row.share", "each": "100%" }, "height": "fill", "look": "aidyn:menulook/naming_slot_lit" },
               "set": { "parent": "row", "order": 3, "width": "fill", "text": "{row.value}", "ellipsis": true, "press": "step", "margin": { "left": 16 }, "visible": { "bind": "row.value" }, "look": "aidyn:menulook/popup_message" },
               "said": { "parent": "box", "order": 1, "width": "fill", "text": "{message}{hint}", "wrap": true, "look": "aidyn:menulook/popup_message" },
               "back": { "parent": "box", "order": 2, "text": "Back", "press": "back", "look": "aidyn:menulook/popup_message" }

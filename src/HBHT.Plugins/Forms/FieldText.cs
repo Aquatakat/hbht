@@ -20,6 +20,7 @@ public static partial class FieldText
         JsonValue v when v.TryGetValue(out string? text) => text,
         JsonObject o when type.Kind == FieldKind.Bound && o[MenuValueConverter.Bind] is { } bind && o[MenuValueConverter.Toward] is null =>
             $"{{{bind}}}" + (o[MenuValueConverter.Stops] is JsonArray stops ? " " + string.Join("; ", stops.Select(s => s is JsonArray and [var at, var there] ? $"{(at is JsonValue name && name.TryGetValue(out string? called) ? called : at?.ToJsonString())}: {Of(there, type.Element!)}" : s?.ToJsonString())) : "")
+                + (o[MenuValueConverter.From] is { } from ? $" {MenuValueConverter.From} {Amount(from)}" : "") + (o[MenuValueConverter.Each] is { } each ? $" {MenuValueConverter.Each} {Amount(each)}" : "")
                 + (o[MenuValueConverter.Otherwise] is { } otherwise ? $" or {Of(otherwise, type.Element!)}" : ""),
         JsonArray a when type.Kind is FieldKind.Vector or FieldKind.Colour or FieldKind.Numbers => string.Join(", ", a.Select(n => n?.ToJsonString() ?? "none")),
         // A colour that's given where one could have come from the menu.
@@ -27,6 +28,8 @@ public static partial class FieldText
         JsonArray a when type.Kind == FieldKind.Names => string.Join(", ", a.Select(n => Of(n, type.Element!))),
         _ => value.ToJsonString(PluginJson.Options),
     };
+
+    private static string Amount(JsonNode amount) => amount is JsonValue v && v.TryGetValue(out string? share) ? share : amount.ToJsonString();
 
     /// <summary>The value that text is, or null for none, which an empty one is for all but text. One that can't be a value of the type throws.</summary>
     public static JsonNode? Read(string text, FieldType type)
@@ -88,13 +91,26 @@ public static partial class FieldText
 
     /// <summary>
     /// What's given, or in braces the name of what it comes from: with what it is while there's none after "or", <c>{speaker.portrait} or aidyn:image/0x0125</c>, or with what it is at some of
-    /// its numbers, <c>{time.hour} 5: 0; 7: 1</c>, or for some of its names, <c>{row.kind} Spell: 1; Skill: 0</c>. Or the JSON of any of them.
+    /// its numbers, <c>{time.hour} 5: 0; 7: 1</c>, or for some of its names, <c>{row.kind} Spell: 1; Skill: 0</c>, or with what it is at 0 and how much more for each one,
+    /// <c>{ally.number} from -10 each 28</c>. Or the JSON of any of them.
     /// </summary>
     private static JsonNode? Bound(string text, FieldType given)
     {
         if (!text.StartsWith('{'))
             return Read(text, given);
-        if (BoundText().Match(text) is { Success: true } typed && !(typed.Groups[2].Success && MenuValueConverter.HasStops(given.Type)))
+        if (EachText().Match(text) is { Success: true } counted && MenuValueConverter.HasEach(given.Type))
+        {
+            var many = new JsonObject { [MenuValueConverter.Bind] = counted.Groups[1].Value };
+            foreach (var (field, amount) in new[] { (MenuValueConverter.From, counted.Groups[2]), (MenuValueConverter.Each, counted.Groups[3]) })
+            {
+                if (amount.Value.EndsWith('%') && given.Type != typeof(MenuSize))
+                    throw new ModEditException("Only a width or a height is a share: this is a number, such as 28 or -0.5.");
+                if (amount.Success)
+                    many[field] = amount.Value.EndsWith('%') ? JsonValue.Create(amount.Value) : Number(amount.Value);
+            }
+            return many;
+        }
+        if (BoundText().Match(text) is { Success: true } typed && !(typed.Groups[2].Success && MenuValueConverter.HasBetween(given.Type)))
         {
             var bound = new JsonObject { [MenuValueConverter.Bind] = typed.Groups[1].Value };
             if (typed.Groups[2].Success)
@@ -111,7 +127,9 @@ public static partial class FieldText
         catch (JsonException)
         {
         }
-        throw new ModEditException(MenuValueConverter.HasStops(given.Type) ? "In braces goes the name of what it goes by, such as {raised}, and after it what it is at which number, such as {raised} 0: 56; 1: 0."
+        throw new ModEditException(MenuValueConverter.HasBetween(given.Type) ? "In braces goes the name of what it goes by, such as {raised}, and after it what it is at which number, such as {raised} 0: 56; 1: 0."
+                + (MenuValueConverter.HasEach(given.Type) ? " Or how much more it is for each one, from what it is at 0: {ally.number} from -10 each 28." : "")
+            : given.Targets?.Contains(RecordTypes.MenuLook) == true ? "In braces goes the name of what it goes by, and after it which look for which of its names, such as {where} Trek: my_mod:menulook/dark; Title: my_mod:menulook/pale. For a flag they're 0 and 1."
             : "In braces goes the name of what it comes from, such as {speaker.portrait}, and after \"or\" what it is while there's none.");
     }
 
@@ -122,7 +140,7 @@ public static partial class FieldText
         {
             if (stop.IndexOf(':', StringComparison.Ordinal) is not (> 0 and var colon) || !MenuValueConverter.HasStops(given.Type))
                 throw new ModEditException(MenuValueConverter.HasStops(given.Type) ? $"What it is at a number is written with a colon between, and a semicolon before the next, such as 0: 56; 1: 0. This isn't: {stop}"
-                    : "There's nothing between two of these, so it can't go by a number's stops.");
+                    : "This is either true or false by itself, so it has no stops.");
             var at = stop[..colon].Trim();
             stops.Add(new JsonArray(StopName().IsMatch(at) ? JsonValue.Create(at) : Number(at), Read(stop[(colon + 1)..], given)));
         }
@@ -135,6 +153,9 @@ public static partial class FieldText
 
     [GeneratedRegex(@"^\{\s*([A-Za-z][\w.]*)\s*\}(?:\s+or\s+(\S.*)|\s*:?\s+((?:-?[\d.]|[A-Za-z]\w*\s*:).*))?$", RegexOptions.Singleline)]
     private static partial Regex BoundText();
+
+    [GeneratedRegex(@"^\{\s*([A-Za-z][\w.]*)\s*\}\s+(?:from\s+(-?[\d.]+%?)\s*,?\s+)?each\s+(-?[\d.]+%?)$")]
+    private static partial Regex EachText();
 
     /// <summary>A link to a record, refused where the field names records of other types.</summary>
     public static JsonNode Link(RecordId id, FieldType type) => type.Targets is not { } targets || targets.Contains(id.Type) ? JsonValue.Create(id.ToString())

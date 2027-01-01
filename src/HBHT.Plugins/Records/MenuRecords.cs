@@ -110,8 +110,8 @@ public enum MenuTextAlign
 /// <param name="Elements">What's in it, by name.</param>
 /// <param name="Styles">What it is in each of the styles the player can pick that it has something for. In one it hasn't, it's as it is in the one nearest that in size. It needs at least one.</param>
 /// <param name="Label">What it is, for whoever makes mods. The game never shows it.</param>
-/// <param name="FadeIn">How many ticks it takes to fade in, 0 for at once.</param>
-/// <param name="FadeOut">How many ticks it takes to fade out, 0 for at once.</param>
+/// <param name="FadeIn">How many ticks it takes to fade in, evenly. There are 60 in a second. None, or 0, is at once.</param>
+/// <param name="FadeOut">How many ticks it takes to fade out, likewise.</param>
 /// <param name="Parameters">For a part, what the menu that holds it tells it, by name.</param>
 /// <param name="Tracks">Lines that things in it move along, by name.</param>
 /// <param name="Transitions">What its tracks, and those of the parts it holds, do as it comes up and goes: <c>opening</c> and <c>closing</c>.</param>
@@ -123,8 +123,8 @@ public enum MenuTextAlign
 /// <param name="HeldBy">For one of that kind, whether the game stands still under it, which it does where this is left out. False has the world go on, though the player still has only the menu.</param>
 /// <param name="Sounds">For one of that kind, what it sounds like where it isn't as the game's own menus do.</param>
 public sealed record MenuRecord([property: JsonPropertyOrder(-1)] RecordId Id, [property: JsonPropertyOrder(-1)] MenuKind Kind, [property: JsonPropertyOrder(-1)] MenuResolution Resolution,
-    IReadOnlyDictionary<string, MenuElement> Elements, [property: JsonPropertyOrder(-1)] string? Label = null, [property: JsonPropertyOrder(-1)] float FadeIn = 0,
-    [property: JsonPropertyOrder(-1)] float FadeOut = 0,
+    IReadOnlyDictionary<string, MenuElement> Elements, [property: JsonPropertyOrder(-1)] string? Label = null, [property: JsonPropertyOrder(-1)] MenuValue<int>? FadeIn = null,
+    [property: JsonPropertyOrder(-1)] MenuValue<int>? FadeOut = null,
     [property: JsonPropertyOrder(-1), RefersTo(RecordTypes.MenuStyle)] IReadOnlyDictionary<RecordId, MenuInStyle>? Styles = null,
     [property: JsonPropertyOrder(-1)] IReadOnlyDictionary<string, MenuParameter>? Parameters = null, [property: JsonPropertyOrder(-1)] IReadOnlyDictionary<string, MenuTrack>? Tracks = null,
     [property: JsonPropertyOrder(-1)] IReadOnlyDictionary<string, MenuTransition>? Transitions = null,
@@ -259,9 +259,9 @@ public sealed record MenuStyleRecord(RecordId Id, string Name, int Lines, int? O
 /// <param name="Press">What a click on it asks the game for, such as <c>accept</c> or <c>back</c>. In a list's row, the cursor goes there first.</param>
 /// <param name="Visible">When it's there. While it isn't, it takes no room, and nothing in it is there either. None is always.</param>
 /// <param name="Opacity">How solid it and what's in it are, from 0 to 1. It has its room whatever it is. None is wholly.</param>
-/// <param name="Look">How its box, its picture and its text look.</param>
+/// <param name="Look">How its box, its picture and its text look, or which look it has by one of a few names or by a flag.</param>
 /// <param name="Ink">Colours for its text in place of its look's, where the game says what those are, as a book's record does.</param>
-/// <param name="Image">A picture, or where it comes from.</param>
+/// <param name="Image">A picture, or where it comes from, or which it is by one of a few names or by a flag.</param>
 /// <param name="Scale">How many times as large as it would be its picture is, with no width or height given, or the minimap's pieces are. None is 1.</param>
 /// <param name="Turn">How far its picture is turned about its middle, in degrees clockwise. Its box, its text and what's in it stay upright.</param>
 /// <param name="Tint">A colour that its picture, and its <c>fill</c>, is multiplied by, how solid it is too. White changes nothing.</param>
@@ -308,7 +308,7 @@ public sealed record MenuElement(
     [property: OneOf("menuCommand")] string? Press = null,
     MenuGate? Visible = null,
     MenuValue<float>? Opacity = null,
-    [property: RefersTo(RecordTypes.MenuLook)] RecordId? Look = null,
+    [property: RefersTo(RecordTypes.MenuLook)] MenuValue<RecordId>? Look = null,
     [property: RefersTo(RecordTypes.Image)] MenuValue<RecordId>? Image = null,
     float? Scale = null,
     MenuValue<float>? Turn = null,
@@ -354,7 +354,9 @@ public sealed record MenuEnter(MenuValue<int>? X = null, MenuValue<int>? Y = nul
 /// <param name="Shadow">Its shadow's colour. Where it comes from the game and there's none, there's no shadow.</param>
 /// <param name="ShadowX">How far right of the letters the shadow is, or none for as far as the look's is, or 1.</param>
 /// <param name="ShadowY">How far below them it is, likewise.</param>
-public sealed record MenuInk(MenuValue<Rgba>? Color = null, MenuValue<Rgba>? Pulse = null, MenuValue<Rgba>? Shadow = null, MenuValue<int>? ShadowX = null, MenuValue<int>? ShadowY = null);
+/// <param name="Chosen">The text's colour in the cursor's row, or none for what its look's <c>chosen</c> says.</param>
+public sealed record MenuInk(MenuValue<Rgba>? Color = null, MenuValue<Rgba>? Pulse = null, MenuValue<Rgba>? Shadow = null, MenuValue<int>? ShadowX = null, MenuValue<int>? ShadowY = null,
+    MenuValue<Rgba>? Chosen = null);
 
 /// <summary>Room along each side of an element, in whole pixels of the menus'.</summary>
 /// <param name="Left">The left side's.</param>
@@ -406,7 +408,7 @@ public enum MenuChangeHow
 /// <param name="On">What it's for: a value, or a list of them. Once one of them is another, the element changes.</param>
 /// <param name="Ticks">How many ticks it takes. There are 60 in a second.</param>
 /// <param name="How">Whether they fade or slide.</param>
-/// <param name="X">For a slide, how far right what comes starts from when a number in <c>on</c> goes up. When one goes down it's as far left. What's no number always goes up.</param>
+/// <param name="X">For a slide, how far right what comes starts from when a number in <c>on</c> goes up. When one goes down it's as far left. One of a few names goes up to a later of them, and a text always does.</param>
 /// <param name="Y">For a slide, how far down.</param>
 /// <param name="Clip">Whether what's in the element is cut off at its edges as it changes, and only then.</param>
 public sealed record MenuChange([property: JsonConverter(typeof(OneOrMoreNamesConverter))] IReadOnlyList<string> On, float Ticks,
@@ -493,10 +495,12 @@ public sealed record MenuButtons([property: RefersTo(RecordTypes.MenuLook)] Reco
     public const int Most = 32;
 }
 
-/// <summary>What's different about text in the row the cursor is on.</summary>
-/// <param name="Color">Its colour there, or none for the look's own.</param>
-/// <param name="Pulse">Has it go toward another colour and back, over and over.</param>
-public sealed record MenuChosen(Rgba? Color = null, ColorPulse? Pulse = null);
+/// <summary>What's different in the row the cursor is on.</summary>
+/// <param name="Color">The text's colour there, or none for the look's own.</param>
+/// <param name="Pulse">Has the text go toward another colour and back, over and over.</param>
+/// <param name="Box">The box there, in place of the look's own box or slices, or none for those.</param>
+/// <param name="Picture">How the element's image is there, in place of the look's own <c>picture</c>, or none for that. Its pulse starts as the cursor comes.</param>
+public sealed record MenuChosen(Rgba? Color = null, ColorPulse? Pulse = null, BoxStyle? Box = null, PictureStyle? Picture = null);
 
 /// <summary>A colour going smoothly toward another and back, over and over.</summary>
 /// <param name="Color">The colour it goes toward, and comes to halfway through, or none for the text's own, which <c>chosen</c>'s then goes toward and back.</param>
@@ -543,6 +547,10 @@ public readonly record struct MenuSize(MenuSizeKind Kind, float Value = 0)
         _ => null,
     };
 
+    /// <summary>What sort of size a property comes to, whatever it goes by: pixels, where it's a number of the menu's as it is. Null for one that isn't there.</summary>
+    public static MenuSizeKind? KindOf(MenuValue<MenuSize>? size) => size is not { } its ? null : its.Bind is null ? its.Given?.Kind
+        : its.Stops is [var first, ..] ? first.Value.Kind : its.Each is { IsShare: true } ? MenuSizeKind.Share : MenuSizeKind.Pixels;
+
     public override string ToString() => Kind switch
     {
         MenuSizeKind.Content => "content",
@@ -573,19 +581,70 @@ public readonly record struct MenuSize(MenuSizeKind Kind, float Value = 0)
 
 /// <summary>
 /// A property of a menu's that's either given or comes from what the menu's model knows: a literal, such as an image's ID; or
-/// <c>{ "bind": "speaker.portrait", "otherwise": "mymod:image/nobody" }</c>; or by stops, <c>{ "bind": "time.hour", "stops": [[5, 0], [7, 1]] }</c>. Every property that can be bound has this one shape.
+/// <c>{ "bind": "speaker.portrait", "otherwise": "mymod:image/nobody" }</c>; or so much for each, <c>{ "bind": "ally.number", "from": -10, "each": 28 }</c>; or by stops,
+/// <c>{ "bind": "time.hour", "stops": [[5, 0], [7, 1]] }</c>. Every property that can be bound has this one shape.
 /// </summary>
 /// <param name="Bind">The model's value it is, or null where it's given.</param>
 /// <param name="Given">What it is, or where it's bound, what it is while the model has none.</param>
 /// <param name="Stops">
 /// What it is at some of the model's numbers, from the least. Between two it goes evenly, and past the ends it stays. A flag is 0 or 1. For a value that's one of a few names, what it is for each, and for one
-/// that's left out what it is for the first.
+/// that's left out what it is for the first. A look and a picture go by names or by a flag alone, as there's nothing between two.
 /// </param>
 /// <param name="Toward">For one that goes by a track, other stops in place of those while that's going to a stop or is there, by the stop.</param>
+/// <param name="From">For one that has so much for each, what it is while the model's number is 0, or none for 0.</param>
+/// <param name="Each">How much more it is for each one of the model's number, in place of <paramref name="Stops"/>.</param>
 [JsonConverter(typeof(MenuValueConverter))]
-public readonly record struct MenuValue<T>(string? Bind, T? Given, IReadOnlyList<MenuStop<T>>? Stops = null, IReadOnlyDictionary<string, IReadOnlyList<MenuStop<T>>>? Toward = null) where T : struct
+public readonly record struct MenuValue<T>(string? Bind, T? Given, IReadOnlyList<MenuStop<T>>? Stops = null, IReadOnlyDictionary<string, IReadOnlyList<MenuStop<T>>>? Toward = null,
+    MenuAmount? From = null, MenuAmount? Each = null) where T : struct
 {
     public static implicit operator MenuValue<T>(T given) => new(null, given);
+}
+
+/// <summary>What's asked of a property whether or not it's bound.</summary>
+public static class MenuValues
+{
+    /// <summary>All that a property is said to be, whatever it goes by: what it's given, and what it is at each of its stops. What the menu's model would have it be isn't known.</summary>
+    public static IEnumerable<T> All<T>(this MenuValue<T>? value) where T : struct =>
+        value is not { } its ? [] : [.. its.Given is { } given ? [given] : Array.Empty<T>(), .. (its.Stops ?? []).Concat((its.Toward?.Values ?? []).SelectMany(t => t)).Select(s => s.Value)];
+}
+
+/// <summary>What a property that goes by a number has for each one of it, or is at 0: a number, or of a size a share (<c>"100%"</c>).</summary>
+/// <param name="Value">The number, which needn't be whole, or the share as a percent.</param>
+[JsonConverter(typeof(Converter))]
+public readonly record struct MenuAmount(float Value, bool IsShare = false)
+{
+    /// <summary>What one is, in words.</summary>
+    public const string Shape = "It's a number, such as 28 or -0.5, or for a size a share such as \"100%\".";
+
+    /// <summary>The furthest one is from 0, which is a hundred times round.</summary>
+    public const float Furthest = 36000;
+
+    public static implicit operator MenuAmount(float value) => new(value);
+
+    /// <summary>An amount as text has it, or null for text that isn't one.</summary>
+    public static MenuAmount? Parse(string text) => float.TryParse(text is [.. var share, '%'] ? share : text, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var number)
+        && float.IsFinite(number) ? new(number, text.EndsWith('%')) : null;
+
+    public override string ToString() => Value.ToString(CultureInfo.InvariantCulture) + (IsShare ? "%" : "");
+
+    private sealed class Converter : JsonConverter<MenuAmount>
+    {
+        public override MenuAmount Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => reader.TokenType switch
+        {
+            JsonTokenType.Number when reader.TryGetSingle(out var number) => number,
+            // A number in quotes is a slip, as it is of a size.
+            JsonTokenType.String when reader.GetString() is { } text && Parse(text) is { IsShare: true } share => share,
+            _ => throw new JsonException(Shape),
+        };
+
+        public override void Write(Utf8JsonWriter writer, MenuAmount value, JsonSerializerOptions options)
+        {
+            if (value.IsShare)
+                writer.WriteStringValue(value.ToString());
+            else
+                writer.WriteNumberValue(value.Value);
+        }
+    }
 }
 
 /// <summary>What a property is at one of the numbers it goes by, written as the two in a list: <c>[7, 0.6]</c>. Or at one of the names: <c>["Spell", 0.6]</c>.</summary>
@@ -601,15 +660,24 @@ public readonly record struct MenuStop<T>(float At, T Value, string? Name = null
 public sealed class MenuValueConverter : JsonConverterFactory
 {
     /// <summary>The fields of one that's bound.</summary>
-    public const string Bind = "bind", Otherwise = "otherwise", Stops = "stops", Toward = "toward";
+    public const string Bind = "bind", Otherwise = "otherwise", Stops = "stops", Toward = "toward", From = "from", Each = "each";
 
     public override bool CanConvert(Type typeToConvert) => TypeIn(typeToConvert) is not null;
 
     /// <summary>What a <see cref="MenuValue{T}"/> is of, or null for any other type.</summary>
     public static Type? TypeIn(Type type) => type.IsGenericType && type.GetGenericTypeDefinition() == typeof(MenuValue<>) ? type.GetGenericArguments()[0] : null;
 
-    /// <summary>Whether a property of a type can go by stops, as there's something between two of its values.</summary>
-    public static bool HasStops(Type type) => type != typeof(RecordId) && type != typeof(bool) && type != typeof(MenuGiven);
+    /// <summary>Whether a property of a type can go by stops.</summary>
+    public static bool HasStops(Type type) => type != typeof(bool) && type != typeof(MenuGiven);
+
+    /// <summary>Whether there's something between two of a type's values, so that a property of it can go by any number's stops. One without goes by names or by a flag.</summary>
+    public static bool HasBetween(Type type) => HasStops(type) && type != typeof(RecordId);
+
+    /// <summary>Whether a property of a type can be so much for each one of a number, which a colour can't.</summary>
+    public static bool HasEach(Type type) => HasBetween(type) && type != typeof(Rgba);
+
+    /// <summary>What goes with a bind for a property of a type, in words.</summary>
+    private static string Fields(Type type) => type == typeof(RecordId) ? "stops or otherwise" : HasEach(type) ? "stops, or from and each" : HasStops(type) ? Stops : Otherwise;
 
     public override JsonConverter? CreateConverter(Type typeToConvert, JsonSerializerOptions options) => TypeIn(typeToConvert) switch
     {
@@ -635,7 +703,8 @@ public sealed class MenuValueConverter : JsonConverterFactory
             T? otherwise = null;
             List<MenuStop<T>>? stops = null;
             Dictionary<string, IReadOnlyList<MenuStop<T>>>? toward = null;
-            var (isStrict, hasStops) = (options.UnmappedMemberHandling == JsonUnmappedMemberHandling.Disallow, HasStops(typeof(T)));
+            MenuAmount? from = null, each = null;
+            var (isStrict, hasStops, hasEach) = (options.UnmappedMemberHandling == JsonUnmappedMemberHandling.Disallow, HasStops(typeof(T)), HasEach(typeof(T)));
             while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
             {
                 var name = reader.GetString();
@@ -646,14 +715,26 @@ public sealed class MenuValueConverter : JsonConverterFactory
                     otherwise = reader.TokenType == JsonTokenType.Null ? null : Given(ref reader, options);
                 else if (name == Stops && hasStops)
                     stops = reader.TokenType == JsonTokenType.Null ? null : ReadStops(ref reader, options);
-                else if (name == Toward && hasStops)
+                else if (name == Toward && HasBetween(typeof(T)))
                     toward = reader.TokenType == JsonTokenType.Null ? null : ReadToward(ref reader, options);
+                else if (name == From && hasEach)
+                    from = Amount(ref reader, options);
+                else if (name == Each && hasEach)
+                    each = Amount(ref reader, options);
                 else if (isStrict)
-                    throw new JsonException($"There's no field called \"{name}\" here: it's bind, and {(hasStops ? "stops" : "otherwise")}.");
+                    throw new JsonException($"There's no field called \"{name}\" here: it's bind, and {Fields(typeof(T))}.");
                 else
                     reader.Skip();
             }
-            return new(bind ?? throw new JsonException("It needs its bind, the name of something the menu knows."), otherwise, stops, toward);
+            return new(bind ?? throw new JsonException("It needs its bind, the name of something the menu knows."), otherwise, stops, toward, from, each);
+        }
+
+        private static MenuAmount? Amount(ref Utf8JsonReader reader, JsonSerializerOptions options)
+        {
+            if (reader.TokenType == JsonTokenType.Null)
+                return null;
+            var amount = Of<MenuAmount>.Given(ref reader, options);
+            return amount.IsShare && typeof(T) != typeof(MenuSize) ? throw new JsonException("Only a width or a height is a share: this is a number, such as 28 or -0.5.") : amount;
         }
 
         private static Dictionary<string, IReadOnlyList<MenuStop<T>>> ReadToward(ref Utf8JsonReader reader, JsonSerializerOptions options)
@@ -693,7 +774,7 @@ public sealed class MenuValueConverter : JsonConverterFactory
         }
 
         // An exception with a path of its own, as reading another type throws, would keep the serializer from giving the field's.
-        private static T Given(ref Utf8JsonReader reader, JsonSerializerOptions options)
+        internal static T Given(ref Utf8JsonReader reader, JsonSerializerOptions options)
         {
             try
             {
@@ -718,6 +799,13 @@ public sealed class MenuValueConverter : JsonConverterFactory
             {
                 writer.WritePropertyName(Stops);
                 WriteStops(stops);
+            }
+            foreach (var (name, amount) in new[] { (From, value.From), (Each, value.Each) })
+            {
+                if (amount is not { } its)
+                    continue;
+                writer.WritePropertyName(name);
+                JsonSerializer.Serialize(writer, its, options);
             }
             if (value.Toward is { } toward)
             {

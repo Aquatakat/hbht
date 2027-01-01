@@ -498,7 +498,7 @@ public partial class MenuPage : RecordPage
     }
 
     private string UsedBy() => _uses.Count == 0 || _menu is null ? "" : _record!.Value.Type == RecordTypes.MenuStyle ? MenuStyles.WordsOn(State.Plugins, _menu, _options.Style)
-        : _menu.Elements.Where(e => e.Value.Look is { } look && MenuStyles.LookFor(look, _options.Style) == _record).Select(e => e.Key).ToList() is { Count: > 0 } names ? $"It's the look of {string.Join(", ", names)}." : "";
+        : _menu.Elements.Where(e => e.Value.Look.All().Any(l => MenuStyles.LookFor(l, _options.Style) == _record)).Select(e => e.Key).ToList() is { Count: > 0 } names ? $"It's the look of {string.Join(", ", names)}." : "";
 
     /// <summary>Goes to a field, of the element that has it.</summary>
     public override void PointAt(string path)

@@ -163,31 +163,29 @@ public sealed class SystemMenusTests(Na10Import fixture) : IDisposable
         Assert.Equal((MenuModels.Choose, 1), its.PressAt(100, 108) is { } label ? (label.Command, label.Row) : default);
     }
 
-    /// <summary>On the paper a page comes and goes by 60 of 255 a tick, and in a box by 20, as 1.0's do.</summary>
+    /// <summary>On the paper a page takes 5 ticks to come and to go, and in a box 13, evenly.</summary>
     [Theory]
-    [InlineData(SystemPlace.Battle, 60)]
-    [InlineData(SystemPlace.ShortPause, 20)]
-    public void APageComesAndGoesAsFastAsItsPlaceHasIt(SystemPlace place, int step)
+    [InlineData(SystemPlace.Battle, 5)]
+    [InlineData(SystemPlace.ShortPause, 13)]
+    public void APageComesAndGoesAsFastAsItsPlaceHasIt(SystemPlace place, int ticks)
     {
         var menu = MenuFor(place);
         menu.Point(menu.Items.Rows.ToList().IndexOf(SystemItem.Options));
         menu.Accept();
         var run = Show(Set, new OptionsModel(menu.Options, place));
-        for (var (i, alpha) = (0, 0); i < 16; i++)
+        for (var i = 0; i < 16; i++)
         {
-            Assert.Equal(alpha, Alpha());
+            Assert.Equal(255f * Math.Min(i, ticks) / ticks, Alpha(), 0.51f);
             menu.Step();
             run.Update();
-            alpha = WidgetFade.In(alpha, step);
         }
         menu.Back();
         run.Update();
-        for (var (i, alpha) = (0, 255); i < 16; i++)
+        for (var i = 0; i < 16; i++)
         {
-            Assert.Equal(alpha, Alpha());
+            Assert.Equal(255f - 255f * Math.Min(i, ticks) / ticks, Alpha(), 0.51f);
             menu.Step();
             run.Update();
-            alpha = WidgetFade.Out(alpha, step);
         }
 
         int Alpha()

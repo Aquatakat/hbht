@@ -360,7 +360,7 @@ public sealed class MenuLayoutTests(MenuWorld world) : IClassFixture<MenuWorld>
             var count = random.Next(1, seed % 50 == 0 ? 300 : 14);
             var names = Enumerable.Range(0, count).Select(i => $"e{i}").ToArray();
             var isSane = seed % 2 == 0;
-            var menu = Menu([.. names.Select((n, i) => (n, Element(random, names, i, isSane)))]) with { FadeIn = Real(random), FadeOut = Real(random) };
+            var menu = Menu([.. names.Select((n, i) => (n, Element(random, names, i, isSane)))]) with { FadeIn = random.Next(-5, 5000), FadeOut = random.Next(3) == 0 ? new MenuValue<int>("speaking", null, From: Real(random), Each: Real(random)) : random.Next(-5, 5000) };
             var model = new TestModel
             {
                 Line = Text(random), Name = Text(random), Speaking = random.Next(2) == 0, Portrait = random.Next(3) switch { 0 => null, 1 => Big, _ => RecordId.Parse("no:image/x") },

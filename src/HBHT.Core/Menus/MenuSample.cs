@@ -88,7 +88,7 @@ public sealed partial class MenuSample(MenuKind kind, IReadOnlyDictionary<string
     public object? Value(string name) => _model.Value(name) is { IsMoving: true } ? Moving(name) : play?.Turns?.LastOrDefault(t => t.At <= _moved && t.Name == name).Value ?? _values[name];
 
     public string[] Transitions(bool isClosing) =>
-        kind == MenuKind.Pause ? PauseFrame.Names(isClosing, (PauseTab)(int)_values[MenuModels.Tab]!, (bool)_values[MenuModels.TabAlone]!) : isClosing ? MenuTracks.Closing : MenuTracks.Opening;
+        kind == MenuKind.Pause ? PauseFrame.Names(isClosing, Enum.Parse<PauseTab>((string)_values[MenuModels.Tab]!), (bool)_values[MenuModels.TabAlone]!) : isClosing ? MenuTracks.Closing : MenuTracks.Opening;
 
     public int Rows(string list) => _lists[list].Count;
 
@@ -313,7 +313,7 @@ public static partial class MenuSituations
         new("party", "On the Party tab", _ => Paused(PauseTab.Party)),
         new("world", "On the World tab", _ => Paused(PauseTab.World)),
         new("sliding", "Going from tab to tab", _ => Paused(PauseTab.System, new MenuPlay(4 * TabTicks, TabTicks - SlideTicks / 2,
-            Turns: [(0, MenuModels.Tab, 0), (TabTicks - SlideTicks, MenuModels.Tab, 1), (2 * TabTicks - SlideTicks, MenuModels.Tab, 2), (3 * TabTicks - SlideTicks, MenuModels.Tab, 1), (4 * TabTicks - SlideTicks, MenuModels.Tab, 0)]))),
+            Turns: [.. new[] { PauseTab.System, PauseTab.Party, PauseTab.World, PauseTab.Party, PauseTab.System }.Select((tab, i) => (Math.Max(i * TabTicks - SlideTicks, 0), MenuModels.Tab, (object)tab.ToString()))]))),
         new("opening", "Opening, on the Party tab", _ => Paused(PauseTab.Party, new MenuPlay(270, 50, Goes: 180))),
         new("opening-system", "Opening, on the System tab", _ => Paused(PauseTab.System, new MenuPlay(270, 20, Goes: 180))),
         new("closing", "Closing, from the Party tab", _ => Paused(PauseTab.Party, new MenuPlay(270, 180 + 40, Goes: 180))),
@@ -332,7 +332,7 @@ public static partial class MenuSituations
         return new MenuSample(MenuKind.Pause, new Dictionary<string, object?>
         {
             [MenuModels.PauseShown] = true,
-            [MenuModels.Tab] = (int)tab,
+            [MenuModels.Tab] = tab.ToString(),
             [MenuModels.TabSystem] = !isAlone || tab == PauseTab.System,
             [MenuModels.TabParty] = !isAlone || tab == PauseTab.Party,
             [MenuModels.TabWorld] = !isAlone && !isBattle,
@@ -456,7 +456,7 @@ public static partial class MenuSituations
             [MenuModels.Minimap] = map is not null,
             [MenuModels.Time] = $"{whole:00}:{(int)((hour - whole) * 60):00}",
             [MenuModels.Date] = plugins.TrySingleton<CalendarRecord>()?.Seasons is [var season, ..] ? season.First : "",
-            [MenuModels.MoonPhase] = 2,
+            [MenuModels.MoonPhase] = MenuModels.MoonPhaseOf(2),
             [MenuModels.MoonWaxing] = true,
             [MenuModels.MoonPicture] = TrekHudModel.PictureOf((2, true)),
             [MenuModels.Gold] = 1250,

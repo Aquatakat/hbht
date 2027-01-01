@@ -212,7 +212,7 @@ internal sealed partial class ModTool
 
         IEnumerable<(RecordId, string)> In(FormField field)
         {
-            if (field.Type is { Kind: FieldKind.Link } && RecordId.TryParse(FieldText.Of(field.Value, field.Type), out var to))
+            foreach (var to in RecordForm.LinksIn(field))
                 yield return (to, field.Path.Text);
             foreach (var inner in field.Value is null ? [] : form.In(field))
             {
@@ -448,7 +448,10 @@ internal sealed partial class ModTool
         FieldKind.Colour => "a colour, [red, green, blue, how solid] from 0 to 255",
         FieldKind.Size => "a whole number of pixels, a share such as \"50%\", \"content\" or \"fill\"",
         FieldKind.Told => "words, a picture's ID, a number, or true or false",
-        FieldKind.Bound when MenuValueConverter.HasStops(type.Element!.Type) => $"{TypeWords(type.Element!)}, or {{ \"bind\": a number it goes by, or one of a few names, \"stops\": [[at which, what it is there], ...] }}",
+        FieldKind.Bound when MenuValueConverter.HasBetween(type.Element!.Type) => $"{TypeWords(type.Element!)}, or {{ \"bind\": a number it goes by, or one of a few names, \"stops\": [[at which, what it is there], ...] }}"
+            + (MenuValueConverter.HasEach(type.Element.Type) ? ", or { \"bind\": a number it goes by, \"from\": what it is at 0, \"each\": how much more for each one }" : ""),
+        FieldKind.Bound when MenuValueConverter.HasStops(type.Element!.Type) => $"{TypeWords(type.Element!)}, or {{ \"bind\": one of a few names or a flag that it goes by, \"stops\": [[at which, what it is then], ...] }}"
+            + (type.Targets?.Contains(RecordTypes.Image) == true ? ", or { \"bind\": what it comes from, \"otherwise\": what it is while there's none }" : ""),
         FieldKind.Bound when type.Element!.Kind == FieldKind.Switch => $"{TypeWords(type.Element!)}, or {{ \"bind\": a flag it goes by }}",
         FieldKind.Bound => $"{TypeWords(type.Element!)}, or {{ \"bind\": what it comes from, \"otherwise\": what it is while there's none }}",
         FieldKind.Names => "a name or a number, or a list of them",

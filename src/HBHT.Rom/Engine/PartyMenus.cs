@@ -427,8 +427,8 @@ public static class PartyMenus
 
     // ---- What comes up over them -------------------------------------------------------------------------------------------
 
-    /// <summary>A menu on the parchment, over whichever window it is. It fades as the menus' widgets do, 60 of 255 a tick, or is there at once.</summary>
-    private static MenuRecord Over(RecordId id, MenuKind kind, string label, Dictionary<string, MenuElement> its, float fade = 4.25f)
+    /// <summary>A menu on the parchment, over whichever window it is. It fades as the other menus do, or is there at once if that's 0.</summary>
+    private static MenuRecord Over(RecordId id, MenuKind kind, string label, Dictionary<string, MenuElement> its, int fade = 5)
     {
         var elements = new Dictionary<string, MenuElement>
         {
@@ -437,7 +437,8 @@ public static class PartyMenus
         };
         foreach (var (name, element) in its)
             elements.Add(name, element);
-        return new(id, kind, MenuResolution.Lines, elements, label, FadeIn: fade, FadeOut: fade, Styles: Menus.Styles.ToDictionary(s => s.Id, s => new MenuInStyle(s.Lines, "frame")));
+        MenuValue<int>? ticks = fade > 0 ? fade : null;
+        return new(id, kind, MenuResolution.Lines, elements, label, FadeIn: ticks, FadeOut: ticks, Styles: Menus.Styles.ToDictionary(s => s.Id, s => new MenuInStyle(s.Lines, "frame")));
     }
 
     /// <summary>

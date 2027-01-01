@@ -155,6 +155,10 @@ public sealed class MenuPiecesTests : IDisposable
         // A part is told how wide it is, but its share and its words are no lengths.
         MenuPieces.Paste(menu, MenuPieces.Copy(menu, "dial", 240), "all", 480, 0, session.Plugins);
         Assert.Equal(("""{"wide":80,"share":1,"says":"7"}""", 100), (Of(menu, "dial2")["with"]!.ToJsonString(), (int)Of(menu, "dial2")["width"]!));
+        // What it has for each is as many times as much, whole or not, but a share is one of whatever it's in.
+        var bars = JsonNode.Parse("""{ "kind": "TrekHud", "elements": { "bar": { "x": { "bind": "ally.number", "from": -10, "each": 28.5 }, "width": { "bind": "ally.health", "each": "100%" } } } }""")!.AsObject();
+        MenuPieces.Paste(bars, MenuPieces.Copy(bars, "bar", 240), null, 360);
+        Assert.Equal("""{"x":{"bind":"ally.number","from":-15,"each":42.75},"width":{"bind":"ally.health","each":"100%"}}""", Of(bars, "bar2").ToJsonString());
         // The rest of what's measured in units.
         var list = JsonNode.Parse("""{ "kind": "Popup", "elements": { "list": { "scroll": { "ticks": 8, "step": 14 }, "change": { "on": "page", "ticks": 15, "how": "Slide", "x": 160, "y": -1 } } } }""")!.AsObject();
         MenuPieces.Paste(list, MenuPieces.Copy(list, "list", 240), null, 480);

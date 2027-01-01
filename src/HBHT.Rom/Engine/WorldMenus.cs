@@ -163,7 +163,7 @@ public static class WorldMenus
                 elements[$"edge_{i + 1}"] = new("book", 2, X: 62, Y: top, Width: Px(183), Height: Px(bottom - top), Clip: new MenuClipping(), Opacity: share);
                 elements[$"edge_{i + 1}_book"] = new($"edge_{i + 1}", X: -62, Y: -top, Image: Of(MenuImages.Book));
             }
-            return new(Journal, MenuKind.Journal, MenuResolution.Lines, elements, "The journal", FadeIn: 4.25f, FadeOut: 4.25f, Styles: InAll("journal"));
+            return new(Journal, MenuKind.Journal, MenuResolution.Lines, elements, "The journal", FadeIn: 5, FadeOut: 5, Styles: InAll("journal"));
 
             static MenuElement Way(RecordId image, int y, string more) =>
                 new("book", 3, X: 247, Y: y, Look: Arrow, Image: Of(image), Opacity: new MenuValue<float>($"{MenuModels.Entries}.{more}", null, [new(0, 0), new(1, 1)]), Glide: 9);
@@ -189,7 +189,7 @@ public static class WorldMenus
         // The cursor's has no shadow (WidgetScrollMenu.Step, 0x800b0248).
         ["choice_chosen"] = new("choices", 1, Width: MenuSize.Fill, Look: PageChosen, Text: $"{{choice.{MenuModels.ChoiceText}}}", Wrap: true, Visible: Is($"choice.{MenuModels.Chosen}"),
             Ink: new MenuInk(new MenuValue<Rgba>(MenuModels.PulseFrom, null), new MenuValue<Rgba>(MenuModels.PulseTo, null))),
-    }, "A book, a sign that's a picture, or help", FadeIn: 4.25f, FadeOut: 4.25f, Styles: InAll("backdrop"));
+    }, "A book, a sign that's a picture, or help", FadeIn: 5, FadeOut: 5, Styles: InAll("backdrop"));
 
     private static MenuInk Written => new(new MenuValue<Rgba>(MenuModels.PageColor, null), Shadow: new MenuValue<Rgba>(MenuModels.PageShadow, null), ShadowX: new MenuValue<int>(MenuModels.PageShadowX, null),
         ShadowY: new MenuValue<int>(MenuModels.PageShadowY, null));

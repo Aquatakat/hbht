@@ -177,10 +177,13 @@ public sealed class CustomMenus(PluginSet plugins)
         {
             var menu = _leaving[i];
             menu.Step(0);
-            if (menu.Clock.Ticks - menu.ClosedFrom > Math.Clamp(menu.Record.FadeOut, 0, MenuRecord.Longest) + MenuTransition.Longest)
+            if (menu.Clock.Ticks - menu.ClosedFrom > LongestFade(menu.Record.FadeOut) + MenuTransition.Longest)
                 _leaving.RemoveAt(i);
         }
     }
+
+    /// <summary>The most ticks that a menu can take to go. Only what shows it knows how many it does where that goes by a value, and lets go of it once it has.</summary>
+    private static int LongestFade(MenuValue<int>? fade) => fade is { Bind: not null, Stops: null } ? MenuRecord.Longest : Math.Clamp(fade.All().DefaultIfEmpty().Max(), 0, MenuRecord.Longest);
 
     /// <summary>What the player does next may bring up as many again.</summary>
     internal void Begin() => _opened = 0;

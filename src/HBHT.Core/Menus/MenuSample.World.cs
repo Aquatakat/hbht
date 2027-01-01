@@ -35,7 +35,7 @@ public static partial class MenuSituations
             [MenuModels.DayRow] = square / 7,
             [MenuModels.DayColumn] = square % 7,
             [MenuModels.DaySquare] = square,
-            [MenuModels.MoonPhase] = 2,
+            [MenuModels.MoonPhase] = MenuModels.MoonPhaseOf(2),
             [MenuModels.MoonWaxing] = true,
             [MenuModels.MoonPicture] = TrekHudModel.PictureOf((2, true)),
             [MenuModels.Here] = isHere,

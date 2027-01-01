@@ -10,6 +10,21 @@ internal static class MenuBinding
     /// <summary>A model's value as a number: a flag is 0 or 1, and what's no number is 0.</summary>
     public static float Number(object? value) => value switch { float f => Finite(f), int n => n, true => 1, _ => 0 };
 
+    /// <summary>Which of its stops a property without anything between two of them is at: a name's, or for a flag, the last that's no further than it is. The first where there's none for it.</summary>
+    public static int StopOf<T>(object? value, MenuValue<T> property) where T : struct
+    {
+        var at = Number(value, property);
+        if (value is string)
+            return (int)at;
+        var there = 0;
+        for (var i = 1; i < property.Stops?.Count; i++)
+        {
+            if (property.Stops[i] is { Name: null, At: var next } && next <= at)
+                there = i;
+        }
+        return there;
+    }
+
     /// <summary>What stands for a value among a property's stops: itself as a number, or for a name, the place of its stop, or 0 for the first where it has none.</summary>
     public static float Number<T>(object? value, MenuValue<T> property) where T : struct
     {
@@ -25,9 +40,12 @@ internal static class MenuBinding
 
     public static float Finite(float value) => float.IsFinite(value) ? value : 0;
 
-    public static float At(MenuValue<float> value, float at) => value.Stops is { } stops ? Between(stops, at, out var low, out var high, out var share) ? Mix(low, high, share) : 0 : Finite(at);
+    public static float At(MenuValue<float> value, float at) => value.Stops is { } stops ? Between(stops, at, out var low, out var high, out var share) ? Mix(low, high, share) : 0 : Counted(value, at);
 
-    public static float At(MenuValue<int> value, float at) => value.Stops is { } stops ? Between(stops, at, out var low, out var high, out var share) ? Mix(low, high, share) : 0 : Finite(at);
+    public static float At(MenuValue<int> value, float at) => value.Stops is { } stops ? Between(stops, at, out var low, out var high, out var share) ? Mix(low, high, share) : 0 : Counted(value, at);
+
+    /// <summary>So much for each one of a number, or that number itself.</summary>
+    private static float Counted<T>(MenuValue<T> value, float at) where T : struct => Finite(value.Each is { } each ? (value.From?.Value ?? 0) + each.Value * at : at);
 
     /// <summary>A colour's red, green, blue and how solid it is, from 0 to 255.</summary>
     public static Vector4 At(MenuValue<Rgba> value, float at) =>
@@ -36,7 +54,7 @@ internal static class MenuBinding
     public static MenuSize At(MenuValue<MenuSize> value, float at)
     {
         if (value.Stops is not { } stops)
-            return new(MenuSizeKind.Pixels, Finite(at));
+            return new(value.Each is { IsShare: true } ? MenuSizeKind.Share : MenuSizeKind.Pixels, Counted(value, at));
         return !Between(stops, at, out var low, out var high, out var share) ? default : low.Kind != high.Kind ? low : low with { Value = Mix(low.Value, high.Value, share) };
     }
 

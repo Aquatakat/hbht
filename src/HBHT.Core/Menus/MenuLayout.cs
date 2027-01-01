@@ -154,11 +154,12 @@ internal static class MenuLayout
         /// <summary>How its text is measured, with its buttons.</summary>
         public TextLayout? Layout;
         public IReadOnlyList<MenuButton> Buttons = [];
-        /// <summary>Its look in the slim font, where its text is too wide in the main one.</summary>
+        /// <summary>The look it has of those its element can, with its fonts, and in the slim font where its text is too wide in the main one.</summary>
+        public MenuPlan.LookParts? Worn;
         public MenuPlan.CapParts? Slim;
         public TextRun? Run;
-        /// <summary>Its look, with its ink in place of the look's own colours.</summary>
-        public MenuLookRecord? Look = part?.Look;
+        /// <summary>That as it's drawn: as it is in the cursor's row, and with its ink in place of the look's own colours.</summary>
+        public MenuLookRecord? Look;
         public RecordId? Image;
         public (int Width, int Height) ImageSize;
         /// <summary>How large its image is drawn, where it's at a scale of its own.</summary>
@@ -352,11 +353,13 @@ internal static class MenuLayout
                 Opacity = part.Fades ? 1 : scope.Now(e.Opacity, 1) ?? 1,
                 Key = node.Key, IsNew = node.IsNew, List = node.List, Fill = e.Fill is null ? null : scope.Colour(e.Fill) ?? default(Rgba),
             };
+            made.Worn = part.LookIn(scope);
+            made.Look = made.IsChosen ? made.Worn.InRow : made.Worn.Look;
             node.In.Add(made);
             if (part.Element.Change is { } change)
             {
                 // What it goes by says whether it's new itself, and what goes with it then is.
-                object?[] values = [.. change.On.Take(MenuChange.Most).Select(name => scope[name])];
+                object?[] values = [.. change.On.Take(MenuChange.Most).Select(scope.Placed)];
                 made.IsNew |= MenuChanger.IsOther(part, node.Row, node.Key, values, laid.Since.Before);
                 made.Changer = new MenuChanger(part, node.Row, node.Key, values, made.Mover = MoverOf(part, made, above, scope));
                 if (!node.IsNew)
@@ -379,21 +382,21 @@ internal static class MenuLayout
                 made.Screen = new MenuShownScreen(screen, scope);
             if (e.Clip is { } edges && edges != new MenuClipping())
                 (made.Sides, laid.HasSides) = (SidesOf(edges, scope), true);
-            if (part.Layout is { } layout)
+            if (made.Worn.Layout is { } layout)
             {
                 List<MenuButton>? buttons = part.Buttons.Count > 0 ? [] : null;
-                made.Text = TextOf(part.Text, scope, action => ButtonIn(part, action, buttons!));
+                made.Text = TextOf(part.Text, scope, action => ButtonIn(part, made.Worn, action, buttons!));
                 (made.Layout, made.Buttons) = buttons is { Count: > 0 } ? (layout.With([.. buttons.Select(b => new TextInset(b.Width, b.Height))]), buttons) : (layout, []);
                 made.TextWidth = Longest(made.Layout, made.Text);
-                if (part.Slim is { Layout: { } slim } its && made.TextWidth > made.MaxWidth)
+                if (made.Worn.Slim is { Layout: { } slim } its && made.TextWidth > made.MaxWidth)
                 {
                     (made.Slim, made.Layout) = (its, made.Buttons.Count > 0 ? slim.With([.. made.Buttons.Select(b => new TextInset(b.Width, b.Height))]) : slim);
                     made.TextWidth = Longest(made.Layout, made.Text);
                 }
-                if (e.Ink is { } ink && part.Look is { } look)
+                if (e.Ink is { } ink && made.Look is { } look)
                     made.Look = InkedIn(look, ink, scope);
             }
-            if (e.Image is { } image && ((image.Bind is { } bind ? scope[bind] as RecordId? : null) ?? image.Given) is { Type: RecordTypes.Image } picture)
+            if (scope.Picked(e.Image) is { Type: RecordTypes.Image } picture)
             {
                 var (its, own) = (from.ImageSize(picture), e.Scale is { } times ? scale * Math.Clamp(MenuBinding.Finite(times), 0, MenuRecord.Furthest) : scale);
                 (made.Image, made.ImageSize) = (picture, (Rounded(its.Width * own), Rounded(its.Height * own)));
@@ -435,11 +438,11 @@ internal static class MenuLayout
         }
 
         // A button is a character of the text's, and one that's bound to nothing is what its control is called.
-        string ButtonIn(MenuPlan.Part part, string action, List<MenuButton> there)
+        string ButtonIn(MenuPlan.Part part, MenuPlan.LookParts look, string action, List<MenuButton> there)
         {
             if (!part.Buttons.Contains(action))
                 return "";
-            if (MenuButton.Of(action, part, from.Prompts, from.ImageSize) is not { } button)
+            if (MenuButton.Of(action, look, from.Prompts, from.ImageSize) is not { } button)
                 return from.Prompts.LabelOf(action) ?? "";
             if (there.FindIndex(b => b.Name == button.Name) is >= 0 and var same)
                 return TextLayout.Inset(same).ToString();
@@ -457,6 +460,8 @@ internal static class MenuLayout
             look = look with { Color = color };
         if (scope.Colour(ink.Pulse) is { } pulse && look.Chosen?.Pulse is { } its)
             look = look with { Chosen = look.Chosen with { Pulse = its with { Color = pulse } } };
+        if (scope.Colour(ink.Chosen) is { } chosen)
+            look = look with { Chosen = (look.Chosen ?? new MenuChosen()) with { Color = chosen } };
         if (ink is { Shadow: null, ShadowX: null, ShadowY: null } || (ink.Shadow is null ? look.Shadow?.Color : scope.Colour(ink.Shadow)) is not { } shade)
             return ink.Shadow is null ? look : look with { Shadow = null };
         return look with { Shadow = new MenuShadow(shade, scope.Whole(ink.ShadowX) ?? look.Shadow?.X ?? 1, scope.Whole(ink.ShadowY) ?? look.Shadow?.Y ?? 1) };
@@ -886,7 +891,7 @@ internal static class MenuLayout
             var map = e.Map is not null ? laid.MapOf(part.Name) : null;
             if (node.Look is { Box: not null } or { Slices: not null } || node.Fill is not null || node.Image is not null || node.Run is { Glyphs.Count: > 0 } or { Insets.Count: > 0 } || map is not null || node.Scene is not null || node.Screen is not null)
             {
-                laid.Pieces.Add(new MenuPiece(part.Name, node.Row, box, inside, opacity, node.Look, node.Image, node.Run, node.Slim?.Font ?? part.Font, node.Slim?.FontScale ?? part.FontScale, node.IsChosen, clip?.Box, within?.Box)
+                laid.Pieces.Add(new MenuPiece(part.Name, node.Row, box, inside, opacity, node.Look, node.Image, node.Run, node.Slim?.Font ?? node.Worn!.Font, node.Slim?.FontScale ?? node.Worn!.FontScale, node.IsChosen, clip?.Box, within?.Box)
                 {
                     Mover = mover, MovesItself = node.Mover is not null, Buttons = node.Buttons, ImageSize = node.Scaled, Fill = node.Fill, Cut = clip?.Moved, CutInside = within?.Moved, Map = map, Group = group, Scene = node.Scene, Screen = node.Screen,
                 });

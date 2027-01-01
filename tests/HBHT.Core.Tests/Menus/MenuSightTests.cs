@@ -53,6 +53,22 @@ public sealed class MenuSightTests : IClassFixture<MenuWorld>, IDisposable
         Assert.Equal((x + 7, y - 3, 51, 20), Box(After(sight, touch), "a"));
     }
 
+    /// <summary>What has so much for each of a number is moved wherever that has it, and a size of one is no dragging.</summary>
+    [Fact]
+    public void APlaceWithSoMuchForEachHasWhereItStartsMoved()
+    {
+        var e = Block(10, 10, "p") with { X = new MenuValue<int>("c.number", null, From: -10, Each: 28), Width = new MenuValue<MenuSize>("c.number", null, Each: 5) };
+        var model = new TestModel { Choices = ["a", "b"] };
+        var sight = Sight(Menu(("p", Block(200, 100) with { Rows = new MenuRows("choices", "c") }), ("a", e)), model);
+        Assert.Equal(46, Box(sight, "a", 1).X);
+        var touch = sight.Move("a", 1, 7, 0);
+        Assert.Equal((-3, 28), (touch.Elements["a"].X!.Value.From!.Value.Value, touch.Elements["a"].X!.Value.Each!.Value.Value));
+        Assert.Equal((25, 53), (Box(After(sight, touch, model), "a", 0).X, Box(After(sight, touch, model), "a", 1).X));
+        // From 0 is none.
+        Assert.Null(sight.Move("a", 0, 10, 0).Elements["a"].X!.Value.From);
+        Assert.Equal(e.Width, sight.Size("a", 0, MenuSide.Right, 8, 0).Elements["a"].Width);
+    }
+
     [Fact]
     public void APlaceThatGoesByStopsHasThemAllMoved()
     {

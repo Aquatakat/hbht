@@ -209,8 +209,7 @@ public sealed partial class MenuSight
         }
     }
 
-    private static MenuSizeKind KindOf(MenuValue<MenuSize>? size) =>
-        (size is not { } its ? null : its.Bind is null ? its.Given?.Kind : its.Stops is [var first, ..] ? first.Value.Kind : MenuSizeKind.Pixels) ?? MenuSizeKind.Content;
+    private static MenuSizeKind KindOf(MenuValue<MenuSize>? size) => MenuSize.KindOf(size) ?? MenuSizeKind.Content;
 
     /// <summary>Whether what's in an element has room of a size that's known one way before it's looked at, which a list's row has only across the list.</summary>
     private static bool HasRoom(MenuElement holder, bool isAcross) => (holder.Rows is null || holder.Stack == (isAcross ? MenuStack.Column : MenuStack.Row))

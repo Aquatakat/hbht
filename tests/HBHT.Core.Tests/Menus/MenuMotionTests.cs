@@ -20,7 +20,7 @@ internal sealed class HudModel : IMenuModel, IMinimap
     public float Heading { get; set; }
     public float Hour { get; set; }
     public bool Raised { get; private set; }
-    public int Phase { get; set; }
+    public int Gold { get; set; }
     public float[] Health { get; private set; } = [1];
 
     /// <summary>Raises it, or not, which the menu is told of.</summary>
@@ -30,7 +30,7 @@ internal sealed class HudModel : IMenuModel, IMinimap
 
     public object? Value(string name) => name switch
     {
-        MenuModels.Raised => Raised, MenuModels.MoonPhase => Phase, MenuModels.Minimap => Section is not null, MenuModels.Heading or MenuModels.Hour => Moving(name), _ => null,
+        MenuModels.Raised => Raised, MenuModels.Gold => Gold, MenuModels.Minimap => Section is not null, MenuModels.Heading or MenuModels.Hour => Moving(name), _ => null,
     };
 
     public float Moving(string name) => name == MenuModels.Heading ? Heading : Hour;
@@ -88,10 +88,10 @@ public sealed class MenuMotionTests(MenuWorld world) : IClassFixture<MenuWorld>
     [InlineData(3, 20)]
     [InlineData(4, 0)]
     [InlineData(99, 0)]
-    public void BetweenTwoStopsItGoesEvenlyAndPastTheEndsItStays(int phase, int x)
+    public void BetweenTwoStopsItGoesEvenlyAndPastTheEndsItStays(int gold, int x)
     {
-        var menu = Hud(("a", Picture() with { X = new MenuValue<int>(MenuModels.MoonPhase, null, [new(1, 10), new(3, 20), new(4, 0)]) }));
-        Assert.Equal(x, BoxOf(world.Run(new HudModel { Phase = phase }, menu), "a").Left);
+        var menu = Hud(("a", Picture() with { X = new MenuValue<int>(MenuModels.Gold, null, [new(1, 10), new(3, 20), new(4, 0)]) }));
+        Assert.Equal(x, BoxOf(world.Run(new HudModel { Gold = gold }, menu), "a").Left);
     }
 
     [Fact]
@@ -131,8 +131,8 @@ public sealed class MenuMotionTests(MenuWorld world) : IClassFixture<MenuWorld>
     [Fact]
     public void AGateGoesByOneOrMoreNumbersAndByHowManyRowsAListHas()
     {
-        Assert.Equal([1, 3], Enumerable.Range(0, 4).Where(phase => IsThere(new HudModel { Phase = phase }, new MenuGate(MenuModels.MoonPhase, Is: ["1", "3"]))));
-        Assert.Equal([0, 2], Enumerable.Range(0, 4).Where(phase => IsThere(new HudModel { Phase = phase }, new MenuGate(MenuModels.MoonPhase, Inverted: true, Is: ["1", "3"]))));
+        Assert.Equal([1, 3], Enumerable.Range(0, 4).Where(gold => IsThere(new HudModel { Gold = gold }, new MenuGate(MenuModels.Gold, Is: ["1", "3"]))));
+        Assert.Equal([0, 2], Enumerable.Range(0, 4).Where(gold => IsThere(new HudModel { Gold = gold }, new MenuGate(MenuModels.Gold, Inverted: true, Is: ["1", "3"]))));
         var two = new HudModel();
         two.Hurt(1, 1);
         Assert.True(IsThere(two, new MenuGate(MenuModels.Party, Is: ["2"])));
@@ -272,14 +272,14 @@ public sealed class MenuMotionTests(MenuWorld world) : IClassFixture<MenuWorld>
     public void TheWaysOfAGlideSentOnBeforeItsThereAddUp()
     {
         var model = new HudModel();
-        var run = world.Run(model, Hud(("a", Picture() with { X = new MenuValue<int>(MenuModels.MoonPhase, null, [new(0, 0), new(1, 100), new(2, 240)]), Glide = 20 })));
-        Phase(1);
+        var run = world.Run(model, Hud(("a", Picture() with { X = new MenuValue<int>(MenuModels.Gold, null, [new(0, 0), new(1, 100), new(2, 240)]), Glide = 20 })));
+        Gold(1);
         Tick(run, model, 8);
-        Phase(2);
+        Gold(2);
         Tick(run, model, 5);
         Assert.Equal(65 + 35, BoxOf(run, "a").Left);
         // Back to where it was at first, which isn't where it last set out from.
-        Phase(0);
+        Gold(0);
         Tick(run, model, 10);
         Assert.Equal(100 + 105 - 120, BoxOf(run, "a").Left);
         Tick(run, model, 9);
@@ -287,7 +287,7 @@ public sealed class MenuMotionTests(MenuWorld world) : IClassFixture<MenuWorld>
         Tick(run, model);
         Assert.Equal(0, BoxOf(run, "a").Left);
 
-        void Phase(int phase) => (model.Phase, model.Version) = (phase, model.Version + 1);
+        void Gold(int gold) => (model.Gold, model.Version) = (gold, model.Version + 1);
     }
 
     /// <summary>With an ease that starts and ends slowly, one that's sent on again and again keeps going, and as it goes nothing's allocated.</summary>
@@ -295,11 +295,11 @@ public sealed class MenuMotionTests(MenuWorld world) : IClassFixture<MenuWorld>
     public void AGlideWithAnEaseDoesntStopAsItsSentOn()
     {
         var model = new HudModel();
-        var run = world.Run(model, Hud(("a", Picture() with { X = new MenuValue<int>(MenuModels.MoonPhase, null, [new(0, 0), new(100, 10000)]), Glide = 15, Ease = MenuEase.InOut })));
+        var run = world.Run(model, Hud(("a", Picture() with { X = new MenuValue<int>(MenuModels.Gold, null, [new(0, 0), new(100, 10000)]), Glide = 15, Ease = MenuEase.InOut })));
         float at = 0, slowest = float.MaxValue;
         for (var press = 1; press <= 12; press++)
         {
-            (model.Phase, model.Version) = (press, model.Version + 1);
+            (model.Gold, model.Version) = (press, model.Version + 1);
             for (var i = 0; i < 4; i++)
             {
                 Tick(run, model);

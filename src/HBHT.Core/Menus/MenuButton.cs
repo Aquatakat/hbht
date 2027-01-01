@@ -22,12 +22,12 @@ public sealed record MenuButton(string Name, int Width, int Height, RecordId? Im
         : _plain = new BoxStyle(color with { A = 0 }, Corners: BoxCorners.All(Math.Max(1, MathF.Round(Height / 4f))), Border: Math.Max(1, MathF.Round(Height / 12f)), BorderColor: color);
 
     /// <summary>What a control's button is now in a text, or null where it's bound to nothing.</summary>
-    internal static MenuButton? Of(string action, MenuPlan.Part part, ButtonPrompts prompts, Func<RecordId, (int Width, int Height)> imageSize)
+    internal static MenuButton? Of(string action, MenuPlan.LookParts of, ButtonPrompts prompts, Func<RecordId, (int Width, int Height)> imageSize)
     {
-        if (prompts.Of(action) is not { } binding || part.Layout is not { } its)
+        if (prompts.Of(action) is not { } binding || of.Layout is not { } its)
             return null;
-        var (name, look) = (Binding.ButtonOf(binding), part.Look?.Buttons);
-        var cap = part.Cap is { Layout: { } layout } own ? own : new MenuPlan.CapParts(null, part.Font, part.FontScale, its);
+        var (name, look) = (Binding.ButtonOf(binding), of.Look?.Buttons);
+        var cap = of.Cap is { Layout: { } layout } own ? own : new MenuPlan.CapParts(null, of.Font, of.FontScale, its);
         var height = Math.Clamp(look?.Height ?? Math.Max(its.LineHeight(), cap.Layout!.LineHeight()), 1, MenuRecord.MostTextSize);
         if (look?.Pictures?.TryGetValue(name, out var picture) == true && picture.Type == RecordTypes.Image && imageSize(picture) is { Width: > 0, Height: > 0 } size)
             return new(name, Math.Clamp((int)MathF.Round((float)size.Width * height / size.Height), 1, MenuRecord.Furthest), height, picture, null, null, 0, 0, cap.Font, cap.FontScale, null);
