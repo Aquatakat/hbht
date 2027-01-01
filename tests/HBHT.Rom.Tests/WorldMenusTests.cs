@@ -53,9 +53,7 @@ public sealed class WorldMenusTests(Na10Import fixture)
         return menu;
     }
 
-    private static readonly HashSet<int> OneLeft = [4, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 21, 23, 26, 28, 29];
-
-    /// <summary>Today is on its square of the calendar's (<c>calendar_func</c>, <c>0x8004069c</c>, with the table at <c>0x800d0b50</c>), all year.</summary>
+    /// <summary>Today is on its square of the calendar's, all year, or a pixel from where it's painted (<c>calendar_func</c>, <c>0x8004069c</c>, which has the table at <c>0x800d0b50</c> for that).</summary>
     [Fact]
     public void TodayIsOnItsSquareEveryDayOfTheYear()
     {
@@ -64,7 +62,7 @@ public sealed class WorldMenusTests(Na10Import fixture)
         {
             game.Clock.Time = (uint)day * GameClock.Day;
             var cell = day % 28 + 3;
-            Assert.Equal((160 + 14 * (cell % 7) - (OneLeft.Contains(cell) ? 1 : 2), 65 + 14 * (cell / 7)), At(Show(new WorldModel(Open(game))), "today"));
+            Assert.Equal((159 + 14 * (cell % 7), 65 + 14 * (cell / 7)), At(Show(new WorldModel(Open(game))), "today"));
         }
     }
 
@@ -89,8 +87,8 @@ public sealed class WorldMenusTests(Na10Import fixture)
                 Assert.All(shown.Index(), p => Assert.Equal((p.Item.X, p.Item.Y), At(run, "piece", p.Index)));
                 Assert.All(map.Towns.Index(), t => Assert.Equal((t.Item.X, t.Item.Y), At(run, "town", t.Index)));
                 Assert.Equal((108, 42), At(run, "ring"));
-                Assert.Equal((215, 155), At(run, "camp_chosen"));
-                Assert.Equal((192, 174), At(run, "journal_title"));
+                Assert.Equal((215, 155), At(run, "camp"));
+                Assert.Equal((192, 174), At(run, "journal"));
             }
         }
     }
@@ -216,7 +214,7 @@ public sealed class WorldMenusTests(Na10Import fixture)
                     for (var i = 0; i < choices.Count; i++)
                     {
                         if (tops[i] >= top && tops[i] + font.Height(choices[i].Text, 75, 256) <= 205)
-                            Same(font.Print(choices[i].Text, 75, tops[i], bottom with { Left = 75, Right = 256 }, default), i == on ? "choice_chosen" : "choice", i);
+                            Same(font.Print(choices[i].Text, 75, tops[i], bottom with { Left = 75, Right = 256 }, default), "choice", i);
                     }
                     page.MoveCursor(1);
                 }

@@ -6,7 +6,7 @@ namespace HBHT.Plugins;
 public static partial class MenuModels
 {
     /// <summary>What the World tab's menu shows, besides the moon, which is the trek HUD's.</summary>
-    public const string WorldOpen = "open", WorldSettled = "settled", Season = "season", Day = "day", DayRow = "day.row", DayColumn = "day.column", DaySquare = "day.square", Here = "here", HereX = "here.x", HereY = "here.y",
+    public const string WorldOpen = "open", WorldSettled = "settled", Season = "season", Day = "day", DayRow = "day.row", DayColumn = "day.column", Here = "here", HereX = "here.x", HereY = "here.y",
         HerePicture = "here.picture", MapPieces = "pieces", MapTowns = "towns", MapPicture = "picture", MapX = "x", MapY = "y", WorldPlaces = "places", PlaceWhat = "what", PlaceText = "text", PlaceNumber = "number";
 
     /// <summary>The names of <see cref="PlaceWhat"/>.</summary>
@@ -32,7 +32,6 @@ public static partial class MenuModels
             new(Day, MenuValueKind.Number, "The day of that half, from 1 to 28."),
             new(DayRow, MenuValueKind.Number, "Which row of the calendar the day is in, from 0 to 4."),
             new(DayColumn, MenuValueKind.Number, "Which column it's in, from 0 to 6. The calendar's first day is in column 3."),
-            new(DaySquare, MenuValueKind.Number, "Which square that is, counted along the rows from 0 to 34, for a picture whose squares aren't quite even."),
             new(MoonPhase, MenuValueKind.Choice, "The moon's phase: New, Crescent, Quarter or Full.", Names: MoonPhases),
             new(MoonWaxing, MenuValueKind.Flag, "Whether a crescent or a quarter is on its way to full."),
             new(MoonPicture, MenuValueKind.Image, "The game's picture of the moon as it is."),

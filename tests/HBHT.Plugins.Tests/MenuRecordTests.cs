@@ -172,7 +172,6 @@ public sealed class MenuRecordTests : IDisposable
         { """{ "hud": { "turn": 5 } }""", "hud.turn", "hud has no picture of its own, which is all that turn is for: give it an image, or have turn on the element that has one." },
         { """{ "hud": { "tint": [1, 2, 3, 4] } }""", "hud.tint", "hud has no picture of its own and no fill, which is all that tint is for: give it an image, or have tint on the element that has one." },
         { """{ "hud": { "enter": { "x": 5 } } }""", "hud.enter", "hud has no glide, so it's where it's to be at once: give it one, for how many ticks it takes, or take its enter out." },
-        { """{ "hud": { "easeBy": { "x": "Out" } } }""", "hud.easeBy", "hud has no glide, so it's where it's to be at once: give it one, for how many ticks it takes, or take its easeBy out." },
         { """{ "hud": { "glide": 5, "enter": { "x": 5000 } } }""", "hud.enter.x", "hud's enter.x is at most 4096 pixels either way." },
         { """{ "hud": { "glide": 5, "enter": { "opacity": 2 } } }""", "hud.enter.opacity", "hud comes in from 0, for nothing of it, to 1." },
         { """{ "hud": { "ink": { "color": [1, 2, 3, 4] } } }""", "hud.ink", "hud has no text of its own, which is all that ink is for: have it on the element that has one. What its box is filled with is fill." },
@@ -228,7 +227,7 @@ public sealed class MenuRecordTests : IDisposable
         const string Popup = """
             { "id": "moda:menu/popup", "kind": "Popup", "resolution": "Lines", "styles": { "aidyn:menustyle/original": { "height": 240, "root": "box" } }, "tracks": { "round": { "round": 40 } },
               "elements": { "box": { "width": 10, "height": 10, "fill": { "bind": "about", "stops": [["Anything", [1, 2, 3, 4]], ["Trap", [5, 6, 7, 8]]] }, "tint": { "bind": "round", "stops": [[0, [0, 0, 0, 0]], [40, [9, 9, 9, 9]]] },
-                "glide": 9, "easeBy": { "x": "Out" }, "enter": { "x": 5, "opacity": 0 }, "snap": true } } }
+                "glide": 9, "ease": "Out", "enter": { "x": 5, "opacity": 0 } } } }
             """;
         var set = With(Popup);
         Assert.Empty(set.ValidateHeld().Problems);

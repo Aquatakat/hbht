@@ -130,8 +130,8 @@ public static class Menus
         ["sundial"] = new("hud", At: new Vector2(0, 1), X: 19, Y: -11, Look: Ring, Image: Of(MenuImages.SundialRing)),
         ["moon"] = new("sundial", At: Middle, Look: Moon, Image: new MenuValue<RecordId>(MenuModels.MoonPicture, null), Visible: new MenuGate(MenuModels.Sky)),
         ["rays"] = new("sundial", 1, At: Middle, Look: Sun, Image: Of(MenuImages.SundialRays), Tint: ByHour(80, 80)),
-        ["sun"] = Orbiting("sundial", 2, MenuImages.SunGlow, MenuModels.Hour, new(0, 0), new(24, 720)) with { Look = Sun, Tint = ByHour(0, 160), Visible = new MenuGate(MenuModels.Sky) },
-        ["sun_by_night"] = Orbiting("sundial", 3, MenuImages.SunDot, MenuModels.Hour, new(0, 0), new(24, 720)) with { Look = Sun, Tint = ByHour(160, 0), Visible = new MenuGate(MenuModels.Sky) },
+        ["sun"] = Orbiting("sundial", 2, MenuImages.SunGlow, MenuModels.Hour, 0, 30) with { Look = Sun, Tint = ByHour(0, 160), Visible = new MenuGate(MenuModels.Sky) },
+        ["sun_by_night"] = Orbiting("sundial", 3, MenuImages.SunDot, MenuModels.Hour, 0, 30) with { Look = Sun, Tint = ByHour(160, 0), Visible = new MenuGate(MenuModels.Sky) },
         ["party"] = new("hud", 1, At: Bottom, Y: Raised<int>(42, -14), Glide: Slide, Stack: MenuStack.Row, Rows: new MenuRows(MenuModels.Party, "member")),
         // 38 from one to the next, over whose edge its frame goes. A place with no one in it keeps its frame.
         ["frame"] = new("party", Margin: new MenuSides(Right: -4), Look: Member, Image: Of(MenuImages.PortraitBorder), Scale: 0.8f),
@@ -169,13 +169,13 @@ public static class Menus
         return new(MenuModels.Hour, null, [new(5, blue), new(7, peach), new(21, peach), new(23, blue)]);
     }
 
-    /// <summary>A picture that goes round 25 from the middle of what it's in, by a value.</summary>
-    private static MenuElement Orbiting(string parent, int order, RecordId image, string by, MenuStop<float> from, MenuStop<float> to) =>
-        new(parent, order, At: Middle, Orbit: new MenuOrbit(new MenuValue<float>(by, null, [from, to]), 25), Image: Of(image));
+    /// <summary>A picture that goes round 25 from the middle of what it's in, by a value: from so many degrees, so many for each one of it.</summary>
+    private static MenuElement Orbiting(string parent, int order, RecordId image, string by, float from, float each) =>
+        new(parent, order, At: Middle, Orbit: new MenuOrbit(new MenuValue<float>(by, null, From: from, Each: each), 25), Image: Of(image));
 
     /// <summary>A letter of the compass, which is as far round it from the top as its way is from the way that the camera looks.</summary>
     /// <param name="bearing">Its way, in degrees clockwise from north.</param>
-    private static MenuElement LetterAt(int order, RecordId image, string toward, int bearing) => Orbiting("compass", order, image, MenuModels.Heading, new(0, bearing), new(360, bearing - 360)) with
+    private static MenuElement LetterAt(int order, RecordId image, string toward, int bearing) => Orbiting("compass", order, image, MenuModels.Heading, bearing, -1) with
     {
         Look = Letter, Tint = new MenuValue<Rgba>(toward, null, [new(-1, White with { A = 65 }), new(1, White)]),
     };

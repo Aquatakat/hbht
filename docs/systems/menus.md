@@ -40,7 +40,7 @@ A menu is a record: what's in it, where, and how large. The game's own are recor
 | `group` | Has it and all in it [fade as one picture](#one-picture) |
 | `menu`, `with`, `slot` | Has it hold [a part](#parts) |
 | `shift`, `orbit`, `glide`, `ease` | [Moves it](#what-moves-without-laying-out), with what's in it, from where it's laid out |
-| `easeBy`, `enter`, `snap` | [How its glide goes each way](#what-moves-without-laying-out), where that brings it in from, and whether it goes on whole units alone |
+| `enter` | [Where its glide brings it from](#what-moves-without-laying-out) as it comes to be there |
 | `look`, `image`, `text`, `wrap`, `ellipsis`, `textAlign` | What it shows |
 | `fill` | A colour of its own for its box, in place of its look's. With no box in its look it's a plain rectangle |
 | `ink` | Has its text in [colours of its own, or that the game says](#ink) |
@@ -81,7 +81,7 @@ A **track** is a line that something in a menu goes along by itself, a step each
 
 ### Edges
 
-**`clip`** cuts off what's in an element, not its own box. `{}` is at its edges. `left`, `top`, `right` and `bottom` are how far in from those it is, or by a moving value; below 0 it's past them, where a list that scrolls shows so much of the next row. `follow` has a side go by a part of a scene, `left_end.left_roller`: the element that has the scene, and the part; it's at the part's middle as that's drawn, and the numbers are from there. On a menu of the menus' lines a followed side is on whole pixels.
+**`clip`** cuts off what's in an element, not its own box. `{}` is at its edges. `left`, `top`, `right` and `bottom` are how far in from those it is, or by a moving value; below 0 it's past them. `follow` has a side go by a part of a scene, `left_end.left_roller`: the element that has the scene, and the part; it's at the part's middle as that's drawn, and the numbers are from there. On a menu of the menus' lines a followed side is on whole pixels.
 
 ### Scenes
 
@@ -204,7 +204,7 @@ What each kind of menu can show and ask for is in [menu models](menu-models.md):
 - **A margin** can be below 0, to hang over. Padding and a gap can't.
 - **What's hidden** (`visible`) takes no room and no gap. What's at `opacity` 0 keeps its room, and neither it nor a list in it is pointed at.
 - **A row that has nothing in it that's visible** has no room and no gap, as if the list hadn't it, whether or not the list scrolls.
-- **A list's rows** are as wide as it is in a column, and as tall as it is in a row, and as large as what's in them the other way. A row is pointed at across the whole of the list and down to where the next begins, so there's no gap between two that's on neither. With `gapAfter` the last has the stack's gap after it too, and the list is that much taller.
+- **A list's rows** are as wide as it is in a column, and as tall as it is in a row, and as large as what's in them the other way. A row is pointed at across the whole of the list and down to where the next begins, so there's no gap between two that's on neither.
 - **A text** is drawn from the top left of its element within the padding, each line lined up by `textAlign`. Wrapped, it's cut at the right edge as the original's is. Without `wrap` or `ellipsis` it runs past the edge. `clip` cuts an element's picture, text and what's in it to its box.
 
 ## What moves without laying out
@@ -215,9 +215,8 @@ The layout says where an element goes, and `MenuRun` then works out, at each tic
 - **`orbit`** puts it on a circle about where it's laid out: `angle` in degrees clockwise from the top, and `radius`, with `radiusDown` for an oval. It stays upright.
 - **`turn`** and **`tint`** are its own picture's alone, not its box's nor of what's in it.
 - **`glide`** is how many ticks it takes to go where a value sends it. As its place in what it's in, its size, or anything of the list above changes by a value that doesn't move, it goes from where it's drawn now, so it doesn't jump. Sent on before it's there, it goes by all its ways at once, each in its own time and by its own ease (`MenuMover.SetOut`), so that a direction that's held doesn't have it stop and start. Sent back to where its last way set out from, it goes back along that at the pace it was going, and takes as long as it had been on its way. The layout is as it will be at the end from the first, so what's stacked beside it is there at once, and one in another that also glides needs a `glide` of its own for its size. A menu that comes up, another style, or a page that starts over has it there at once; a window of another size leaves it as far off as it was. While the menu is gone its glides stand still, and what changed meanwhile is there at once as it comes back.
-- **`ease`** is how a glide goes, and a [scroll](#a-list-that-scrolls) and a [change](#a-change): `Even`, `Out`, fast at first, or `InOut`, slow at both ends. Those two are the curves of the original's tweens (`MenuEasing`). An element has one for all it does, but `easeBy` has others for its glide's `x`, `y`, `width` and `height`.
+- **`ease`** is how a glide goes, and a [scroll](#a-list-that-scrolls) and a [change](#a-change): `Even`, `Out`, fast at first, or `InOut`, slow at both ends. Those two are the curves of the original's tweens (`MenuEasing`). An element has one for all it does.
 - **`enter`** is where its glide brings it from as it comes to be there: an `x` and a `y` in what it's in, a `width`, a `height` and an `opacity`, any of them. That's as the menu comes up, or as its row or what it's in does. One that's made part way in, as a battle's can be, is as far on as it would be. Another style has it there at once.
-- **`snap`** has its place, its size and its orbit on whole units, down for the first two and toward the middle for the orbit, as the original's integers are.
 
 A `Lines` menu's boxes and pictures are drawn on quarters of a unit, as 1.0 hands its pictures to the hardware, and its text and the minimap's pieces on whole ones. A native menu's are where they are, its letters on the window's pixels.
 
@@ -290,7 +289,7 @@ It lays out again only when the model's `Version`, the screen's size or the styl
 - `stops` that aren't from the least number to the most, or two at one, or fewer than two; for a value that's one of a few names, one for what it never is, or a number; a size's of both pixels and shares; and a colour, a look or a picture by a flag with none, or a flag's anywhere but at 0 and 1.
 - `from` without `each`, either with `stops`, for one of a few names or for a colour, one in pixels and the other a share, a share for what's no size, and either past 36,000.
 - A moving value where it can't go, with what can go by it. A number for a flag, `is` with a text or a picture, or with a name the value never is, and `otherwise` on anything but a picture, and a look or a picture by what's neither a flag nor one of a few names.
-- An `enter` or `easeBy` with no `glide`, a `color` with no text, and a `fill` over a look's slices.
+- An `enter` with no `glide`, a `color` with no text, and a `fill` over a look's slices.
 - `turn` or `scale` with no picture, `tint` with neither that nor a `fill`, `scale` with a size that the picture is drawn at, and a `map` in a menu with no minimap, in a row, or in an element with no size.
 - `scroll` with no rows, or with rows side by side, or on a list that's as large as its rows; a `change` that's for nothing, or a slide that goes nowhere; and a `press` for what the model can't be asked for, or for a row outside its list's.
 - A text with no look or whose look has no colour; `wrap` with `ellipsis`; a look with both a box and slices.
@@ -319,11 +318,11 @@ It lays out again only when the model's `Version`, the screen's size or the styl
 `aidyn:menu/trek_hud`, with the looks `hud_ring`, `hud_moon`, `hud_sun`, `hud_letter`, `hud_portrait` and `hud_minimap`, whose tints are its pictures' colours. `TrekHudMenuTests` holds it to 1.0's arithmetic ([ui](ui.md#the-trek-hud)) for every minute of a day, all round the compass, and in every chunk that has a piece of a minimap.
 
 - `hud` is the whole screen, the root in all three styles, and `sundial`, `party`, `compass` and `minimap` are each kept to their own part of its foot.
-- **The sun** is two pictures, `sun` and `sun_by_night`, on one `orbit` that goes round twice in 24 hours, each seen by its `tint`'s stops.
+- **The sun** is two pictures, `sun` and `sun_by_night`, on one `orbit` of 30 degrees an hour, twice round in a day, each seen by its `tint`'s stops.
 - **A letter** of the compass is on an `orbit` whose angle is its own way less the `heading`, and as solid as the camera looks its way.
 - **`plan`** is the minimap in its box, and `plan_edges` the dark vignette over it. All of them glide in 28 ticks, as `party` does.
 
-**It differs from 1.0** only on its way from one place to another. It moves every tick, where 1.0's moves every 2, a rendered frame. The minimap's box may be a pixel and a half from 1.0's, which cuts its edges to whole pixels one by one. A minimap turned back half way keeps its pace, as the portraits do, where 1.0's takes its 28 ticks from there. And where the player goes into another floor's piece as the minimap is growing or shrinking, the new plan goes with the box, and 1.0's is where it will end up before the box is. Some letters are a quarter of a pixel off, at the few headings where their place is that near to the next quarter.
+**It differs from 1.0** only on its way from one place to another. It moves every tick, where 1.0's moves every 2, a rendered frame, and the sun goes round without 1.0's steps of a degree. The minimap's box may be a pixel and a half from 1.0's, which cuts its edges to whole pixels one by one. A minimap turned back half way keeps its pace, as the portraits do, where 1.0's takes its 28 ticks from there. And where the player goes into another floor's piece as the minimap is growing or shrinking, the new plan goes with the box, and 1.0's is where it will end up before the box is. Some letters are a quarter of a pixel off, at the few headings where their place is that near to the next quarter.
 
 ## The popup
 
@@ -384,13 +383,14 @@ Seven kinds, all on one `MenuTab` that `PartyViews` makes, for the pause menu an
 
 ## The World tab
 
-`aidyn:menu/world`, which the importer writes with the next two (`WorldMenus`), with the looks `world_text`, `world_piece`, `world_ring`, `world_place` and `world_place_chosen`. `WorldMenusTests` holds all three to 1.0's arithmetic: every day of the year, every piece of the map, the journal at each tick as it's held and pressed, and every page of every book. The pause menu shows this one and the journal as [screens](#screens) of its own.
+`aidyn:menu/world`, which the importer writes with the next two (`WorldMenus`), with the looks `world_text`, `world_piece`, `world_ring` and `world_place`. `WorldMenusTests` holds all three to where 1.0 has things: every day of the year, every piece of the map, the journal at each tick as it's held and pressed, and every page of every book. The pause menu shows this one and the journal as [screens](#screens) of its own.
 
 - `world` is the whole screen, the root in all three styles, and `page` the original's frame in the middle, with the picture that has the sea, the calendar and an arrow painted in. `before` and `after` are what's at either side of it, which a click goes to the tab of.
 - **What's on the map is at its own place:** each row of `pieces` and `towns` is `piece_place` or `town_place`, with no size, so that all of them are at the corner of the page, and in it a picture at the row's `x` and `y`.
-- **`day`** is the square's place by the row and the column, and `today`, in it, a pixel or two to the left by which square it is, as 1.0's table has it for a calendar that's painted a little unevenly.
+- **`today`** is placed by `day.row` and `day.column`, 14 apart.
+- **`camp` and `journal`** are a picture each, in the one look, whose `chosen` has the colours that the cursor's pulses between.
 - **`veil`** is the same page with nothing painted in, over all of it as another tab is the one open. It's a picture of its own, `aidyn:image/0xF0DA`, which the importer makes (`PlainImage`, `WorldMenus.PlainPage`).
-- **It differs from 1.0** in the ring and the cursor's title pulsing smoothly, as far as 1.0's go and as long. The ring goes on as the tabs slide.
+- **It differs from 1.0** in the ring and the cursor's title pulsing smoothly, as far as 1.0's go and as long, and in `today`, which is a pixel to the right of 1.0's on 12 of the 28 days, as 1.0 has a table of where its calendar is painted a little unevenly. The ring goes on as the tabs slide.
 
 ## The journal
 
@@ -408,18 +408,18 @@ The arrows come in with the book. It opens with the newest entry in sight, which
 
 - `words` is a column with `text`, which is never less than 21 tall, so that the choices are never above y 55, and `choices`, which scroll in what's left above y 205.
 - **When the page has gone is the core's** (`BackdropPage`), 5 ticks after the script ends, whatever the menu's `fadeOut` is: one that's longer is cut short.
-- **It differs from 1.0** in where the choices are after a page whose list had moved. 1.0 never puts the list back, so a tall text after a short one has its choices 14 under it and not 4. Here they're always 4 under, as they are when that page comes first. The cursor's choice goes smoothly all the way to its colour, where 1.0's turns back a step short, and the list glides to a choice that's out of sight in 8 ticks.
+- **It differs from 1.0** in where the choices are after a page whose list had moved. 1.0 never puts the list back, so a tall text after a short one has its choices 14 under it and not 4. Here they're always 4 under, as they are when that page comes first. The cursor's choice goes smoothly all the way to its colour, where 1.0's turns back a step short, and keeps the shadow the others have, and the list glides to a choice that's out of sight in 8 ticks.
 
 ## The battle screen
 
-`aidyn:menu/battle` is everything over the arena but the held menus, and `aidyn:menu/battle_menu` is those. `BattleMenus` in the importer writes both, with the looks `battle_log`, `battle_radar`, `battle_menu_box` and `battle_menu_row`, and [ui](ui.md#the-battle-screen) has what 1.0 does. `BattleScreenMenuTests` holds them to its arithmetic and the user's captures.
+`aidyn:menu/battle` is everything over the arena but the held menus, and `aidyn:menu/battle_menu` is those. `BattleMenus` in the importer writes both, with the looks `battle_log`, `battle_radar`, `battle_menu_box` and `battle_menu_row`, and [ui](ui.md#the-battle-screen) has what 1.0 does. `BattleScreenMenuTests` holds the screen to the user's captures.
 
 **One kind for the screen, and one for the held menus.** A mod can patch any element of the screen by itself, and a HUD of its own moves the portraits, the log and the radar about together, so they're in one menu. A held menu comes and goes, takes the pointer and has a cursor, so it's its own. Sense Aura's lines, and that there's nothing to choose, are [popups](#the-popup) about `Anything`.
 
 - `battle` is the whole screen. `log` is in the middle of its foot, `radar` at the foot on the right, and each side's column is the original's frame against its own edge, so that a wide screen has the columns at its sides.
-- **Each side has three lists,** `party_frames`, `party_portraits` and `party_bars` and the enemies' the same, one over another, as 1.0 draws every frame before any portrait. None has a `stack`: a row is a place by its `number`, and where two portraits cross, whoever came into the battle later is over the other (`MenuListInfo.IsDrawnByKey`).
-- **A portrait** comes in from the middle by `enter`, glides 60 ticks between places with its own ease each way (`easeBy`), and is on whole pixels (`snap`). Its skull is always over it, clear until they fall, as one that came up then would be its last size at once.
-- **The radar's dots** are on an `orbit` by `bearing` and `distance`, held at 20 pixels by the stops' end, a picture for each thing an aim can make of them. The track `beat` goes round by itself, which is what those that a spell takes throb by.
+- **Each side has three lists,** `party_frames`, `party_portraits` and `party_bars` and the enemies' the same, one over another, as 1.0 draws every frame before any portrait. None has a `stack`: a row is a place by its `number`, so many pixels for `each`, or for the reserves' two columns by stops, and where two portraits cross, whoever came into the battle later is over the other (`MenuListInfo.IsDrawnByKey`).
+- **A portrait** comes in from the middle by `enter`, and glides 60 ticks between places, slow at both ends. Its skull is always over it, clear until they fall, as one that came up then would be its last size at once.
+- **The radar's dots** are on an `orbit` by `bearing` and `distance`, held at 20 pixels by the stops' end. `dot` is in the colour of whose it is, half as solid for one that what's aimed wouldn't take, and `dot_taken` is black over those it would, which comes and goes by the track `beat`, going round by itself.
 - **Letting the button go chooses the cursor's row,** whatever is drawn, so the list has `carriesCursor`: the wheel brings the cursor along.
 
 **Under Start Early** the menu goes by the frame that's drawn (`BattleDrawing.Frame`), so a portrait goes to a place as the drawing gets there, and what moves goes by the ticks that have been drawn (`BattleDrawing.Drawn`), which never go back or skip. The skull's fade is by the frame's own clock, `down.for`. Where the drawing jumps on in the middle of a slide, 1.0's sums would have the portrait jump along with it, and here it goes on at its pace.

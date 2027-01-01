@@ -572,10 +572,7 @@ internal static class MenuLayout
 
     private static bool IsStack(Node node, MenuStack way) => node.Element.Stack == way;
 
-    private static int Gaps(Node node) => Bound((long)GapOf(node) * Math.Max(0, node.In.Count(IsThere) - (HasGapAfter(node) ? 0 : 1)));
-
-    /// <summary>Whether the last of a list's rows has a gap after it too.</summary>
-    private static bool HasGapAfter(Node node) => node.Element.Rows is { GapAfter: true };
+    private static int Gaps(Node node) => Bound((long)GapOf(node) * Math.Max(0, node.In.Count(IsThere) - 1));
 
     private static int GapOf(Node node) => Math.Min(Bound(node.Element.Gap), MenuRecord.Furthest);
 
@@ -695,7 +692,7 @@ internal static class MenuLayout
             height = Math.Max(height, node.Run.Height);
         }
         var isColumn = IsStack(node, MenuStack.Column);
-        long along = node.Scrolling is { Scroller: var its } ? its.Total + (HasGapAfter(node) && its.Total > 0 ? GapOf(node) : 0L) : (isColumn ? Gaps(node) : 0);
+        long along = node.Scrolling is { Scroller: var its } ? its.Total : (isColumn ? Gaps(node) : 0);
         foreach (var child in node.In)
         {
             var outer = HeightIn(child, 0, asContent: true) + (long)Down(child.Margin);
@@ -951,9 +948,8 @@ internal static class MenuLayout
                 after++;
             var next = after < list.In.Count ? list.In[after] : null;
             // What's between two rows is the first's, so that there's nowhere among them that's on neither.
-            var past = HasGapAfter(list) ? GapOf(list) : 0;
-            var place = IsStack(list, MenuStack.Row) ? new ScreenRect(row.X, inside.Top, next?.X ?? row.X + row.Width + past, inside.Bottom)
-                : new ScreenRect(inside.Left, row.Y, inside.Right, next?.Y ?? row.Y + row.Height + past);
+            var place = IsStack(list, MenuStack.Row) ? new ScreenRect(row.X, inside.Top, next?.X ?? row.X + row.Width, inside.Bottom)
+                : new ScreenRect(inside.Left, row.Y, inside.Right, next?.Y ?? row.Y + row.Height);
             Add(row, place, mover);
         }
 

@@ -10,7 +10,7 @@ using HBHT.Rom.Engine;
 namespace HBHT.Rom.Tests;
 
 /// <summary>
-/// The battle screen and the held menus, menus of the base game's (<see cref="BattleMenus"/>), against 1.0's own arithmetic and the user's captures: <c>roms/combat.png</c> (Brenna's turn against four rats with six in
+/// The battle screen and the held menus, menus of the base game's (<see cref="BattleMenus"/>), against the user's captures: <c>roms/combat.png</c> (Brenna's turn against four rats with six in
 /// reserve), <c>combat-cdown.png</c> and <c>combat-cup.png</c>.
 /// </summary>
 public sealed class BattleScreenMenuTests(Na10Import fixture)
@@ -86,21 +86,21 @@ public sealed class BattleScreenMenuTests(Na10Import fixture)
         }
     }
 
-    /// <summary>x at one pace, y ever slower (sin(πt/2)), the size slow at both ends, each cut to a whole pixel. One given another place on its way goes on from where it had come to.</summary>
+    /// <summary>Slow at both ends, and straight there. One given another place on its way goes on from where it had come to.</summary>
     [Fact]
     public void APortraitSlidesFromTheMiddleIntoItsFrameOverASecond()
     {
         var screen = new Screen(Set, Frame(1, 5));
         Assert.Equal((160, 120, 40, 40), screen.Image("party_portrait", 0));
         screen.Step(30);
-        Assert.Equal((217, 49, 31, 31), screen.Image("party_portrait", 0));
+        Assert.Equal((217, 70, 31.5f, 31.5f), screen.Image("party_portrait", 0));
         var (joiner, fallen) = (screen.Image("enemy_portrait", 4), screen.Image("enemy_portrait", 1));
         // The reserve takes the place of the second, which goes to the reserve's.
         screen.Gui = Change(Change(screen.Gui, 5, p => p with { State = PortraitState.Enemy, Moves = [.. p.Moves, new(new(false, 1), 30)] }), 2, p => p with { State = PortraitState.Gone, DownAt = 30, Moves = [.. p.Moves, new(new(false, 4), 30)] });
         screen.Run.Update();
         screen.Step(1);
-        Assert.InRange(screen.Image("enemy_portrait", 1).X, joiner.X - 3, joiner.X + 1);
-        Assert.InRange(screen.Image("enemy_portrait", 4).Y, fallen.Y, fallen.Y + 5);
+        Assert.InRange(screen.Image("enemy_portrait", 1).X, joiner.X - 5, joiner.X + 1);
+        Assert.InRange(screen.Image("enemy_portrait", 4).Y, fallen.Y - 5, fallen.Y + 5);
         // Whoever comes on is drawn over the one they cross.
         Assert.Equal([4, 1], screen.Run.Pieces.Where(p => p.Element == "enemy_portrait" && p.Row is 1 or 4).Select(p => p.Row));
         screen.Step(29);
@@ -150,26 +150,29 @@ public sealed class BattleScreenMenuTests(Na10Import fixture)
     public void AFrameIsInTheColourOfWhatAnAimMakesOfThem(TargetMarks marks, byte r, byte g, byte b, byte a) =>
         Assert.Equal(new Rgba(r, g, b, a), new Screen(Set, Change(Frame(1, 1), 0, p => p with { Marks = marks })).Of("party_frame", 0).Tint);
 
-    /// <summary>Half a pixel a unit, up being ahead, held at 20 where it's half as bright. While a spell is aimed those it wouldn't take are halved too, and those it would throb.</summary>
+    /// <summary>Half a pixel a unit, up being ahead, held at 20. While a spell is aimed those it wouldn't take are half as solid, and those it would darken and brighten together, near or far.</summary>
     [Fact]
     public void TheRadarsDotsGoByWhoseTheyAreAndWhetherTheyreTaken()
     {
-        CombatRadarEntries Radar(bool isAiming, bool isFar = true) => new(0, Vector3.Zero, Vector2.UnitX, isAiming, 0,
-            [new(0, Vector3.Zero, RadarSide.Owner, false), new(1, new(10, 0, -3.9f), RadarSide.Party, false), new(2, new(isFar ? 100 : 40, 0, 0), RadarSide.Others, true)]);
-        Assert.Equal([(274, 199, new Rgba(150, 150, 0, 164)), (273, 194, new(0, 150, 0, 164)), (274, 179, new(75, 0, 0, 164))], Dots(new Screen(Set, Frame(1, 1, Radar(false)))));
-        Assert.Equal([(274, 199, new Rgba(75, 75, 0, 164)), (273, 194, new(0, 75, 0, 164)), (274, 179, new(75, 0, 0, 164))], Dots(new Screen(Set, Frame(1, 1, Radar(true)))));
-        var throbs = new Screen(Set, Frame(1, 1, Radar(true, isFar: false)));
-        Assert.Equal(150, Dots(throbs)[2].Item3.R);
-        throbs.Step(76);
-        Assert.Equal(0, Dots(throbs)[2].Item3.R);
-        throbs.Step(76);
-        Assert.Equal(150, Dots(throbs)[2].Item3.R);
+        CombatRadarEntries Radar(bool isAiming) => new(0, Vector3.Zero, Vector2.UnitX, isAiming, 0,
+            [new(0, Vector3.Zero, RadarSide.Owner, false), new(1, new(10, 0, -4), RadarSide.Party, false), new(2, new(100, 0, 0), RadarSide.Others, true), new(3, new(-20, 0, 0), RadarSide.Others, true)]);
+        foreach (var isAiming in new[] { false, true })
+        {
+            var passed = isAiming ? 0.5f : 1;
+            var screen = new Screen(Set, Frame(1, 1, Radar(isAiming)));
+            Assert.Equal([(274, 199, new Rgba(150, 150, 0, 164), passed), (272, 194, new(0, 150, 0, 164), passed), (274, 179, new(150, 0, 0, 164), 1), (274, 209, new(150, 0, 0, 164), 1)],
+                Enumerable.Range(0, 4).Select(i => screen.Of("dot", i)).Select(d => (d.Box.Left, d.Box.Top, d.Fill!.Value, d.Opacity)));
+            Assert.Equal(isAiming ? [2, 3] : [], screen.Run.Pieces.Where(p => p.Element == "dot_taken").Select(p => p.Row));
+        }
+        var throbs = new Screen(Set, Frame(1, 1, Radar(true)));
         var layouts = throbs.Run.Layouts;
-        throbs.Step(50);
+        foreach (var dark in new[] { 0, 0.5f, 1, 0.5f, 0 })
+        {
+            Assert.Equal((dark, dark), (throbs.Of("dot_taken", 2).Opacity, throbs.Of("dot_taken", 3).Opacity));
+            Assert.Equal(throbs.Box("dot", 2), throbs.Box("dot_taken", 2));
+            throbs.Step(38);
+        }
         Assert.Equal(layouts, throbs.Run.Layouts);
-
-        static List<(int, int, Rgba)> Dots(Screen screen) =>
-            [.. screen.Run.Pieces.Index().Where(p => p.Item.Element.StartsWith("dot_", StringComparison.Ordinal)).Select(p => screen.Run.DrawnOf(p.Index)).Where(d => d.Opacity > 0).Select(d => ((int)d.Box.Left, (int)d.Box.Top, d.Fill!.Value))];
     }
 
     // ---- The held menus ------------------------------------------------------------------------------------------------------
@@ -195,26 +198,37 @@ public sealed class BattleScreenMenuTests(Na10Import fixture)
 
     private static MenuDrawn Of(MenuRun run, string element, int row = -1) => run.DrawnOf(run.Pieces.ToList().FindIndex(p => p.Element == element && (row < 0 || p.Row == row)));
 
-    /// <summary>C-down's rows are 14 apart, the text at the top of each, and the eighth is below the list, which is 95 tall from y 73. C-up's are 19, their text 3 down, and five fill it.</summary>
+    /// <summary>C-down's rows are 14 apart, as the capture has them, the text at the top of each, and the eighth is below the list, which is 95 tall in the middle of the screen. C-up's are 19, their text 3 down, and five are in sight.</summary>
     [Fact]
-    public void TheRowsAreWhereTheCapturesHaveThem()
+    public void TheRowsAreInTheMiddleOfTheScreenWithNothingOfTheNext()
     {
         var (_, spells, _) = Hold(false, 8);
-        Assert.Equal((100f, 73f, 221f, 168f), Of(spells, "menu").Box is var b ? (b.Left, b.Top, b.Right, b.Bottom) : default);
-        Assert.Equal([.. Enumerable.Range(0, 7).Select(i => (114f, 73f + 14 * i))], spells.Pieces.Index().Where(p => p.Item.Element == "name").Take(7).Select(p => (spells.DrawnOf(p.Index).Inside.Left, spells.DrawnOf(p.Index).Inside.Top)));
+        Assert.Equal((90f, 72f, 230f, 167f), Of(spells, "menu").Box is var b ? (b.Left, b.Top, b.Right, b.Bottom) : default);
+        Assert.Equal([.. Enumerable.Range(0, 7).Select(i => (105f, 72f + 14 * i))], spells.Pieces.Index().Where(p => p.Item.Element == "name").Take(7).Select(p => (spells.DrawnOf(p.Index).Inside.Left, spells.DrawnOf(p.Index).Inside.Top)));
         var (_, items, step) = Hold(true, 5);
         step(20);
-        Assert.Equal([.. Enumerable.Range(0, 5).Select(i => (120f, 76f + 19 * i))], items.Pieces.Index().Where(p => p.Item.Element == "name").Select(p => (items.DrawnOf(p.Index).Inside.Left, items.DrawnOf(p.Index).Inside.Top)));
-        Assert.Equal((99f, 73f, 73f, 168f, 0f, 0f), (Of(items, "picture", 0).Image.Left, Of(items, "picture", 0).Image.Top, Of(items, "menu").Box.Top, Of(items, "menu").Box.Bottom, Of(items, "above").Opacity, Of(items, "below").Opacity));
-        // The box is cut off a pixel past its foot, where the top of a sixth shows.
-        var (_, more, _) = Hold(true, 8);
-        Assert.Equal((168f, 169f), (Of(more, "picture", 5).Image.Top, Of(more, "picture", 5).ClipInside!.Value.Bottom));
-        Assert.Equal((4, null), (more.RowAt(110, 167)?.Row, more.RowAt(110, 169)?.Row));
-        // The gap under the last counts, so that three are 42 tall about 120.
-        Assert.Equal((99f, 141f), Of(Hold(false, 3).Run, "menu").Box is var few ? (few.Top, few.Bottom) : default);
+        Assert.Equal([.. Enumerable.Range(0, 5).Select(i => (111f, 77f + 19 * i))], items.Pieces.Index().Where(p => p.Item.Element == "name").Select(p => (items.DrawnOf(p.Index).Inside.Left, items.DrawnOf(p.Index).Inside.Top)));
+        Assert.Equal((90f, 74f, 74f, 166f, 0f, 0f), (Of(items, "picture", 0).Image.Left, Of(items, "picture", 0).Image.Top, Of(items, "menu").Box.Top, Of(items, "menu").Box.Bottom, Of(items, "above").Opacity, Of(items, "below").Opacity));
+        foreach (var (isItems, rows) in new[] { (false, 7), (true, 5) })
+        {
+            var (_, more, _) = Hold(isItems, 9);
+            Assert.Equal((167f, 167f), (Of(more, "menu").Box.Bottom, Of(more, "name", rows - 1).ClipInside!.Value.Bottom));
+            Assert.All(more.Pieces.Index().Where(p => p.Item.Row >= rows).Select(p => more.DrawnOf(p.Index)), d => Assert.True(d.Box.Top >= 167));
+            Assert.Equal((rows - 1, null), (more.RowAt(110, 163)?.Row, more.RowAt(110, 167)?.Row));
+        }
+        Assert.Equal((100f, 139f), Of(Hold(false, 3).Run, "menu").Box is var few ? (few.Top, few.Bottom) : default);
     }
 
-    /// <summary>The arrows come and go in 13 ticks, 8 left of the list, and the last row stops at its foot.</summary>
+    /// <summary>Every spell's and every potion's name has room.</summary>
+    [Fact]
+    public void EveryNameFits()
+    {
+        var font = TextLayout.Main(Set);
+        var names = Set.All<SpellRecord>(RecordTypes.Spell).Select(s => s.Name).Concat(Set.All<ItemRecord>(RecordTypes.Item).Where(i => i.Name.Contains("Potion", StringComparison.Ordinal)).Select(i => i.Name));
+        Assert.All(names, n => Assert.True(21 + font.Width(n) <= 140, n));
+    }
+
+    /// <summary>The arrows come and go in 13 ticks, 9 left of the list, and the last row stops at its foot.</summary>
     [Fact]
     public void TheListGoesAfterTheCursorWithAnArrowForMore()
     {
@@ -222,13 +236,13 @@ public sealed class BattleScreenMenuTests(Na10Import fixture)
         Assert.Equal((0f, 0f), (Of(run, "above").Opacity, Of(run, "below").Opacity));
         step(13);
         Assert.Equal((0f, 1f), (Of(run, "above").Opacity, Of(run, "below").Opacity));
-        Assert.Equal((91f, 63f, 91f, 170f), (Of(run, "above").Image.Left, Of(run, "above").Image.Top, Of(run, "below").Image.Left, Of(run, "below").Image.Top));
+        Assert.Equal((81f, 62f, 81f, 169f), (Of(run, "above").Image.Left, Of(run, "above").Image.Top, Of(run, "below").Image.Left, Of(run, "below").Image.Top));
         menu.Move(-1);
         step(13);
-        Assert.Equal((1f, 0f, 157f), (Of(run, "above").Opacity, Of(run, "below").Opacity, Of(run, "name", 7).Inside.Top));
+        Assert.Equal((1f, 0f, 156f), (Of(run, "above").Opacity, Of(run, "below").Opacity, Of(run, "name", 7).Inside.Top));
         // One that opens far down is there at once.
         var (_, far, _) = Hold(false, 10, cursor: 9);
-        Assert.Equal(157f, Of(far, "name", 9).Inside.Top);
+        Assert.Equal(156f, Of(far, "name", 9).Inside.Top);
     }
 
     /// <summary>One that's held up again begins at its top, wherever the last was left.</summary>
@@ -241,13 +255,13 @@ public sealed class BattleScreenMenuTests(Na10Import fixture)
         CombatMenu Open(int cursor) => new(true, [.. Enumerable.Range(0, 9).Select(i => new CombatMenuRow(CombatMenuChoice.Potion, $"row {i}", CombatMenu.PotionIcon))], null, cursor);
         model.Show(Open(8));
         run.Update();
-        Assert.True(Of(run, "name", 8).Inside.Top < 168);
+        Assert.True(Of(run, "name", 8).Inside.Top < 167);
         model.Show(null);
         clock.Step();
         run.Update();
         model.Show(Open(4));
         run.Update();
-        Assert.Equal((76f, 152f), (Of(run, "name", 0).Inside.Top, Of(run, "name", 4).Inside.Top));
+        Assert.Equal((75f, 151f), (Of(run, "name", 0).Inside.Top, Of(run, "name", 4).Inside.Top));
     }
 
     /// <summary>The wheel turns the list a row at a time and has the cursor go along, as letting the button go chooses its row.</summary>
@@ -257,15 +271,14 @@ public sealed class BattleScreenMenuTests(Na10Import fixture)
         var (menu, run, step) = Hold(false, 10);
         Wheel(2);
         step(8);
-        Assert.Equal((2, 73f), (menu.Cursor, Of(run, "name", 2).Inside.Top));
-        Assert.Equal((2, 3), (run.RowAt(99, 73)!.Value.Row, run.RowAt(149, 87)!.Value.Row));
-        Assert.Null(run.RowAt(98, 73));
-        // The space under the last is its own where the list is short enough to have it.
+        Assert.Equal((2, 72f), (menu.Cursor, Of(run, "name", 2).Inside.Top));
+        Assert.Equal((2, 2, 3), (run.RowAt(90, 72)!.Value.Row, run.RowAt(90, 85)!.Value.Row, run.RowAt(149, 86)!.Value.Row));
+        Assert.Null(run.RowAt(89, 72));
         var (_, few, _) = Hold(false, 3);
-        Assert.Equal((2, 2, null), (few.RowAt(110, 137)!.Value.Row, few.RowAt(110, 140)!.Value.Row, few.RowAt(110, 141)?.Row));
+        Assert.Equal((2, null), (few.RowAt(110, 138)!.Value.Row, few.RowAt(110, 139)?.Row));
         Wheel(10);
         step(8);
-        Assert.Equal((157f, true), (Of(run, "name", 9).Inside.Top, menu.Cursor >= 3));
+        Assert.Equal((156f, true), (Of(run, "name", 9).Inside.Top, menu.Cursor >= 3));
 
         void Wheel(int notches)
         {
@@ -286,8 +299,8 @@ public sealed class BattleScreenMenuTests(Na10Import fixture)
         Assert.True(run.Turn(MenuModels.HeldRows, 3, out var carried));
         run.Hold(MenuModels.HeldRows, carried!.Value.Row);
         menu.Point(carried.Value.Row);
-        // Three rows of 19, from where the first is at 73.
-        List<float> firsts = [73];
+        // Three rows of 19, from where the first is at 72.
+        List<float> firsts = [72];
         for (var tick = 1; tick <= 10; tick++)
         {
             step(1);
@@ -295,7 +308,7 @@ public sealed class BattleScreenMenuTests(Na10Import fixture)
             var top = Of(run, "picture", on).Image.Top;
             Assert.InRange(top, 100 - 19, 100);
             firsts.Add(top - 19 * on);
-            Assert.Equal(tick >= 8, firsts[^1] == 73 - 3 * 19);
+            Assert.Equal(tick >= 8, firsts[^1] == 72 - 3 * 19);
         }
         var steps = firsts.Zip(firsts.Skip(1), (a, b) => a - b).ToList();
         Assert.All(steps.Zip(steps.Skip(1)), s => Assert.True(s.Second <= s.First + 1, string.Join(' ', steps)));
@@ -310,10 +323,10 @@ public sealed class BattleScreenMenuTests(Na10Import fixture)
             menu.Move(1);
         step(8);
         // The third's foot is where the list begins.
-        Assert.Equal(76f, Of(run, "picture", 2).Image.Top);
+        Assert.Equal(75f, Of(run, "picture", 2).Image.Top);
         Assert.True(run.Turn(MenuModels.HeldRows, 1, out _));
         step(8);
-        Assert.Equal(73f, Of(run, "picture", 3).Image.Top);
+        Assert.Equal(72f, Of(run, "picture", 3).Image.Top);
         Assert.True(run.Turn(MenuModels.HeldRows, 9, out _));
         step(20);
         run.Hold(MenuModels.HeldRows, 0);

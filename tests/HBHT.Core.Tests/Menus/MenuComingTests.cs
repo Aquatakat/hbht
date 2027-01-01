@@ -64,22 +64,22 @@ public sealed class MenuComingTests(MenuWorld world) : IClassFixture<MenuWorld>
 
     private static readonly MenuElement Coming = Picture() with
     {
-        X = 100, Y = 50, Width = Px(10), Height = Px(10), Glide = 20, Enter = new(X: 20, Y: 10, Width: 30, Opacity: 0), EaseBy = new(X: MenuEase.Out, Width: MenuEase.Even), Ease = MenuEase.InOut,
+        X = 100, Y = 50, Width = Px(10), Height = Px(10), Glide = 20, Enter = new(X: 20, Y: 10, Width: 30, Opacity: 0), Ease = MenuEase.Out,
     };
 
     [Fact]
-    public void WhatComesInSetsOutFromWhereItsSaidToEachWayByItsOwnEase()
+    public void WhatComesInSetsOutFromWhereItsSaidToByItsEase()
     {
         var model = new Places();
         var run = world.Run(model, Of(("a", Coming)));
         Assert.Equal((20f, 10f, 30f, 10f, 0f), At());
         Tick(run, model, 10);
         // Halfway, Out is seven tenths of the way there.
-        Assert.Equal((76.5f, 30f, 20f, 10f, 0.5f), At());
+        Assert.Equal((76.5f, 38.25f, 15.75f, 10f, 0.707f), At());
         Tick(run, model, 10);
         Assert.Equal((100f, 50f, 10f, 10f, 1f), At());
 
-        (float, float, float, float, float) At() => (Drawn(run, "a").Image.Left, Drawn(run, "a").Image.Top, Drawn(run, "a").Image.Width, Drawn(run, "a").Image.Height, Drawn(run, "a").Opacity);
+        (float, float, float, float, float) At() => (Drawn(run, "a").Image.Left, Drawn(run, "a").Image.Top, Drawn(run, "a").Image.Width, Drawn(run, "a").Image.Height, MathF.Round(Drawn(run, "a").Opacity, 3));
     }
 
     [Fact]
@@ -106,23 +106,6 @@ public sealed class MenuComingTests(MenuWorld world) : IClassFixture<MenuWorld>
         model.Call("Mid");
         Tick(run, model, 10);
         Assert.Equal(100, Drawn(run, "a").Image.Left);
-    }
-
-    // ---- Whole units ---------------------------------------------------------------------------------------------------------
-
-    [Fact]
-    public void WhatSnapsIsOnWholeUnitsAndAnOrbitsAreTowardItsMiddle()
-    {
-        var model = new Places();
-        var menu = Of(("a", Picture() with { X = 10, Snap = true, Glide = 8, Enter = new(X: 0) }), ("b", Picture() with { X = 50, Y = 50, Snap = true, Orbit = new MenuOrbit(225, 5) }), ("c", Picture() with { X = 50, Y = 50, Snap = true, Orbit = new MenuOrbit(90, 5) }));
-        var run = world.Run(model, menu);
-        Assert.Equal((47f, 53f), (Drawn(run, "b").Image.Left, Drawn(run, "b").Image.Top));
-        Assert.Equal((55f, 50f), (Drawn(run, "c").Image.Left, Drawn(run, "c").Image.Top));
-        for (var i = 1; i <= 8; i++)
-        {
-            Tick(run, model);
-            Assert.Equal(MathF.Floor(10 * i / 8f), Drawn(run, "a").Image.Left);
-        }
     }
 
     // ---- Rows with places of their own ---------------------------------------------------------------------------------------

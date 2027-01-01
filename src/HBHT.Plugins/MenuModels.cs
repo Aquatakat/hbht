@@ -184,7 +184,7 @@ public static partial class MenuModels
             new(HeadingEast, MenuValueKind.Measure, "How far east it looks, from -1 to 1.", IsMoving: true),
             new(HeadingSouth, MenuValueKind.Measure, "How far south it looks, from -1 to 1.", IsMoving: true),
             new(HeadingWest, MenuValueKind.Measure, "How far west it looks, from -1 to 1.", IsMoving: true),
-            new(Hour, MenuValueKind.Measure, "The hour of the day, from 0 to 24, in thirtieths: 6.5 is half past six in the morning.", IsMoving: true),
+            new(Hour, MenuValueKind.Measure, "The hour of the day, from 0 to 24: 6.5 is half past six in the morning.", IsMoving: true),
             new(Time, MenuValueKind.Text, "The time of day, by a clock of 24 hours: 06:30."),
             new(Date, MenuValueKind.Text, "The half of the season it is, as the World tab has it."),
             new(MoonPhase, MenuValueKind.Choice, "The moon's phase: New, Crescent, Quarter or Full.", Names: MoonPhases),

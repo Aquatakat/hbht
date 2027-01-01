@@ -205,7 +205,7 @@ internal sealed class MenuMover(MenuPlan.Part part, int row, MenuMover? above, o
             var (on, last) = (MenuBinding.Finite(_goal[i] - was._goal[i]), _ways.Count - 1);
             if (last >= first && IsBack(on, _ways[last].Off))
             {
-                _ways[last] = new Way(i, -_ways[last].Off, from - MenuEasing.Back(EaseOf(i), Math.Max(from - _ways[last].From, 0), part.Element.Glide));
+                _ways[last] = new Way(i, -_ways[last].Off, from - MenuEasing.Back(part.Element.Ease, Math.Max(from - _ways[last].From, 0), part.Element.Glide));
                 continue;
             }
             if (_ways.Count - first == MostWays)
@@ -219,15 +219,6 @@ internal sealed class MenuMover(MenuPlan.Part part, int row, MenuMover? above, o
 
     private bool IsFollowing(MenuChannel channel) => channel is >= MenuChannel.Red and <= MenuChannel.Alpha ? _liveTint is not null
         : channel is >= MenuChannel.FillRed and <= MenuChannel.FillAlpha ? _liveFill is not null : _live?.Exists(l => l.Channel == channel) == true;
-
-    private MenuEase EaseOf(int channel) => (part.Element.EaseBy is not { } by ? null : (MenuChannel)channel switch
-    {
-        MenuChannel.X => by.X,
-        MenuChannel.Y => by.Y,
-        MenuChannel.Width => by.Width,
-        MenuChannel.Height => by.Height,
-        _ => null,
-    }) ?? part.Element.Ease;
 
     /// <summary>Works out where it is at a tick, once what it's in has been. Whether it's still on its way anywhere.</summary>
     /// <param name="onLines">Whether a list scrolls by whole units.</param>
@@ -255,21 +246,17 @@ internal sealed class MenuMover(MenuPlan.Part part, int row, MenuMover? above, o
         for (var i = 0; i < (_ways?.Count ?? 0); i++)
         {
             var (channel, off, from) = _ways![i];
-            left[channel] += MenuEasing.Left(EaseOf(channel), off, tick - from, part.Element.Glide);
+            left[channel] += MenuEasing.Left(part.Element.Ease, off, tick - from, part.Element.Glide);
             isGliding |= tick - from < part.Element.Glide;
         }
         var (x, y) = (left[(int)MenuChannel.X] + Now(ref left, MenuChannel.ShiftX), left[(int)MenuChannel.Y] + Now(ref left, MenuChannel.ShiftY));
-        var (wider, taller) = (left[(int)MenuChannel.Width], left[(int)MenuChannel.Height]);
-        if (part.Element.Snap)
-            (x, y, wider, taller) = (Down(x), Down(y), Down(wider), Down(taller));
         if (part.Element.Orbit is not null)
         {
             var (sin, cos) = MathF.SinCos(Now(ref left, MenuChannel.Angle) * (MathF.PI / 180));
-            var (across, down) = (Now(ref left, MenuChannel.Radius) * sin, -Now(ref left, MenuChannel.RadiusDown) * cos);
-            (x, y) = part.Element.Snap ? (x + Inward(across), y + Inward(down)) : (x + across, y + down);
+            (x, y) = (x + Now(ref left, MenuChannel.Radius) * sin, y - Now(ref left, MenuChannel.RadiusDown) * cos);
         }
         (Dx, Dy) = ((_above?.Dx ?? 0) + x + SlideX + _joined.X, (_above?.Dy ?? 0) + y + SlideY + _joined.Y);
-        (WiderBy, TallerBy) = (wider, taller);
+        (WiderBy, TallerBy) = (left[(int)MenuChannel.Width], left[(int)MenuChannel.Height]);
         var own = Share * Math.Clamp(Now(ref left, MenuChannel.Opacity), 0, 1);
         (Opacity, Shown) = ((_above?.Within ?? 1) * own, (_above?.Shown ?? 1) * own);
         Turn = Now(ref left, MenuChannel.Turn);
@@ -277,10 +264,6 @@ internal sealed class MenuMover(MenuPlan.Part part, int row, MenuMover? above, o
         if (part.Element.Fill is not null)
             Fill = Colour(ref left, MenuChannel.FillRed);
         return isGliding;
-
-        // As near a whole one as what it was worked out from comes is that one.
-        static float Down(float at) => MathF.Floor(at + 0.001f);
-        static float Inward(float at) => MathF.Truncate(at + MathF.CopySign(0.00002f, at));
     }
 
     private Vector4 Colour(ref Channels<float> left, MenuChannel first) => new(Now(ref left, first), Now(ref left, first + 1), Now(ref left, first + 2), Now(ref left, first + 3));

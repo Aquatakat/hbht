@@ -53,7 +53,7 @@ public static partial class MenuBeginnings
               "words": { "parent": "page", "x": 64, "y": 30, "width": 180, "height": 165, "stack": "Column", "gap": 6 },
               "text": { "parent": "words", "width": "fill", "text": "{text}", "wrap": true, "ink": { "color": { "bind": "color" }, "shadow": { "bind": "shadow" } }, "look": "aidyn:menulook/backdrop_text" },
               "choices": { "parent": "words", "order": 1, "width": "fill", "height": "fill", "stack": "Column", "gap": 4, "rows": { "bind": "choices", "as": "choice" }, "scroll": { "ticks": 8 }, "ease": "Out" },
-              "choice": { "parent": "choices", "width": "fill", "text": "{choice.text}", "wrap": true, "ink": { "color": { "bind": "color" } }, "look": "aidyn:menulook/backdrop_choice" },
+              "choice": { "parent": "choices", "width": "fill", "text": "{choice.text}", "wrap": true, "ink": { "color": { "bind": "color" }, "chosen": { "bind": "pulse.from" }, "pulse": { "bind": "pulse.to" } }, "look": "aidyn:menulook/backdrop_choice" },
               "buttons": { "parent": "page", "order": 1, "x": 64, "y": 200, "stack": "Row", "gap": 12 },
               "on": { "parent": "buttons", "text": "Go on", "press": "accept", "ink": { "color": { "bind": "color" } }, "look": "aidyn:menulook/backdrop_text" },
               "back": { "parent": "buttons", "order": 1, "text": "Back", "press": "back", "visible": { "bind": "help" }, "ink": { "color": { "bind": "color" } }, "look": "aidyn:menulook/backdrop_text" }

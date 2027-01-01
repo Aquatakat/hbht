@@ -276,9 +276,7 @@ public sealed record MenuStyleRecord(RecordId Id, string Name, int Lines, int? O
 /// <param name="With">What the part is told, by the names of its parameters.</param>
 /// <param name="Scene">A 3D scene that it shows, over its box and its picture and under its text and what's in it.</param>
 /// <param name="Slot">In a part, whether it's what everything goes in that's in the element holding the part.</param>
-/// <param name="EaseBy">Eases for its place and its size as they glide, each by itself, in place of <c>ease</c>.</param>
 /// <param name="Enter">Where its glide brings it from as it comes to be there.</param>
-/// <param name="Snap">Has it go only on whole units as it moves, for pictures whose pixels are to stay sharp.</param>
 /// <param name="Fill">The colour that its box is filled with, in place of its look's. With no box in its look, it's a plain rectangle of that.</param>
 public sealed record MenuElement(
     string? Parent = null,
@@ -325,18 +323,9 @@ public sealed record MenuElement(
     bool Slot = false,
     MenuScene? Scene = null,
     MenuScreen? Screen = null,
-    MenuEases? EaseBy = null,
     MenuEnter? Enter = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Snap = false,
     MenuValue<Rgba>? Fill = null,
     MenuInk? Ink = null);
-
-/// <summary>Eases for an element's place and its size as they glide, each by itself. One that isn't here goes by the element's <c>ease</c>.</summary>
-/// <param name="X">Its way across.</param>
-/// <param name="Y">Its way up and down.</param>
-/// <param name="Width">Its width's.</param>
-/// <param name="Height">Its height's.</param>
-public sealed record MenuEases(MenuEase? X = null, MenuEase? Y = null, MenuEase? Width = null, MenuEase? Height = null);
 
 /// <summary>
 /// Where an element comes from, by its <c>glide</c>, as it comes to be there: as the menu comes up, or as its row or what it's in does. What isn't said is as it's to be from the first.
@@ -368,8 +357,7 @@ public readonly record struct MenuSides(int Left = 0, int Top = 0, int Right = 0
 /// <summary>A list of the menu's model's, whose rows an element draws what's in it for.</summary>
 /// <param name="Bind">The list. Where it has a cursor, pointing at a row moves it there and a click takes the row. In an element with no stack each row has all of its room, and what's drawn for it a place of its own.</param>
 /// <param name="As">What a row is called in what's drawn for it: with <c>choice</c>, its text is <c>choice.text</c>.</param>
-/// <param name="GapAfter">Whether the last row has the stack's gap after it as the others have, so that the element is that much larger and pointing there is pointing at the row.</param>
-public sealed record MenuRows([property: OneOf("menuList")] string Bind, string As, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool GapAfter = false);
+public sealed record MenuRows([property: OneOf("menuList")] string Bind, string As);
 
 /// <summary>Which rows of a list that scrolls are in sight.</summary>
 public enum MenuKeep

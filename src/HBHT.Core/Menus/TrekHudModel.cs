@@ -123,7 +123,7 @@ public sealed class TrekHudModel(GameState game, TrekHud hud, Func<Vector3> look
 
     public float Moving(string name) => name switch
     {
-        MenuModels.Hour => HourOf(game.Clock.TimeOfDay),
+        MenuModels.Hour => game.Clock.TimeOfDay * 24,
         MenuModels.Heading => HeadingOf(look()),
         MenuModels.HeadingNorth => -Flat(look()).Y,
         MenuModels.HeadingEast => Flat(look()).X,
@@ -131,9 +131,6 @@ public sealed class TrekHudModel(GameState game, TrekHud hud, Func<Vector3> look
         MenuModels.HeadingWest => -Flat(look()).X,
         _ => throw new ArgumentException($"The trek HUD has nothing called {name}.", nameof(name)),
     };
-
-    /// <summary>The hour as the sundial has it, whose sun goes by whole degrees of the 720 it goes round in a day (<c>Sundial::Draw</c>, <c>0x800248a4</c> in 1.0).</summary>
-    public static float HourOf(float timeOfDay) => (int)(timeOfDay * 720) % 720 / 30f;
 
     /// <summary>The way a camera looks in degrees clockwise from north, which is −Z, as east is +X.</summary>
     public static float HeadingOf(Vector3 look)
