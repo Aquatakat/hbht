@@ -159,6 +159,27 @@ public sealed class MenuLookByTests : IClassFixture<MenuWorld>, IDisposable
         }
     }
 
+    /// <summary>How long a change takes goes by a value too, as what that is once it changes.</summary>
+    [Theory]
+    [InlineData("New", 4)]
+    [InlineData("Full", 20)]
+    public void AChangeTakesAsLongAsAValueSays(string phase, int ticks)
+    {
+        var model = new NamedModel { Phase = "Crescent" };
+        var run = Run(model, Menu(("a", new(Width: MenuSize.Pixels(10), Height: MenuSize.Pixels(10), Look: Look,
+            Change: new MenuChange([MenuModels.MoonPhase], new MenuValue<int>(MenuModels.MoonPhase, null, [new("New", 4), new("Full", 20)]))))) with { Kind = MenuKind.TrekHud });
+        model.Ticks += 100;
+        run.Update();
+        (model.Phase, model.Version) = (phase, model.Version + 1);
+        run.Update();
+        for (var i = 0; i <= ticks; i++)
+        {
+            Assert.Equal(i / (float)ticks, run.DrawnOf(run.Pieces.Count - 1).Opacity, 3);
+            model.Ticks++;
+            run.Update();
+        }
+    }
+
     private sealed class NamedModel : IMenuModel
     {
         public MenuKind Kind => MenuKind.TrekHud;

@@ -259,12 +259,12 @@ A list with no `stack` gives each row all of its room, and what's drawn for a ro
 
 ### A change
 
-`change` has an element go on showing what it showed as something else comes: `{ "on": "page", "ticks": 15, "how": "Slide", "x": 320 }`. `on` is a value, or a list of them, and once one is another, all that's in the element is new. What was in it is kept as it was laid out (`MenuChanger`), goes on pulsing and moving, its 3D scenes and what fades as one with it, and can't be pointed at.
+`change` has an element go on showing what it showed as something else comes: `{ "on": "page", "ticks": 15, "how": "Slide", "x": 320 }`. `on` is a value, or a list of them, and once one is another, all that's in the element is new. `ticks` can go by a value as the fades can, `{ "bind": "where", "stops": [["Trek", 5], ["Title", 13]] }`, and is what that is as of now. What was in it is kept as it was laid out (`MenuChanger`), goes on pulsing and moving, its 3D scenes and what fades as one with it, and can't be pointed at.
 
 - **`Fade`** has one go as the other comes. Their shares are always a whole one between them.
 - **`Slide`** has them side by side, `x` or `y` apart. They go one way as a number in `on` goes up and the other as it goes down. One of a few names goes up to a later one in its table and down to an earlier. A text or a picture only ever goes up, so a list that wraps round needs a number from its model for which way.
 - **Changed again before it's over, all go on at once,** as the original's menus do in the port. One that's come back to is the same one, not a second.
-- **`clip`** cuts off what's in the element at its own edges while it changes, and only then, as a page that slides is cut and a long name on it at rest isn't. For one that's always cut, what it's in has a `clip`.
+- **`clip`** cuts off what's in the element at its own edges while it changes, and only then, so what hangs over them at rest isn't cut. For one that's always cut, what it's in has a `clip`.
 - Its own place and size are there at once as it changes. What's to glide as well is what it's in.
 - A menu that comes up again, or that's on another screen, starts with none of what was there.
 
@@ -351,10 +351,10 @@ It lays out again only when the model's `Version`, the screen's size or the styl
 
 ## The System tab
 
-Five menus, `aidyn:menu/system`, `options`, `saves`, `naming` and [the Theatre](#the-theatre), which the pause menu, the title and the short pause all show on their `system` [screen](#screens) (`SystemMenusView`). `SystemMenus` in the importer writes them, `SystemMenusTests` holds them to 1.0's arithmetic, and [the pause menu's doc](pause-menu.md#the-system-tab) has what 1.0 does.
+Five menus, `aidyn:menu/system`, `options`, `saves`, `naming` and [the Theatre](#the-theatre), which the pause menu, the title and the short pause all show on their `system` [screen](#screens) (`SystemMenusView`). `SystemMenus` in the importer writes them, `SystemMenusTests` holds them to where they're to be, and [the pause menu's doc](pause-menu.md#the-system-tab) has what 1.0 does.
 
-- **Each is there twice, by `where` it's up:** elements that begin `paper_` are on the pause menu's paper, in the original's 320 × 240 frame, and those that begin `boxed_` are in a feathered black box, for the title and the short pause. The two have looks of their own (`options_row` and `title_options_row`).
-- **A page comes and goes by two [tracks](#tracks),** `quickly` on the paper and `slowly` in a box, 60 and 20 of 255 a tick, as 1.0 has them. The core counts the same ticks (`SystemMenu.Fading`), and takes presses meanwhile.
+- **Each is one set of elements, on the paper and in a box.** On the pause menu's paper it's in the original's 320 × 240 frame, and for the title and the short pause in a feathered black box, and where a thing is in the one, it is in the other. What's otherwise goes [by `where`](#one-of-several): each look, as `options_row` and `title_options_row`, the arrows' colour, and for the options how tall they are and how far right, as on the paper a roller covers as far as x 66. `system_box` is the look behind each, which has nothing in it on the paper.
+- **A page comes and goes by `fadeIn`, `fadeOut` and a [change](#a-change)'s `ticks`,** each by `where`: 5 on the paper and 13 in a box, for 1.0's 60 and 20 of 255 a tick. The core counts the same ticks (`SystemMenu.Fading`), and takes presses meanwhile.
 - **Where a page has scrolled to is the menu's,** as with [any list](#a-list-that-scrolls). An older tape has the wheel's scroll of a page on it (`Pointed.View`), which does nothing.
 - **A save's page slides** by a `change` for `turned`, 30 ticks of 1.0's 60, the user's choice ([the slide](pause-menu.md#saving-and-loading)).
 

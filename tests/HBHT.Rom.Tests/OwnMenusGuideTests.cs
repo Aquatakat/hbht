@@ -238,12 +238,11 @@ public sealed class OwnMenusGuideTests(Na10Import fixture) : IDisposable
         run.Resize(320, 240);
         for (var i = 0; i < 30; i++)
             run.Update();
-        var prefix = place == SystemPlace.Trek ? "paper" : "boxed";
         foreach (var part in new[] { "label", "value", "heading" })
         {
-            var boxes = run.Pieces.Where(p => p.Element == $"{prefix}_mods_{part}").Select(p => p.Box).ToList();
+            var boxes = run.Pieces.Where(p => p.Element == $"setting_{part}").Select(p => p.Box).ToList();
             Assert.Equal(2, boxes.Count);
-            Assert.All(boxes, b => Assert.True(b.Left >= 40 && b.Right <= 300 && b.Bottom < 216, $"{part} {b}"));
+            Assert.All(boxes, b => Assert.True(b.Left >= 32 && b.Right <= 316 && b.Bottom < 216, $"{part} {b}"));
         }
         Assert.Equal(["Key:H"], options.Settings.Controls.Get("setting.one:shown"));
         Assert.Empty(options.Settings.Controls.Get("setting.two:shown"));

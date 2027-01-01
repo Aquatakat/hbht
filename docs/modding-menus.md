@@ -683,7 +683,9 @@ And this has no scroll at all: a dark window at the screen's own pixels that com
 
 ### Saves, options and the title
 
-The System tab's pages are each a menu: `aidyn:menu/system` is its list, and `options`, `saves` and `naming` are what it opens. They're also what the title and the short pause show, so each is in its menu twice: what begins `paper_` is for the pause menu, and what begins `boxed_` for the other two. `aidyn:menu/title` and `aidyn:menu/short_pause` are what's round them. Their looks come in twos as well: `aidyn:menulook/options_row` is on the paper, and `title_options_row` in the box.
+The System tab's pages are each a menu: `aidyn:menu/system` is its list, and `options`, `saves` and `naming` are what it opens. They're also what the title and the short pause show, in a dark box rather than on the paper, and it's the same elements in both: move or recolour one, and it's so everywhere. `aidyn:menu/title` and `aidyn:menu/short_pause` are what's round them.
+
+**`where`** says which it is: `Trek` and `Battle` are on the paper, `Title` and `ShortPause` in the box. What's different goes by it. The looks come in twos, `aidyn:menulook/options_row` for the paper and `title_options_row` for the box, and an element names both: `"look": { "bind": "where", "stops": [["Trek", "aidyn:menulook/options_row"], ["Title", "aidyn:menulook/title_options_row"], ["ShortPause", "aidyn:menulook/title_options_row"]] }`. One that's left out, as `Battle` is here, is as the first. A number, a size or a colour can go by it too, and so can `fadeIn`, `fadeOut` and a `change`'s `ticks`. Each menu's `menu` element is the box itself, and its `title` is the picture at the top. In the options, `links`, `volumes`, `settings` and `controls` are what's under that, by page.
 
 **A save screen that shows every save.** The game's has one at a time. This is a list of them all at the screen's own pixels, and a click on one picks it:
 
@@ -718,22 +720,22 @@ The System tab's pages are each a menu: `aidyn:menu/system` is its list, and `op
 
 ```jsonc
 { "patch": "aidyn:menu/options", "elements": {
-  "paper_video_rows": null, "paper_video_row": null, "paper_video_line": null, "paper_video_label": null, "paper_video_value": null, "paper_video_sizes": null, "paper_video_size": null,
-  "columns": { "parent": "paper_video", "x": 6, "y": 40, "stack": "Row", "gap": 8 },
-  "first": { "parent": "columns", "width": 106, "stack": "Column", "gap": 14, "rows": { "bind": "rows", "as": "row" } },
-  "second": { "parent": "columns", "order": 1, "width": 106, "stack": "Column", "gap": 14, "rows": { "bind": "rows", "as": "row" } },
+  "settings": { "visible": { "bind": "page", "is": ["Enhancements", "Mods"] } },
+  "columns": { "parent": "menu", "order": 1, "width": 256, "margin": { "top": 40, "bottom": 6 }, "padding": { "left": 10 }, "stack": "Row", "gap": 8, "visible": { "bind": "page", "is": "Video" } },
+  "first": { "parent": "columns", "width": 114, "stack": "Column", "gap": 14, "rows": { "bind": "rows", "as": "row" } },
+  "second": { "parent": "columns", "order": 1, "width": 114, "stack": "Column", "gap": 14, "rows": { "bind": "rows", "as": "row" } },
   "in_first": { "parent": "first", "width": "fill", "stack": "Column", "visible": { "bind": "row.number", "is": [1, 3, 5, 7, 9, 11, 13, 15] } },
   "in_second": { "parent": "second", "width": "fill", "stack": "Column", "visible": { "bind": "row.number", "is": [2, 4, 6, 8, 10, 12, 14, 16] } },
-  "first_name": { "parent": "in_first", "maxWidth": 106, "text": "{row.text}", "look": "aidyn:menulook/options_row" },
-  "first_value": { "parent": "in_first", "order": 1, "x": 8, "maxWidth": 98, "text": "{row.value}", "look": "aidyn:menulook/options_row", "press": "step" },
-  "second_name": { "parent": "in_second", "maxWidth": 106, "text": "{row.text}", "look": "aidyn:menulook/options_row" },
-  "second_value": { "parent": "in_second", "order": 1, "x": 8, "maxWidth": 98, "text": "{row.value}", "look": "aidyn:menulook/options_row", "press": "step" }
+  "first_name": { "parent": "in_first", "maxWidth": 114, "text": "{row.text}", "look": { "bind": "where", "stops": [["Trek", "aidyn:menulook/options_row"], ["Title", "aidyn:menulook/title_options_row"], ["ShortPause", "aidyn:menulook/title_options_row"]] } },
+  "first_value": { "parent": "in_first", "order": 1, "x": 8, "maxWidth": 106, "text": "{row.value}", "look": { "bind": "where", "stops": [["Trek", "aidyn:menulook/options_row"], ["Title", "aidyn:menulook/title_options_row"], ["ShortPause", "aidyn:menulook/title_options_row"]] }, "press": "step" },
+  "second_name": { "parent": "in_second", "maxWidth": 114, "text": "{row.text}", "look": { "bind": "where", "stops": [["Trek", "aidyn:menulook/options_row"], ["Title", "aidyn:menulook/title_options_row"], ["ShortPause", "aidyn:menulook/title_options_row"]] } },
+  "second_value": { "parent": "in_second", "order": 1, "x": 8, "maxWidth": 106, "text": "{row.value}", "look": { "bind": "where", "stops": [["Trek", "aidyn:menulook/options_row"], ["Title", "aidyn:menulook/title_options_row"], ["ShortPause", "aidyn:menulook/title_options_row"]] }, "press": "step" }
 } }
 ```
 
 - **The options' look is in the slim font** where a text is wider than its `maxWidth` (`"slim": "TooWide"`), so what's long fits its column.
 - **Each column has a row for every option,** and shows half of them. A row with nothing in it to see takes no room, and has no `gap`.
-- **`null` takes something of the game's out.** What was in it goes too, so each of those is taken out by name.
+- **The game's `settings`** are the list of the Video page, Enhancements and Mods. Here it's left to the last two, and what's yours is there on the first.
 - **`row.setting`** names an option whatever it's called, to give one a place or a picture of its own: `"visible": { "bind": "row.setting", "is": "Audio" }`.
 - **A row that you leave out is still there.** The stick goes to it, and while it's on one that your menu has nothing for, the game's own menu is up instead. So nobody is kept from their controls, or from Quit.
 - **Up and down go through the rows in order,** whatever shape they're in, and here that's from one column to the other.

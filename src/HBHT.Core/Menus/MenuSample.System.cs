@@ -42,6 +42,7 @@ public static partial class MenuSituations
         new("audio", "The volumes", _ => Page(OptionsPage.Audio)),
         new("video", "Video", _ => Page(OptionsPage.Video)),
         new("enhancements", "Enhancements", _ => Page(OptionsPage.Enhancements)),
+        new("enhancements-below", "Further down the enhancements", _ => Page(OptionsPage.Enhancements, does: o => o.Point(6))),
         new("controls", "The controls", _ => Page(OptionsPage.Controls)),
         new("controller", "A controller's", _ => Page(OptionsPage.Controls, does: o => o.Change(1))),
         new("waiting", "A control that waits for a button", _ => Page(OptionsPage.Controls, does: o => { o.Point(6); o.Accept(); })),
@@ -52,6 +53,7 @@ public static partial class MenuSituations
         new("video-boxed", "Video, on the title", _ => Page(OptionsPage.Video, SystemPlace.Title)),
         new("enhancements-boxed", "Enhancements, on the title", _ => Page(OptionsPage.Enhancements, SystemPlace.Title)),
         new("controls-boxed", "The controls, on the title", _ => Page(OptionsPage.Controls, SystemPlace.Title)),
+        new("waiting-boxed", "A control that waits for a button, on the title", _ => Page(OptionsPage.Controls, SystemPlace.Title, o => { o.Point(6); o.Accept(); })),
         new("mods-boxed", "The mods' own settings, on the title", p => Page(OptionsPage.Mods, SystemPlace.Title, mods: Mods(p))),
     ];
 
@@ -78,6 +80,7 @@ public static partial class MenuSituations
         new("full", "As long as it can be", _ => Name("Theodosia M")),
         new("spaces", "With a space", _ => Name("Odo Mar")),
         new("title", "On the title", _ => Name("Maren", SystemPlace.Title)),
+        new("title-empty", "No letters yet, on the title", _ => Name("", SystemPlace.Title)),
     ];
 
     private static MenuSample Name(string name, SystemPlace where = SystemPlace.Trek)
@@ -107,6 +110,8 @@ public static partial class MenuSituations
         new("new", "A new one", p => Saved(p, 6, 1, isSaving: true)),
         new("asking", "Under a question", p => Saved(p, 6, 3, isSaving: true, isAsking: true)),
         new("title", "On the title", p => Saved(p, 6, 3, where: SystemPlace.Title)),
+        new("title-long-name", "One with a long name, on the title", p => Saved(p, 6, 2, where: SystemPlace.Title)),
+        new("title-none", "None to load, on the title", p => Saved(p, 0, 0, where: SystemPlace.Title)),
         new("many", "More than anyone has", p => Saved(p, 60, 30, isSaving: true)),
     ];
 

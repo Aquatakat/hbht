@@ -29,7 +29,7 @@ public static partial class MenuBeginnings
               "way": { "parent": "row", "order": 1, "width": "fill", "text": "{row.text}", "press": "accept", "visible": { "bind": "row.kind", "is": ["Link", "Command", "Binding"] }, "look": "aidyn:menulook/popup_answer" },
               "option": { "parent": "row", "order": 1, "width": "fill", "text": "{row.text}", "press": "choose", "visible": { "bind": "row.kind", "is": ["Choice", "Volume"] }, "look": "aidyn:menulook/popup_answer" },
               "bar": { "parent": "row", "order": 2, "width": 160, "height": 6, "press": "volume", "visible": { "bind": "row.kind", "is": ["Volume"] }, "look": "aidyn:menulook/popup_box" },
-              "loud": { "parent": "bar", "width": { "bind": "row.share", "each": "100%" }, "height": "fill", "look": "aidyn:menulook/naming_slot_lit" },
+              "loud": { "parent": "bar", "width": { "bind": "row.share", "each": "100%" }, "height": "fill", "fill": [230, 230, 230, 255] },
               "set": { "parent": "row", "order": 3, "width": "fill", "text": "{row.value}", "ellipsis": true, "press": "step", "margin": { "left": 16 }, "visible": { "bind": "row.value" }, "look": "aidyn:menulook/popup_message" },
               "said": { "parent": "box", "order": 1, "width": "fill", "text": "{message}{hint}", "wrap": true, "look": "aidyn:menulook/popup_message" },
               "back": { "parent": "box", "order": 2, "text": "Back", "press": "back", "look": "aidyn:menulook/popup_message" }
@@ -62,23 +62,17 @@ public static partial class MenuBeginnings
 
     private static IReadOnlyList<MenuBeginning> NameEntries =>
     [
-        new("naming", MenuKind.Naming, "The name entry: the name over its keys", "The name as it stands in a box, and the keys under it in the rows that the stick goes by.", $$"""
+        new("naming", MenuKind.Naming, "The name entry: the name over its keys", "The name as it stands in a box, and the keys under it in the rows that the stick goes by.", """
             {
               "box": { "parent": "screen", "at": [0.5, 0.5], "width": 224, "height": 128, "padding": { "left": 12, "top": 10, "right": 12, "bottom": 10 }, "look": "aidyn:menulook/popup_box" },
               "letters": { "parent": "box", "at": [0.5, 0], "height": 12, "stack": "Row", "rows": { "bind": "letters", "as": "letter" } },
-              "letter": { "parent": "letters", "text": "{letter.text}", "visible": { "bind": "letter.there" }, "look": "aidyn:menulook/popup_answer" },
-              "next": { "parent": "letters", "order": 1, "width": 6, "height": 1, "margin": { "left": 1, "top": 8 }, "visible": { "bind": "letter.there", "inverted": true }, "look": "aidyn:menulook/naming_slot_lit" },
-              "keys": { "parent": "box", "order": 1, "y": 24, "stack": "Column" },
-            {{string.Join(",\n", Enumerable.Range(0, 5).Select(KeysIn))}}
+              "letter": { "parent": "letters", "minWidth": 3, "text": "{letter.text}", "visible": { "bind": "letter.there" }, "look": "aidyn:menulook/popup_answer" },
+              "next": { "parent": "letters", "order": 1, "width": 6, "height": 1, "margin": { "left": 1, "top": 8 }, "visible": { "bind": "letter.there", "inverted": true }, "fill": [230, 230, 230, 255] },
+              "keys": { "parent": "box", "order": 1, "y": 24, "width": "fill", "height": 75, "rows": { "bind": "keys", "as": "key" } },
+              "key": { "parent": "keys", "x": { "bind": "key.column", "each": 15 }, "y": { "bind": "key.row", "each": 15 }, "width": 15, "height": 15, "text": "{key.text}", "textAlign": "Center", "look": "aidyn:menulook/popup_answer" }
             }
             """),
     ];
-
-    /// <summary>One row of the keys, as each is as wide as it's there, and one that's in another takes no room.</summary>
-    private static string KeysIn(int row) => $$"""
-              "keys_{{row + 1}}": { "parent": "keys", "order": {{row}}, "height": 15, "stack": "Row", "rows": { "bind": "keys", "as": "key" } },
-              "key_{{row + 1}}": { "parent": "keys_{{row + 1}}", "width": 15, "height": 15, "text": "{key.text}", "textAlign": "Center", "visible": { "bind": "key.row", "is": [{{row}}] }, "look": "aidyn:menulook/popup_answer" }
-        """;
 
     private static IReadOnlyList<MenuBeginning> Titles =>
     [

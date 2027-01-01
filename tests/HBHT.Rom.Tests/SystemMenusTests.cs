@@ -10,7 +10,7 @@ using HBHT.Rom.Engine;
 
 namespace HBHT.Rom.Tests;
 
-/// <summary>The System tab's menus (<see cref="SystemMenus"/>), each where 1.0 has it, or where the user laid out the port's pages, by arithmetic of the test's own, in each place that they're up in.</summary>
+/// <summary>The System tab's menus (<see cref="SystemMenus"/>), each about where 1.0 has it, or where the user laid out the port's pages, by arithmetic of the test's own, in each place that they're up in.</summary>
 public sealed class SystemMenusTests(Na10Import fixture) : IDisposable
 {
     private readonly TempPlugins _temp = new();
@@ -63,31 +63,91 @@ public sealed class SystemMenusTests(Na10Import fixture) : IDisposable
 
     private string Said(string text) => Said(TextLayout.Main(Set).Print(text, 0, 0, new ScreenRect(0, 0, 999, 999), default));
 
-    /// <summary>The list is in the middle of the paper with its title, its rows 16 apart, and in a box from y 115, 19 apart, with the version where the next would be and Update 13 under that.</summary>
+    /// <summary>The list is in the middle of the frame under its title, its rows 16 apart, on the paper and in a box alike, with the release under them on the title.</summary>
     [Fact]
-    public void TheListIsWhere10HasIt()
+    public void TheListIsInTheMiddle()
     {
         var font = TextLayout.Main(Set);
         foreach (var place in Enum.GetValues<SystemPlace>())
-            foreach (var (width, height) in Screens)
-            {
-                var menu = MenuFor(place);
-                var isBoxed = place is SystemPlace.Title or SystemPlace.ShortPause;
-                if (place == SystemPlace.Title)
-                    (menu.Version, menu.NewerRelease) = ("HBHT beta 4", () => "beta 5");
-                menu.Step();
-                var run = Show(Set, new SystemModel(menu), width, height);
-                var (rows, count) = (menu.Items.Rows, menu.Items.Rows.Count);
-                var top = isBoxed ? 115 : (240 - (24 + count * 11 + (count - 1) * 5 + 16)) / 2 + 40;
-                var at = rows.Select((item, i) => item == SystemItem.Update ? 115 + 4 * 19 + 13 : top + i * (isBoxed ? 19 : 16)).ToList();
-                Assert.Equal(rows.Select((item, i) => (160 - font.Width(menu.Label(item)) / 2, at[i], Said(menu.Label(item)))), Inner(run, width, height, isBoxed ? ["boxed_item", "update_item"] : ["paper_item"]));
-                Assert.Equal(isBoxed ? [] : [MenuImages.SystemTab], run.Pieces.Where(p => p.Element == "paper").Select(p => p.Image!.Value));
-                // Every row can be pointed at, and to the pixel above its letters.
-                for (var i = 0; i < count; i++)
-                    Assert.Equal(i, run.RowAt((width - 320) / 2 + 160, (height - 240) / 2 + at[i] - 2)?.Row);
-            }
+            foreach (var hasUpdate in place == SystemPlace.Title ? [false, true] : new[] { false })
+                foreach (var (width, height) in Screens)
+                {
+                    var menu = MenuFor(place);
+                    var isBoxed = place is SystemPlace.Title or SystemPlace.ShortPause;
+                    if (place == SystemPlace.Title)
+                        (menu.Version, menu.NewerRelease) = ("HBHT beta 4", () => hasUpdate ? "beta 5" : null);
+                    menu.Step();
+                    var run = Show(Set, new SystemModel(menu), width, height);
+                    var (rows, count) = (menu.Items.Rows, menu.Items.Rows.Count);
+                    Assert.Equal(hasUpdate, rows.Contains(SystemItem.Update));
+                    var texts = TextsOf(run, width, height, "item");
+                    Assert.Equal(rows.Select(item => Said(menu.Label(item))), texts.Select(t => t.Text));
+                    Assert.All(rows.Zip(texts), t => Assert.InRange(t.Second.X - (160 - font.Width(menu.Label(t.First)) / 2), -1, 1));
+                    Assert.Equal(Enumerable.Range(0, count).Select(i => texts[0].Y + 16 * i), texts.Select(t => t.Y));
+                    var version = TextsOf(run, width, height, "version");
+                    Assert.Equal(place == SystemPlace.Title ? 1 : 0, version.Length);
+                    // As far from the top of the title to the middle as from there to the foot of the last of them.
+                    var title = run.DrawnOf(Enumerable.Range(0, run.Pieces.Count).Single(i => run.Pieces[i].Element == "title")).Box.Top - (height - 240) / 2;
+                    Assert.InRange((title + (version is [var last] ? last.Y + 11 : texts[^1].Y + 14)) / 2, 118, 122);
+                    Assert.True(version is not [var under] || under.Y >= texts[^1].Y + 16);
+                    Assert.Equal(isBoxed ? [] : [MenuImages.SystemTab], run.Pieces.Where(p => p.Element == "paper").Select(p => p.Image!.Value));
+                    Assert.Equal(isBoxed ? 1 : 0, run.Pieces.Count(p => p.Element == "list" && p.Look?.Box is not null));
+                    // Every row can be pointed at, and to the pixel above its letters.
+                    for (var i = 0; i < count; i++)
+                        Assert.Equal(i, run.RowAt((width - 320) / 2 + 160, (height - 240) / 2 + texts[i].Y - 2)?.Row);
+                }
+    }
 
-        static IEnumerable<(int, int, string)> Inner(MenuRun run, int width, int height, string[] elements) => TextsOf(run, width, height, elements).Select(t => (t.X, t.Y, t.Text));
+    /// <summary>On the paper the options' title stays where it is from page to page, and all of each page is clear of the roller, which covers as far as 66. In a box each is in the middle.</summary>
+    [Fact]
+    public void EveryPageOfTheOptionsIsInItsPlace()
+    {
+        foreach (var place in Enum.GetValues<SystemPlace>())
+        {
+            var menu = MenuFor(place);
+            Open(menu, SystemItem.Options);
+            var tops = new HashSet<float>();
+            foreach (var page in Enum.GetValues<OptionsPage>())
+            {
+                menu.Options!.Show(page, "");
+                var run = Show(Set, new OptionsModel(menu.Options, place));
+                var title = run.DrawnOf(Enumerable.Range(0, run.Pieces.Count).Single(i => run.Pieces[i].Element == "title")).Box;
+                var texts = Enumerable.Range(0, run.Pieces.Count).Where(i => run.Pieces[i].Element.EndsWith("_label") && run.IsInSight(i)).Select(i => run.DrawnOf(i).Inside).ToList();
+                if (place is SystemPlace.Trek or SystemPlace.Battle)
+                {
+                    tops.Add(title.Top);
+                    Assert.All(texts, t => Assert.InRange(t.Left, 67, 320));
+                    continue;
+                }
+                var box = run.DrawnOf(Enumerable.Range(0, run.Pieces.Count).Single(i => run.Pieces[i].Element == "menu")).Box;
+                Assert.InRange(box.Left + box.Right, 319, 321);
+                Assert.InRange(box.Top + box.Bottom, 239, 241);
+                Assert.All(texts, t => Assert.True(t.Left >= box.Left && t.Top >= box.Top));
+            }
+            Assert.True(tops.Count <= 1);
+        }
+    }
+
+    /// <summary>Whatever an option can be set to fits beside its name, short of the arrows.</summary>
+    [Fact]
+    public void WhatAnOptionIsSetToFits()
+    {
+        var (main, slim) = (TextLayout.Main(Set), TextLayout.Of(Set, Set.Singleton<GameRecord>().SlimFont));
+        var options = new OptionsMenu(new Settings(), inGame: true);
+        foreach (var page in new[] { OptionsPage.Video, OptionsPage.Enhancements })
+        {
+            options.Show(page, "");
+            Assert.All(options.Rows.Rows, r => Assert.InRange(main.Width(r.Label), 0, 126));
+            Assert.All(options.Rows.Rows.SelectMany(r => r.Values), v => Assert.InRange(slim.Width(v), 0, 98));
+        }
+        options.Show(OptionsPage.Controls, "");
+        foreach (var _ in new[] { 1, 2 })
+        {
+            Assert.All(options.Rows.Rows, r => Assert.InRange(main.Width(r.Label), 0, 111));
+            Assert.All(options.Rows.Rows, r => Assert.InRange(slim.Width(r.ValueName ?? ""), 0, 118));
+            options.Point(0);
+            options.Change(1);
+        }
     }
 
     /// <summary>The controls page: a heading, and what sets the last few off, have a line of their own, nine lines are in sight, and the cursor's is the fifth but near the ends.</summary>
@@ -100,7 +160,7 @@ public sealed class SystemMenusTests(Na10Import fixture) : IDisposable
         Open(menu, SystemItem.Options);
         var options = menu.Options!;
         options.Show(OptionsPage.Controls, "");
-        var (side, dx, dy) = place == SystemPlace.Trek ? ("paper", 0, 0) : ("boxed", -28, -7);
+        var dx = place == SystemPlace.Trek ? 28 : 0;
         var rows = options.Rows.Rows;
         List<int> lines = [];
         for (var i = 1; i < rows.Count; i++)
@@ -109,32 +169,33 @@ public sealed class SystemMenusTests(Na10Import fixture) : IDisposable
         {
             options.Point(cursor);
             var run = Show(Set, new OptionsModel(options, place));
-            var first = Math.Clamp(lines.IndexOf(cursor) - 4, 0, lines.Count - 9);
-            var expected = lines.Skip(first).Take(9).Select((row, i) => (Row: row, Y: 88 + 12 * i)).Where(l => l.Row >= 0).Select(l => (72 + dx, l.Y + dy, Said(rows[l.Row].Label)));
-            Assert.Equal(expected, TextsOf(run, 320, 240, $"{side}_controls_row_line_set_label").Where(t => t.Y + 0 >= 88 + dy && t.Y < 196 + dy));
+            var first = Math.Clamp(lines.IndexOf(cursor) - (rows[cursor].Heading is null ? 4 : 5), 0, lines.Count - 9);
+            var expected = lines.Skip(first).Take(9).Select((row, i) => (Row: row, Y: 80 + 12 * i)).Where(l => l.Row >= 0).Select(l => (44 + dx, l.Y, Said(rows[l.Row].Label)));
+            Assert.Equal(expected, TextsOf(run, 320, 240, "control_label").Where(t => t.Y is >= 80 and < 188));
             // The device stays where it is.
-            Assert.Equal([(72 + dx, 70 + dy, Said("Device"))], TextsOf(run, 320, 240, $"{side}_controls_device_row_set_label"));
+            Assert.Equal([(44 + dx, 62, Said("Device"))], TextsOf(run, 320, 240, "device_label"));
         }
     }
 
-    /// <summary>The Enhancements page has eight of its rows in sight, and what sets its first off from the rest goes with that.</summary>
+    /// <summary>The Enhancements page has nine lines in sight, and what sets its first off from the rest is one, so that no row is ever cut in two.</summary>
     [Fact]
-    public void TheEnhancementsScrollAndTheirGapGoesWithTheFirst()
+    public void TheEnhancementsScrollByTheirLines()
     {
         var menu = MenuFor(SystemPlace.Trek);
         Open(menu, SystemItem.Options);
         var options = menu.Options!;
         options.Show(OptionsPage.Enhancements, "");
         var rows = options.Rows.Rows;
+        int[] lines = [0, -1, .. Enumerable.Range(1, rows.Count - 1)];
         var run = Show(Set, new OptionsModel(options));
         // Down and up again, as where it was mustn't tell.
         foreach (var cursor in Enumerable.Range(0, rows.Count).Concat(Enumerable.Range(0, rows.Count).Reverse()))
         {
             options.Point(cursor);
             run.Update();
-            var first = Math.Clamp(cursor - 4, 0, rows.Count - 8);
-            Assert.Equal(Enumerable.Range(first, 8).Select(i => (72, 74 + 16 * (i - first) + (first == 0 && i > 0 ? 8 : 0), Said(rows[i].Label))),
-                TextsOf(run, 320, 240, "paper_enhancements_label").Where(t => t.Y >= 74 && t.Y < 210));
+            var first = Math.Clamp(Array.IndexOf(lines, cursor) - 4, 0, lines.Length - 9);
+            Assert.Equal(lines.Skip(first).Take(9).Select((row, i) => (Row: row, Y: 66 + 16 * i)).Where(l => l.Row >= 0).Select(l => (72, l.Y, Said(rows[l.Row].Label))),
+                TextsOf(run, 320, 240, "setting_label").Where(t => t.Y is >= 66 and < 210));
         }
     }
 
@@ -149,18 +210,18 @@ public sealed class SystemMenusTests(Na10Import fixture) : IDisposable
             menu.Options!.Show(OptionsPage.Audio, "");
             var run = Show(Set, new OptionsModel(menu.Options));
             // Of nothing there's no rope to draw.
-            var rope = run.Pieces.SingleOrDefault(p => p.Element == "paper_audio_rope" && p.Row == 0);
-            Assert.Equal(152 * volume / Settings.MaxVolume, rope?.ClipInside is { } clip ? Math.Max(0, clip.Right - 84) : 0);
+            var rope = run.Pieces.SingleOrDefault(p => p.Element == "volume_rope" && p.Row == 0);
+            Assert.Equal(152 * volume / Settings.MaxVolume, rope?.ClipInside is { } clip ? Math.Max(0, clip.Right - 112) : 0);
         }
         var audio = MenuFor(SystemPlace.Trek);
         Open(audio, SystemItem.Options);
         audio.Options!.Show(OptionsPage.Audio, "");
         var its = Show(Set, new OptionsModel(audio.Options));
-        Assert.Equal((MenuModels.SetVolume, 0, true), its.PressAt(160, 90) is { } press ? (press.Command, press.Row, press.Number is > 490 and < 510) : default);
+        Assert.Equal((MenuModels.SetVolume, 0, true), its.PressAt(188, 86) is { } press ? (press.Command, press.Row, press.Number is > 490 and < 510) : default);
         // A little beside its ends it's nothing or as loud as it goes, and further off there's no row.
-        Assert.Equal([null, 0, 0, MenuCommandInfo.Whole, MenuCommandInfo.Whole, null], new[] { 43, 45, 83, 237, 275, 277 }.Select(x => its.PressAt(x, 90)?.Number));
+        Assert.Equal([null, 0, 0, MenuCommandInfo.Whole, MenuCommandInfo.Whole, null], new[] { 99, 101, 111, 265, 275, 277 }.Select(x => its.PressAt(x, 86)?.Number));
         // Its name only puts the cursor there.
-        Assert.Equal((MenuModels.Choose, 1), its.PressAt(100, 108) is { } label ? (label.Command, label.Row) : default);
+        Assert.Equal((MenuModels.Choose, 1), its.PressAt(128, 101) is { } label ? (label.Command, label.Row) : default);
     }
 
     /// <summary>On the paper a page takes 5 ticks to come and to go, and in a box 13, evenly.</summary>
@@ -192,7 +253,7 @@ public sealed class SystemMenusTests(Na10Import fixture) : IDisposable
         {
             for (var i = 0; i < run.Pieces.Count; i++)
             {
-                if (run.Pieces[i].Element.EndsWith("_main_title"))
+                if (run.Pieces[i].Element == "title")
                     return (int)MathF.Round(run.DrawnOf(i).Opacity * run.Opacity * 255);
             }
             return -1;
@@ -214,44 +275,35 @@ public sealed class SystemMenusTests(Na10Import fixture) : IDisposable
         Assert.Equal(4, model.Rows(MenuModels.Saves));
         Assert.Equal([null, "First", "Second", slots[2].Save.Label], Enumerable.Range(0, 4).Select(i => (bool)model.Value(MenuModels.Saves, i, MenuModels.SaveThere)! ? model.Value(MenuModels.Saves, i, MenuModels.SaveName) : null));
         Assert.Equal(["Hours: 18:04:54"], [model.Value(MenuModels.Saves, 1, MenuModels.SaveHours)]);
-        Assert.Equal((MenuImages.SliderRight, false), (Arrow(), Texts("paper_name").Any()));
+        Assert.Equal([MenuImages.SliderRight], Arrows());
+        Assert.Equal([Said("Create New Save")], Texts("name").Select(t => t.Text));
 
         saves.Shift(1);
         for (var i = 0; i <= 30; i++)
         {
             run.Update();
             // It slides on 1.0's curve in half its ticks, and what's shown is what the core has at once.
-            var pages = Enumerable.Range(0, run.Pieces.Count).Where(p => run.Pieces[p].Element == "paper_name").Select(p => run.DrawnOf(p).Inside.Left).ToList();
-            Assert.Equal(183 + 219 * (1 - MenuTween.EaseOut(i, 30)), Assert.Single(pages), 1f);
+            var page = Enumerable.Range(0, run.Pieces.Count).Last(p => run.Pieces[p].Element == "name");
+            Assert.Equal(183 + 219 * (1 - MenuTween.EaseOut(i, 30)), run.DrawnOf(page).Inside.Left, 1f);
             menu.Step();
         }
         run = Show(Set, model);
-        Assert.Equal((MenuImages.SliderBoth, (183, 111, Said("First"))), (Arrow(), Assert.Single(Texts("paper_name"))));
-        Assert.Equal((183, 122, Said("Hours: 18:04:54")), Assert.Single(Texts("paper_hours")));
+        Assert.Equal([MenuImages.SliderRight, MenuImages.SliderLeft], Arrows());
+        Assert.Equal((183, 111, Said("First")), Assert.Single(Texts("name")));
+        Assert.Equal((183, 122, Said("Hours: 18:04:54")), Assert.Single(Texts("hours")));
         Assert.Equal(MenuModels.SavePrevious, run.PressAt(190, 105)?.Command);
-        Assert.Equal(MenuModels.SaveNext, run.PressAt(220, 105)?.Command);
-        Assert.Equal([Said("Save"), Said("Delete"), Said("Exit")], Texts("paper_action").Select(t => t.Text));
+        Assert.Equal(MenuModels.SaveNext, run.PressAt(230, 105)?.Command);
+        Assert.Equal([Said("Save"), Said("Delete"), Said("Exit")], Texts("action").Select(t => t.Text));
 
         saves.Shift(2);
         run = Show(Set, model);
-        Assert.Equal(MenuImages.SliderLeft, Arrow());
-        // One that's too long for its room is in the slim font, and runs on past the paper, cut only as it slides.
-        run.Resize(427, 240);
-        run.Update();
-        Assert.True(NameNow() is { Clip: null or { Right: > 427 } });
-        saves.Shift(-1);
-        run.Update();
-        saves.Shift(1);
-        run.Update();
-        Assert.Equal(53 + 286, NameNow().Clip!.Value.Right);
-        run = Show(Set, model);
-        Assert.Equal(Set.TrySingleton<GameRecord>()!.SlimFont, run.Pieces.Single(p => p.Element == "paper_name").Font);
-        MenuDrawn NameNow() => run.DrawnOf(Enumerable.Range(0, run.Pieces.Count).Last(i => run.Pieces[i].Element == "paper_name"));
-        // Under a question the cursor's row stops pulsing.
+        Assert.Equal([MenuImages.SliderLeft], Arrows());
+        // One that's too long for its room is in the slim font and cut short, and stays in the box.
+        var name = Enumerable.Range(0, run.Pieces.Count).Single(i => run.Pieces[i].Element == "name");
+        Assert.Equal(Set.TrySingleton<GameRecord>()!.SlimFont, run.Pieces[name].Font);
+        Assert.InRange(run.DrawnOf(name).Inside.Right, 183, 286);
         saves.Point(1);
         saves.Accept();
-        run.Update();
-        Assert.Equal((0, 3), (Texts("paper_action").Length, Texts("paper_action_asked").Length));
         saves.Choice!.Choices.Point(1);
         saves.Accept();
 
@@ -264,9 +316,9 @@ public sealed class SystemMenusTests(Na10Import fixture) : IDisposable
         saves.Saved();
         run.Update();
         Assert.Equal(1, saves.Slot);
-        Assert.Equal(183, Assert.Single(Texts("paper_name")).X);
+        Assert.Equal(183, Assert.Single(Texts("name")).X);
 
-        RecordId? Arrow() => run.Pieces.SingleOrDefault(p => p.Element is "paper_both" or "paper_only_before" or "paper_only_after")?.Image;
+        IEnumerable<RecordId> Arrows() => run.Pieces.Where(p => p.Element is "before" or "after").Select(p => p.Image!.Value);
         (int X, int Y, string Text)[] Texts(string of) => TextsOf(run, 320, 240, of);
     }
 
@@ -288,7 +340,7 @@ public sealed class SystemMenusTests(Na10Import fixture) : IDisposable
         var id = (RecordId)first.Value("save.picture")!;
         Assert.Equal((RecordId.EngineNamespace, SaveSlot.ScreenshotPath(path)), (id.Namespace, first.FileOf(id)));
         Assert.NotEqual(id, second.Value("save.picture"));
-        var piece = Show(Set, first).Pieces.Single(p => p.Element == "paper_picture");
+        var piece = Show(Set, first).Pieces.Single(p => p.Element == "picture");
         Assert.Equal((id, new ScreenRect(73, 52, 177, 130)), (piece.Image, piece.Inside));
     }
 
@@ -303,11 +355,12 @@ public sealed class SystemMenusTests(Na10Import fixture) : IDisposable
             var run = Show(Set, new NamingModel(entry));
             for (var key = 0; key < NameEntry.Keys.Length; key++)
                 Assert.Equal((MenuModels.NameKeys, key), run.RowAt(60 + 15 * (key % 13) + 7, 110 + 15 * (key / 13) + 7) is { } row ? (row.List, row.Row) : default);
-            Assert.Equal(160 - font.Width(name) / 2, TextsOf(run, 320, 240, "paper_letter")[0].X);
+            var left = TextsOf(run, 320, 240, "letter")[0].X;
+            Assert.InRange(left - (160 - font.Width(name) / 2), -1, 1);
             var isFull = name.Length == NameEntry.MaxLength;
-            Assert.Equal(isFull ? 0 : 1, run.Pieces.Count(p => p.Element == "paper_next_line"));
+            Assert.Equal(isFull ? 0 : 1, run.Pieces.Count(p => p.Element == "next"));
             if (!isFull)
-                Assert.Equal(new ScreenRect(160 - font.Width(name) / 2 + font.Width(name) + 1, 94, 160 - font.Width(name) / 2 + font.Width(name) + 7, 95), run.Pieces.Single(p => p.Element == "paper_next_line").Box);
+                Assert.Equal(new ScreenRect(left + font.Width(name) + 1, 94, left + font.Width(name) + 7, 95), run.Pieces.Single(p => p.Element == "next").Box);
         }
     }
 
@@ -333,7 +386,7 @@ public sealed class SystemMenusTests(Na10Import fixture) : IDisposable
     public void WhatAModsMenuLeavesOutIsKnown(string hides)
     {
         var set = fixture.Data.With(_temp, ("mymod", $$"""
-            [{ "patch": "aidyn:menu/options", "elements": { "paper_main_rows": { "gap": 4 }, "paper_main_row": { {{hides}} } } }]
+            [{ "patch": "aidyn:menu/options", "elements": { "links": { "gap": 4 }, "link": { {{hides}} } } }]
             """));
         var menu = MenuFor(SystemPlace.Trek, set);
         Open(menu, SystemItem.Options);

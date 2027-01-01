@@ -117,10 +117,8 @@ The options' pages. The rows are the engine's (`OptionsMenu`), and `setting` say
 | `rows`: `kind` | choice | What sort of row it is: Volume; Choice, one of a few; Link, the way to something; Binding, a control's buttons; or Command, something that's done at once |
 | `rows`: `text` | text | What it's called |
 | `rows`: `value` | text | What it's set to, or which buttons a control has. For the one that waits for a button, that it does, and for how long |
-| `rows`: `values` | text | All that it can be set to, each on a line of its own |
 | `rows`: `share` | measure | How loud a volume is, from 0 to 1 |
 | `rows`: `heading` | text | What it and those after it are for, on the first of them. Empty on the rest |
-| `rows`: `heading.next` | text | The heading of the row after it, for a menu that has headings at the foot of the row before |
 | `rows`: `gap` | flag | Whether it's the last of its sort, so that the row after it is set off from it |
 | `rows`: `waiting` | flag | Whether it's a control that's waiting for a button |
 | `rows`: `number` | number | Which it is, from 1 |
