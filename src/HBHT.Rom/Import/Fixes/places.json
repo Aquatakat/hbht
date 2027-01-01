@@ -205,6 +205,15 @@
     "records": [{ "patch": "aidyn:chunk/13/A09", "objects": [{ "index": 1, "script": "aidyn:script/0x04B5" }] }]
   },
   {
+    // One chest is in Darkling Bog twice, alike to its flags, so only the first one opened ever gives its gold. The one that a pack of monsters stands by is kept.
+    "fix": "The bog's chest is in one place",
+    "finds": {
+      "aidyn:chunk/0/O16": { "objects": [{ "index": 28, "type": "container", "used": { "flag": "aidyn:flag/1139" }, "opened": "aidyn:flag/1140", "exploded": "aidyn:flag/1141", "gold": 400, "link": "aidyn:mapobject/0/O16/29" }] },
+      "aidyn:chunk/0/O17": { "objects": [{ "index": 21, "type": "container", "used": { "flag": "aidyn:flag/1139" }, "opened": "aidyn:flag/1140", "exploded": "aidyn:flag/1141", "gold": 400, "link": "aidyn:mapobject/0/O17/22" }, { "index": 22, "type": "scene", "visible": { "flag": "aidyn:flag/1139" } }] }
+    },
+    "records": [{ "patch": "aidyn:chunk/0/O17", "objects": [{ "index": 21, "$remove": true }, { "index": 22, "$remove": true }] }]
+  },
+  {
     // A shelf among the library's books has the developers' note that there's nothing there yet.
     "fix": "The unwritten book in Erromon's library is gone",
     "finds": { "aidyn:chunk/7/A09": { "objects": [{ "index": 2, "type": "script", "plays": "aidyn:script/0x03E2" }] }, "aidyn:script/0x03E2": { "nodes": [{ "index": 0, "text": { "$has": "BORGED" } }] } },

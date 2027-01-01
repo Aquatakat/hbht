@@ -94,9 +94,6 @@ public sealed class FixesPlacesTests(Na10Import fixture, ITestOutputHelper outpu
         Assert.Equal((false, false), After(Fixed));
     }
 
-    // The two 400 gold chests either side of O16 and O17's line, which may be one on purpose. The user hasn't said.
-    private static readonly RecordId[] LeftAlone = [Flag(1139), Flag(1140), Flag(1141)];
-
     /// <summary>The flags that a container or its look goes by, and that another container or a fight sets. A loose item that's there only once a fight is won (<c>Enabled</c>) is meant to be.</summary>
     private static SortedSet<string> Shared(PluginSet set)
     {
@@ -130,7 +127,18 @@ public sealed class FixesPlacesTests(Na10Import fixture, ITestOutputHelper outpu
         var was = Shared(Original);
         output.WriteLine(string.Join(' ', was));
         Assert.Superset(new HashSet<string> { "1798", "1853", "1854", "1653", "1654", "1655", "1659", "1927", "1928", "1985", "2081", "3489", "3537", "1861" }, was);
-        Assert.Equal(LeftAlone.Select(f => f.Key), Shared(Fixed));
+        Assert.Empty(Shared(Fixed));
+    }
+
+    /// <summary>The bog's chest of 400 gold is in O16 alone, and nothing of O17's is left.</summary>
+    [Fact]
+    public void TheBogsChestIsInOnePlace()
+    {
+        static string[] Places(PluginSet set) =>
+            [.. set.All<ChunkRecord>(RecordTypes.Chunk).SelectMany(c => c.Objects.Where(o => o is ContainerObject { Opened: { } f } && f == Flag(1140) || o is SceneObject { Visible.Flag: var v } && v == Flag(1139)).Select(o => Name(c, o))).Order(StringComparer.Ordinal)];
+        Assert.Equal(4, Places(Original).Length);
+        Assert.Equal(2, Places(Fixed).Length);
+        Assert.Equal(400, Object<ContainerObject>(Fixed, "0/O16", 28).Gold);
     }
 
     // ---- Trahern's sword --------------------------------------------------------------------------------------------------
