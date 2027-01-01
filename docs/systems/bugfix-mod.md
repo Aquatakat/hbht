@@ -54,6 +54,54 @@ Fyrsil (`aidyn:entity/0x140D`) offers to train Alaron before Lugash, and has no 
 
 The potion called "A" (`aidyn:item/0x100B`) has no effect and no description, and 1.0 turns it into a Healing Potion as the party gains it. There are eight: three each in two chests on the Overworld (G09 and H12), one in a chest in `14/A03` and one in the maze under Shamsuk's Tower. In the mod it stays what it is, the **Aspect Potion**: for a day, a Solar drinker is Lunar and a Lunar one Solar. No recipe makes it and no shop sells it, as in the original. Its effect, `aspect`, is there for any mod ([magic](magic.md#the-effect-vocabulary)).
 
+### Talks
+
+In `talks.json`, with what shows each in a comment. `FixesTalksTests` plays them with the mod and without.
+
+**Gold.**
+
+- Offering the ogres by the goblin stronghold their toll (`0x03D7`), and paying the frightened Jundar for his spell (`0x04D2`), gave the party the gold. It's taken.
+
+**Talks that set the wrong flag.**
+
+- One of Cadme's goodbyes (`0x03B9`) set Cedric's thanks for the cellar, 42, and ended his quest. It sets her own, 113, as her others do.
+- One of the Pome refugee's (`0x046F`) set 426, which has Damek only shout. It sets her own, 408.
+- Rheda, asked in Port Saiid to wait with her news (`0x040F`), was gone. She waits, by `fixes:flag/rheda_told_later`, and greets them with the lines the talk has for a second visit, which could never play.
+- The journal's note about Elisheva, 398, came from two of Baldric's answers that don't mention Elisheva (`0x046A`). It comes from the tale that does. It's also what has him leave.
+- With Donovan there, going another way round the bridge troll (`0x046B`) made him vanish, as only 401 was set. 3666 is set too, as it is without Donovan.
+
+**Who's there, and when.**
+
+- Tamberlain (`0x0459`) was swapped for a Tamberlain who knows less as soon as Ardra was mentioned. That answer now leads on to his news of the zombies and the trolls. He's also there for a party that beat the trolls before meeting him (5397 went by 399), and then says nothing of them.
+- The Shadow (`0x04E1`) sent Alaron to Fyrsil, who has always gone by then. It asks if he's ready, as it does once he's been back over the Jundar Gate.
+- The frightened commoner's scene in the bog (`0x052E`) could come round again. Its gate, 5537, goes by its done flag, 658.
+- Brenna's talk in the Darkling Bog (`0x0476`) could never play: its gate, 5130, is an And that wants her dead and the talk already had. It's a Mask, as its operand and the gates of the talks beside it say.
+- Becan's shop and training closed for good once he had been spoken to at supper. They stay (5551) until he joins or the party returns to Gwernia. Once he has joined and left he's not in the shop again, as he says he'll be [in Terminor](#becan-at-the-inn).
+
+**Lines that go by what may not have happened.**
+
+- Becan (`0x039F`) was moved by a message from Phelan that Alaron may not have. Phelan's two talks (`0x03C0`, and `0x03A4`, which never plays) set `fixes:flag/message_for_becan` where he gives it. With it, Alaron passes it on before Becan makes up his mind, once (`fixes:flag/becan_has_message`). Without it, Becan joins for having met him. A save from before the mod has no message, even if Phelan gave one.
+- Alaron speaks of the roll of knights to Becan only if he has read it in the throne room. That's flag 28, which nothing went by.
+- A dryad who was won over and never fought (`0x03FA`) asked for peace. Only one who was fought, 229, asks.
+- Pandara (`0x03FC`) said where to find the Amaranth, which Alaron always has by then. She doesn't.
+- Gotzone and Zurene's welcome (`0x03BB`) skips what it says of the palace once the King has been met, 140. Alaron has one new line there.
+- On the road from Talewok (`0x044B`), Godric is asked about the wizards' gold only if he owned up to it, 331.
+- On the island, Amann (`0x0423`) spoke of a port and a town. A few words are changed.
+- At the campfire (`0x0432`), Becan points out Arturo only if he's there. Without him he has one new line.
+- At the camp after Kitarak (`0x03D2`), Becan has Ramsay's banner only if it was found, 155.
+
+**Links to the wrong line.**
+
+- Becan's campfire talk of knights ran on into the middle of his talk of funerals (`0x0432`).
+- The talk about Pandara (`0x03FD`) ran on into the next subject without Rheda, or without Abrecan. Brenna answers the first with what she says of the amulet, and the second goes to its own last line.
+- Two of Alaron's answers after Rooughah (`0x04F7`) had lost their first lines.
+- Without Rheda, the tower's scene (`0x048F`) skipped what Niesen asks Alaron, and had only what he says to the answer.
+
+**Who says it, and the words.**
+
+- Two of Golnar's lines were Godric's (`0x04CB`), one of Baird's was Alaron's (`0x045E`), and fourteen of Alaron's were whoever's he was talking to (`0x0375`, `0x038E`, `0x03AC`, `0x03BB`, `0x03DB`).
+- Gechina has the King's name right (`0x03B8`), and five typing mistakes are put right in the scenes round Shamsuk's Tower.
+
 ### Words
 
 - Sense Aura's "Total Hitpoints" is "Total Hit Points", as everywhere else ([combat-actions](combat-actions.md#spells-potions-and-skills-in-a-turn)).

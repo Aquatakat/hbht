@@ -1,0 +1,543 @@
+[
+  // ---- Gold that goes the wrong way ----
+  {
+    // Offering the ogres 10, 100 or 200 gold gives the party that much. They take it instead. The talk has already asked for more than 200 by then.
+    "fix": "The ogres' toll is paid to the ogres",
+    "finds": {
+      "aidyn:script/0x03D7": {
+        "nodes": [
+          { "index": 10, "selects": { "min": 201 } },
+          { "index": 13, "effect": { "op": "party.addGold", "amount": 10 } },
+          { "index": 17, "effect": { "op": "party.addGold", "amount": 100 } },
+          { "index": 21, "effect": { "op": "party.addGold", "amount": 200 } }
+        ]
+      }
+    },
+    "records": [
+      {
+        "patch": "aidyn:script/0x03D7",
+        "nodes": [
+          { "index": 13, "effect": { "op": "party.takeGold", "amount": 10 } },
+          { "index": 17, "effect": { "op": "party.takeGold", "amount": 100 } },
+          { "index": 21, "effect": { "op": "party.takeGold", "amount": 200 } }
+        ]
+      }
+    ]
+  },
+  {
+    // The frightened Jundar asks two gold for his spell, and gives two.
+    "fix": "The frightened Jundar is paid for his spell",
+    "finds": { "aidyn:script/0x04D2": { "nodes": [{ "index": 56, "effect": { "op": "party.addGold", "amount": 2 } }] } },
+    "records": [{ "patch": "aidyn:script/0x04D2", "nodes": [{ "index": 56, "effect": { "op": "party.takeGold", "amount": 2 } }] }]
+  },
+
+  // ---- Talks that set the wrong flag ----
+  {
+    // One of Cadme's goodbyes sets the flag for Cedric's thanks (42), which ends his cellar quest, where her others set her own (113).
+    "fix": "Cadme's goodbye leaves Cedric's cellar alone",
+    "finds": {
+      "aidyn:script/0x03B9": { "nodes": [{ "index": 25, "effect": { "flag": "aidyn:flag/113" } }, { "index": 34, "effect": { "op": "flag.set", "flag": "aidyn:flag/42" } }] }
+    },
+    "records": [{ "patch": "aidyn:script/0x03B9", "nodes": [{ "index": 34, "effect": { "flag": "aidyn:flag/113" } }] }]
+  },
+  {
+    // One of the refugee's answers sets the flag for having talked to Damek (426), who then only shouts. Her others set her own (408).
+    "fix": "The refugee from Pome leaves Damek alone",
+    "finds": {
+      "aidyn:script/0x046F": { "nodes": [{ "index": 81, "effect": { "flag": "aidyn:flag/408" } }, { "index": 86, "effect": { "op": "flag.set", "flag": "aidyn:flag/426" } }] }
+    },
+    "records": [
+      { "patch": "aidyn:script/0x046F", "nodes": [{ "index": 86, "effect": { "flag": "aidyn:flag/408" } }] },
+      { "patch": "aidyn:flag/426", "label": "Finished talking to Damek" }
+    ]
+  },
+  {
+    // Told to come back later, Rheda is marked as having said it all (262) and goes. She waits, and the talk starts from the lines it has for a second visit, which a test of
+    // whether she's in the party kept from ever playing.
+    "fix": "Rheda waits in Port Saiid when she's told to",
+    "finds": {
+      "aidyn:script/0x040F": {
+        "nodes": [
+          { "index": 0, "kind": "If", "condition": { "op": "check.flag", "flag": "aidyn:flag/91" }, "links": [1, 6] },
+          { "index": 2, "links": [3] },
+          { "index": 3, "links": [8] },
+          { "index": 10, "effect": { "op": "flag.set", "flag": "aidyn:flag/262" }, "links": [11] }
+        ]
+      }
+    },
+    "records": [
+      { "id": "fixes:flag/rheda_told_later", "label": "Told Rheda in Port Saiid that her news would have to wait" },
+      {
+        "patch": "aidyn:script/0x040F",
+        "nodes": [
+          { "index": 0, "links": [1, "fixes:told_later"] },
+          { "index": "fixes:told_later", "kind": "If", "condition": { "op": "check.flag", "flag": "fixes:flag/rheda_told_later" }, "links": [2, 6] },
+          { "index": 10, "effect": { "flag": "fixes:flag/rheda_told_later" } }
+        ]
+      }
+    ]
+  },
+  {
+    // Baldric's journal note about Elisheva (398), which also ends his stay, comes from two answers that don't speak of Elisheva. It comes from the tale that does.
+    "fix": "Baldric's note about Elisheva comes from the tale",
+    "finds": {
+      "aidyn:script/0x046A": {
+        "nodes": [
+          { "index": 14, "effect": { "op": "flag.set", "flag": "aidyn:flag/398" } },
+          { "index": 20, "effect": { "op": "flag.set", "flag": "aidyn:flag/398" } },
+          { "index": 89, "text": { "$has": "Elisheva" } },
+          { "index": 112, "effect": null, "links": [113] }
+        ]
+      }
+    },
+    "records": [
+      {
+        "patch": "aidyn:script/0x046A",
+        "nodes": [
+          { "index": 14, "effect": null },
+          { "index": 20, "effect": null },
+          { "index": 112, "effect": { "op": "flag.set", "flag": "aidyn:flag/398" } }
+        ]
+      },
+      { "patch": "aidyn:flag/398", "label": "Heard Baldric's tale of Elisheva" }
+    ]
+  },
+  {
+    // With Donovan there, saying they'll go another way sets only that the trolls have been dealt with (401), which counts them as beaten where the party stands. Without him it
+    // sets that they're looking for a way round too (3666), before it.
+    "fix": "The bridge troll stays when Donovan is there",
+    "finds": {
+      "aidyn:script/0x046B": {
+        "nodes": [
+          { "index": 101, "links": [102] },
+          { "index": 102, "effect": { "op": "flag.set", "flag": "aidyn:flag/401" } },
+          { "index": 109, "effect": { "op": "flag.set", "flag": "aidyn:flag/3666" } }
+        ]
+      }
+    },
+    "records": [
+      {
+        "patch": "aidyn:script/0x046B",
+        "nodes": [
+          { "index": 101, "links": ["fixes:way_round"] },
+          { "index": "fixes:way_round", "kind": "Line", "effect": { "op": "flag.set", "flag": "aidyn:flag/3666" }, "links": [102] }
+        ]
+      }
+    ]
+  },
+
+  // ---- Who's there, and when ----
+  {
+    // Speaking of Ardra swaps Tamberlain for one who knows nothing of the trolls or the zombies (372), and the talk goes back to the price of a room. It goes on to the question
+    // the same talk has for those who come back to him, which leads to both. Beating the trolls first (399) left Terminor without him. He's there till the last of the three of
+    // him comes (5399), and says nothing of trolls who are dead.
+    "fix": "Tamberlain tells what he knows",
+    "finds": {
+      "aidyn:script/0x0459": {
+        "nodes": [
+          { "index": 13, "links": [14] },
+          { "index": 16, "links": [53] },
+          { "index": 32, "effect": { "op": "flag.set", "flag": "aidyn:flag/372" }, "links": null },
+          { "index": 92, "links": [93] },
+          { "index": 93, "kind": "Menu", "links": [94, 104, 115] }
+        ]
+      },
+      "aidyn:flag/5397": { "formula": { "operation": "Mask", "operand": 0, "inputs": ["aidyn:flag/372", "aidyn:flag/400", "aidyn:flag/399", "aidyn:flag/402", "aidyn:flag/3149"] } },
+      "aidyn:flag/5399": { "formula": { "operation": "Mask", "operand": 3, "inputs": ["aidyn:flag/548", "aidyn:flag/551"] } }
+    },
+    "records": [
+      {
+        "patch": "aidyn:script/0x0459",
+        "nodes": [
+          { "index": 32, "links": [13] },
+          { "index": 92, "links": ["fixes:trolls"] },
+          { "index": "fixes:trolls", "kind": "If", "condition": { "op": "check.flag", "flag": "aidyn:flag/399" }, "links": ["fixes:trolls_beaten", 93] },
+          { "$node": "aidyn:script/0x0459/93", "index": "fixes:trolls_beaten", "links": [104, 115] }
+        ]
+      },
+      { "patch": "aidyn:flag/5397", "formula": { "inputs": ["aidyn:flag/372", "aidyn:flag/400", "aidyn:flag/5399", "aidyn:flag/402", "aidyn:flag/3149"] } }
+    ]
+  },
+  {
+    // The Shadow sends Alaron to the blind Fyrsil unless he has been back over the Jundar Gate (544), but it's only there once Fyrsil has gone. It asks if he's ready, as it does after the gate.
+    "fix": "The Shadow doesn't send Alaron to Fyrsil",
+    "finds": {
+      "aidyn:script/0x04E1": { "nodes": [{ "index": 0, "kind": "If", "condition": { "op": "check.flag", "flag": "aidyn:flag/544" }, "links": [1, 16] }] },
+      "aidyn:flag/5176": { "formula": { "operation": "Mask", "operand": 0, "inputs": ["aidyn:flag/541", "aidyn:flag/547"] } },
+      "aidyn:flag/5248": { "formula": { "operation": "Mask", "operand": 2, "inputs": ["aidyn:flag/563", "aidyn:flag/560", "aidyn:flag/566"] } }
+    },
+    "records": [{ "patch": "aidyn:script/0x04E1", "nodes": [{ "index": 0, "links": [1, 1] }] }]
+  },
+  {
+    // The frightened commoner's scene in the bog can be had again after asking him the way, as its gate doesn't go by the flag that it has been played (658).
+    "fix": "The frightened commoner is met once in the bog",
+    "finds": {
+      "aidyn:script/0x052E": { "done": "aidyn:flag/658" },
+      "aidyn:flag/5537": { "formula": { "operation": "Mask", "operand": 3, "inputs": ["aidyn:flag/639", "aidyn:flag/320", "aidyn:flag/3642", "aidyn:flag/363"] } }
+    },
+    "records": [{ "patch": "aidyn:flag/5537", "formula": { "inputs": { "$append": ["aidyn:flag/658"] } } }]
+  },
+  {
+    // Brenna's talk about the King's stories asks for her to be dead and for the talk to have been had, as its formula is an And. Its operand is a Mask's, as in the talks beside
+    // it: she's there, it's the bog, and neither of the others.
+    "fix": "Brenna's talk in the Darkling Bog",
+    "finds": {
+      "aidyn:flag/5130": { "formula": { "operation": "And", "operand": 9, "inputs": ["aidyn:flag/92", "aidyn:flag/613", "aidyn:flag/418", "aidyn:flag/414"] } },
+      "aidyn:script/0x0476": { "done": "aidyn:flag/418" }
+    },
+    "records": [{ "patch": "aidyn:flag/5130", "label": "Brenna is in the party at the bog, no talk of the King's stories yet", "formula": { "operation": "Mask" } }]
+  },
+  {
+    // Talking to Becan at supper (71) closes his shop for good, though he says to stop by. It stays open until he joins (375, and 697 once he has left again, when he's off to
+    // Terminor) or the party is back in Gwernia (194), which closed it anyway.
+    "fix": "Becan's shop stays open after supper",
+    "finds": {
+      "aidyn:flag/5551": { "formula": { "operation": "Mask", "operand": 0, "inputs": ["aidyn:flag/71", "aidyn:flag/194"] } },
+      "aidyn:chunk/7/E03": { "objects": [{ "index": 3, "entity": "aidyn:entity/0x0242", "enabled": { "flag": "aidyn:flag/5551" } }] }
+    },
+    "records": [
+      {
+        "patch": "aidyn:flag/5551", "label": "Becan keeps his shop: he hasn't joined, and Kitarak's defeat not yet returned from",
+        "formula": { "inputs": ["aidyn:flag/375", "aidyn:flag/697", "aidyn:flag/194"] }
+      }
+    ]
+  },
+
+  // ---- Lines that go by what hasn't happened ----
+  {
+    // Becan is moved by a message from Phelan that Alaron has only if he asked Phelan about Lonely Mountain. Phelan's talks say so now, and Becan goes by it. If Alaron has it and
+    // hasn't passed it on, he does before Becan makes up his mind, in the lines that one of the other answers has.
+    "fix": "Becan hears Phelan's message only if there is one",
+    "finds": {
+      "aidyn:script/0x03A4": { "nodes": [{ "index": 33, "text": { "$has": "knighthood" }, "effect": null, "links": [34] }] },
+      "aidyn:script/0x03C0": { "nodes": [{ "index": 25, "text": { "$has": "knighthood" }, "effect": null, "links": [26] }] },
+      "aidyn:script/0x039F": {
+        "nodes": [
+          { "index": 86, "links": [87] },
+          { "index": 87, "links": [88] },
+          { "index": 88, "links": [89] },
+          { "index": 89, "text": { "$has": "Phelan" }, "effect": null, "links": [90] },
+          { "index": 93, "effect": { "op": "flag.set", "flag": "aidyn:flag/71" }, "links": [94] },
+          { "index": 97, "links": [98] },
+          { "index": 98, "links": [99] },
+          { "index": 107, "links": [108] },
+          { "index": 108, "links": [109] }
+        ]
+      }
+    },
+    "records": [
+      { "id": "fixes:flag/message_for_becan", "label": "Phelan gave Alaron a message for Becan" },
+      { "id": "fixes:flag/becan_has_message", "label": "Gave Becan the message from Phelan" },
+      { "patch": "aidyn:script/0x03A4", "nodes": [{ "index": 33, "effect": { "op": "flag.set", "flag": "fixes:flag/message_for_becan" } }] },
+      { "patch": "aidyn:script/0x03C0", "nodes": [{ "index": 25, "effect": { "op": "flag.set", "flag": "fixes:flag/message_for_becan" } }] },
+      {
+        "patch": "aidyn:script/0x039F",
+        "nodes": [
+          { "index": 86, "links": ["fixes:has_message"] },
+          { "index": "fixes:has_message", "kind": "If", "condition": { "op": "check.flag", "flag": "fixes:flag/message_for_becan" }, "links": ["fixes:has_told", 93] },
+          { "index": "fixes:has_told", "kind": "If", "condition": { "op": "check.flag", "flag": "fixes:flag/becan_has_message" }, "links": [93, 87] },
+          { "index": 89, "effect": { "op": "flag.set", "flag": "fixes:flag/becan_has_message" } },
+
+          { "index": 97, "links": ["fixes:asked"] },
+          { "index": 107, "links": ["fixes:asked"] },
+          { "index": "fixes:asked", "kind": "If", "condition": { "op": "check.flag", "flag": "fixes:flag/message_for_becan" }, "links": ["fixes:asked_told", "fixes:unmoved"] },
+          { "index": "fixes:asked_told", "kind": "If", "condition": { "op": "check.flag", "flag": "fixes:flag/becan_has_message" }, "links": ["fixes:moved", "fixes:remembers"] },
+          { "$node": "aidyn:script/0x039F/87", "index": "fixes:remembers", "text": { "$text": "aidyn:script/0x039F/87", "$swap": [["Fine. Oh", "Oh"]] }, "links": ["fixes:what"] },
+          { "$node": "aidyn:script/0x039F/88", "index": "fixes:what", "links": ["fixes:tells"] },
+          {
+            "$node": "aidyn:script/0x039F/89", "index": "fixes:tells", "effect": { "op": "flag.set", "flag": "fixes:flag/becan_has_message" }, "links": ["fixes:thanks"]
+          },
+          { "$node": "aidyn:script/0x039F/90", "index": "fixes:thanks", "links": ["fixes:moved"] },
+          { "index": "fixes:moved", "kind": "If", "condition": { "op": "check.partySize", "between": { "min": 0, "max": 3 } }, "links": [98, 108] },
+
+          // Without a message, it's meeting Alaron that does it.
+          { "index": "fixes:unmoved", "kind": "If", "condition": { "op": "check.partySize", "between": { "min": 0, "max": 3 } }, "links": ["fixes:joins", "fixes:joins_full"] },
+          {
+            "$node": "aidyn:script/0x039F/98", "index": "fixes:joins",
+            "text": { "$text": "aidyn:script/0x039F/98", "$swap": [["your message", "meeting you"], [" from Phelan", ""]] }
+          },
+          {
+            "$node": "aidyn:script/0x039F/108", "index": "fixes:joins_full",
+            "text": { "$text": "aidyn:script/0x039F/108", "$swap": [["your message", "meeting you"], [" from Phelan", ""]] }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    // Alaron knows Becan from the roll of knights in the throne room, whether or not he has read it. That sets a flag (28) that nothing goes by, and this line does now.
+    "fix": "Alaron knows the roll of knights if he has read it",
+    "finds": {
+      "aidyn:script/0x0373": { "done": "aidyn:flag/28" },
+      "aidyn:script/0x039F": { "nodes": [{ "index": 77, "links": [78] }, { "index": 78, "kind": "Menu", "text": { "$has": "the roll" }, "links": [79, 83, 95] }] }
+    },
+    "records": [
+      {
+        "patch": "aidyn:script/0x039F",
+        "nodes": [
+          { "index": 77, "links": ["fixes:read_roll"] },
+          { "index": "fixes:read_roll", "kind": "If", "condition": { "op": "check.flag", "flag": "aidyn:flag/28" }, "links": [78, "fixes:not_read"] },
+          {
+            "$node": "aidyn:script/0x039F/78", "index": "fixes:not_read",
+            "text": { "$text": "aidyn:script/0x039F/78", "$swap": [["on the roll", "one"], ["of knights", "of the knights"]] }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    // A dryad who was won over, and never fought, asks whether Alaron will make peace. Only one who was fought (229) asks, and a friend tells him what she says once it's made.
+    "fix": "A friendly dryad doesn't ask for peace",
+    "finds": {
+      "aidyn:script/0x03FA": {
+        "nodes": [
+          { "index": 1, "kind": "If", "condition": { "op": "check.flag", "flag": "aidyn:flag/228" }, "links": [38, 2] },
+          { "index": 40, "effect": { "op": "flag.clear", "flag": "aidyn:flag/229" }, "links": [41] }
+        ]
+      }
+    },
+    "records": [
+      {
+        "patch": "aidyn:script/0x03FA",
+        "nodes": [
+          { "index": 1, "links": ["fixes:fought", 2] },
+          { "index": "fixes:fought", "kind": "If", "condition": { "op": "check.flag", "flag": "aidyn:flag/229" }, "links": [38, "fixes:friend"] },
+          { "$node": "aidyn:script/0x03FA/40", "index": "fixes:friend", "text": { "$text": "aidyn:script/0x03FA/40", "$swap": [["Then ", ""]] }, "effect": null }
+        ]
+      }
+    ]
+  },
+  {
+    // Pandara tells Alaron where to find the Amaranth, which he has had since before she brought him to her grove (222). She leaves it out, and names it where she called it "it".
+    "fix": "Pandara knows the Amaranth is found",
+    "finds": {
+      "aidyn:script/0x03FC": { "nodes": [{ "index": 53, "text": { "$has": "Amaranth" }, "links": [54] }, { "index": 56, "text": { "$has": "give it" } }] },
+      "aidyn:script/0x03FB": { "nodes": [{ "index": 30, "condition": { "op": "check.flag", "flag": "aidyn:flag/222" }, "links": [83, 31] }] }
+    },
+    "records": [
+      {
+        "patch": "aidyn:script/0x03FC",
+        "nodes": [
+          { "index": 53, "text": null, "speaker": null },
+          { "index": 56, "text": { "$text": "aidyn:script/0x03FC/56", "$swap": [["give it", "give the Amaranth"]] } }
+        ]
+      }
+    ]
+  },
+  {
+    // Gotzone and Zurene send Alaron to the King, or ask if he's expected, when he has been there and agreed to fight the goblins (140). What they say of the palace is skipped
+    // then, and they go on to Yeraza.
+    "fix": "Gotzone and Zurene know the King has been seen",
+    "finds": {
+      "aidyn:script/0x03CA": { "done": "aidyn:flag/140" },
+      "aidyn:script/0x03BB": {
+        "nodes": [
+          { "index": 11, "links": [50] },
+          { "index": 47, "kind": "If", "condition": { "op": "check.flag", "flag": "aidyn:flag/145" }, "links": [70, 48] },
+          { "index": 72, "links": [73] },
+          { "index": 73, "links": [74] },
+          { "index": 75, "links": [76] },
+          { "index": 76, "kind": "If", "condition": { "op": "check.flag", "flag": "aidyn:flag/135" } }
+        ]
+      }
+    },
+    "records": [
+      {
+        "patch": "aidyn:script/0x03BB",
+        "nodes": [
+          { "index": 11, "links": ["fixes:seen_king"] },
+          { "index": "fixes:seen_king", "kind": "If", "condition": { "op": "check.flag", "flag": "aidyn:flag/140" }, "links": ["fixes:says_so", 50] },
+          { "index": "fixes:says_so", "kind": "Line", "speaker": "aidyn:entity/0x023F", "text": "I came to see the King. I've just been to the palace.", "links": [76] },
+          { "index": 47, "links": [70, "fixes:no_errand"] },
+          { "index": "fixes:no_errand", "kind": "If", "condition": { "op": "check.flag", "flag": "aidyn:flag/140" }, "links": [76, 48] },
+          { "index": 72, "links": ["fixes:no_need"] },
+          { "index": "fixes:no_need", "kind": "If", "condition": { "op": "check.flag", "flag": "aidyn:flag/140" }, "links": [76, 73] }
+        ]
+      }
+    ]
+  },
+  {
+    // On the road from Talewok, all three things to ask Godric go by his having owned up about the wizards' gold (331), which the party may have missed. Then he only says he won't talk about it.
+    "fix": "Godric's gold is only spoken of if he owned up",
+    "finds": {
+      "aidyn:script/0x0435": { "done": "aidyn:flag/331" },
+      "aidyn:script/0x044B": { "nodes": [{ "index": 13, "links": [14] }, { "index": 14, "kind": "Menu", "links": [15, 19, 38] }, { "index": 18, "links": [29] }] }
+    },
+    "records": [
+      {
+        "patch": "aidyn:script/0x044B",
+        "nodes": [
+          { "index": 13, "links": ["fixes:owned_up"] },
+          { "index": "fixes:owned_up", "kind": "If", "condition": { "op": "check.flag", "flag": "aidyn:flag/331" }, "links": [14, "fixes:wont_say"] },
+          { "$node": "aidyn:script/0x044B/14", "index": "fixes:wont_say", "kind": "Line", "links": [29] }
+        ]
+      }
+    ]
+  },
+  {
+    // Amann has the party enjoy the port and see the town, on an island that has neither.
+    "fix": "Amann knows he's on an island",
+    "finds": {
+      "aidyn:chunk/0/E22": { "objects": [{ "index": 10, "entity": "aidyn:entity/0x1400", "script": "aidyn:script/0x0423" }] }
+    },
+    "records": [
+      {
+        "patch": "aidyn:script/0x0423",
+        "nodes": [
+          { "index": 9, "text": { "$text": "aidyn:script/0x0423/9", "$swap": [["enjoy the port", "stretch your legs"]] } },
+          { "index": 16, "text": { "$text": "aidyn:script/0x0423/16", "$swap": [["happening in town", "on this island"]] } }
+        ]
+      }
+    ]
+  },
+  {
+    // At the campfire Becan points out Arturo, whether or not he's there. Without him, he goes on past it.
+    "fix": "Becan points out Arturo only if he's there",
+    "finds": { "aidyn:script/0x0432": { "nodes": [{ "index": 49, "links": [50] }, { "index": 51, "text": { "$has": "Arturo" } }, { "index": 56, "links": [57] }, { "index": 57, "links": [58] }] } },
+    "records": [
+      {
+        "patch": "aidyn:script/0x0432",
+        "nodes": [
+          { "index": 49, "links": ["fixes:arturo"] },
+          { "index": "fixes:arturo", "kind": "If", "condition": { "op": "check.member", "entity": "aidyn:entity/0x0240" }, "links": [50, "fixes:no_arturo"] },
+          { "index": "fixes:no_arturo", "kind": "Line", "speaker": "aidyn:entity/0x0242", "text": "To call yourself a knight, lad.", "links": [57] }
+        ]
+      }
+    ]
+  },
+  {
+    // At the camp after Kitarak, Becan shows a banner that the party may never have found (155).
+    "fix": "Becan has Ramsay's banner only if it was found",
+    "finds": {
+      "aidyn:script/0x03D1": { "done": "aidyn:flag/155" },
+      "aidyn:script/0x03D2": { "nodes": [{ "index": 55, "links": [56] }, { "index": 60, "text": { "$has": "banner" } }, { "index": 69, "links": [70] }, { "index": 70, "links": [72] }] }
+    },
+    "records": [
+      {
+        "patch": "aidyn:script/0x03D2",
+        "nodes": [
+          { "index": 55, "links": ["fixes:banner"] },
+          { "index": "fixes:banner", "kind": "If", "condition": { "op": "check.flag", "flag": "aidyn:flag/155" }, "links": [56, 70] }
+        ]
+      }
+    ]
+  },
+
+  // ---- Links that go to the wrong line ----
+  {
+    // The campfire's talk of knights ends in the middle of its talk of funerals. It goes to the line that both end on.
+    "fix": "Becan's talk of knights has its own end",
+    "finds": { "aidyn:script/0x0432": { "nodes": [{ "index": 39, "links": [40] }, { "index": 40, "links": [41] }, { "index": 60, "links": [30] }] } },
+    "records": [{ "patch": "aidyn:script/0x0432", "nodes": [{ "index": 60, "links": [40] }] }]
+  },
+  {
+    // Without Rheda, the talk of the four schools runs on into the desert, and without Abrecan, the desert runs on into Alaron's aura. Brenna answers the first as she does what
+    // Alaron says of the amulet, and the second ends on the line it ends on with him.
+    "fix": "The talk about Pandara keeps to its subject",
+    "finds": {
+      "aidyn:script/0x03FD": {
+        "nodes": [
+          { "index": 29, "condition": { "op": "check.member", "entity": "aidyn:entity/0x0243" }, "links": [30, 98] },
+          { "index": 38, "links": [39] },
+          { "index": 39, "speaker": "aidyn:entity/0x0243" },
+          { "index": 51, "condition": { "op": "check.member", "entity": "aidyn:entity/0x024C" }, "links": [52, 65] },
+          { "index": 65, "links": [67] },
+          { "index": 67, "condition": { "op": "check.member", "entity": "aidyn:entity/0x023E" }, "links": [68, 79] },
+          { "index": 77, "links": [78] },
+          { "index": 79, "links": [81] }
+        ]
+      }
+    },
+    "records": [{ "patch": "aidyn:script/0x03FD", "nodes": [{ "index": 65, "links": [38] }, { "index": 79, "links": [77] }] }]
+  },
+  {
+    // Two of Alaron's answers after leaving Rooughah start at their second line.
+    "fix": "Alaron's answers after Rooughah start at the start",
+    "finds": {
+      "aidyn:script/0x04F7": {
+        "nodes": [
+          { "index": 68, "links": [71] }, { "index": 69, "links": [71] }, { "index": 70, "speaker": "aidyn:entity/0x023F", "links": [71] },
+          { "index": 94, "links": [97] }, { "index": 95, "links": [97] }, { "index": 96, "speaker": "aidyn:entity/0x023F", "links": [97] }
+        ]
+      }
+    },
+    "records": [
+      {
+        "patch": "aidyn:script/0x04F7",
+        "nodes": [{ "index": 68, "links": [70] }, { "index": 69, "links": [70] }, { "index": 94, "links": [96] }, { "index": 95, "links": [96] }]
+      }
+    ]
+  },
+  {
+    // Without Rheda at the tower, the scene skips what Niesen asks Alaron, and has only what he says to the answer.
+    "fix": "Niesen's question in the tower is asked without Rheda",
+    "finds": {
+      "aidyn:script/0x048F": {
+        "nodes": [
+          { "index": 10, "condition": { "op": "check.member", "entity": "aidyn:entity/0x024C" }, "links": [11, 13] },
+          { "index": 12, "links": [14] },
+          { "index": 13, "links": [22] },
+          { "index": 21, "links": [22] }
+        ]
+      }
+    },
+    "records": [{ "patch": "aidyn:script/0x048F", "nodes": [{ "index": 13, "links": [14] }] }]
+  },
+
+  // ---- Who says it, and the words ----
+  {
+    "fix": "Golnar says his own lines",
+    "finds": { "aidyn:script/0x04CB": { "nodes": [{ "index": 20, "speaker": "aidyn:entity/0x0248", "text": { "$has": "Golnar" } }, { "index": 25, "speaker": "aidyn:entity/0x0248", "text": { "$has": "Golnar" } }] } },
+    "records": [{ "patch": "aidyn:script/0x04CB", "nodes": [{ "index": 20, "speaker": "aidyn:entity/0x0294" }, { "index": 25, "speaker": "aidyn:entity/0x0294" }] }]
+  },
+  {
+    "fix": "Baird says his own line",
+    "finds": { "aidyn:script/0x045E": { "nodes": [{ "index": 49, "speaker": "aidyn:entity/0x023F", "text": { "$has": "Likewise" } }] } },
+    "records": [{ "patch": "aidyn:script/0x045E", "nodes": [{ "index": 49, "speaker": "aidyn:entity/0x0241" }] }]
+  },
+  {
+    // These choices and answers of Alaron's are marked as said by whoever he's talking to.
+    "fix": "Alaron says his own lines",
+    "finds": {
+      "aidyn:script/0x0375": { "nodes": [{ "index": 16, "kind": "Menu", "links": [17, 25, 28, 36] }, { "index": 17, "speaker": "aidyn:entity/0x0238" }] },
+      "aidyn:script/0x038E": { "nodes": [{ "index": 3, "speaker": "aidyn:entity/0x0229" }] },
+      "aidyn:script/0x03AC": { "nodes": [{ "index": 6, "speaker": "aidyn:entity/0x0243" }] },
+      "aidyn:script/0x03BB": { "nodes": [{ "index": 78, "kind": "Menu", "links": [79, 82, 84] }] },
+      "aidyn:script/0x03DB": { "nodes": [{ "index": 15, "links": [16, 18, 20] }, { "index": 24, "links": [25, 28, 30] }, { "index": 38, "links": [39, 43, 46] }] }
+    },
+    "records": [
+      { "patch": "aidyn:script/0x0375", "nodes": [{ "index": 17, "speaker": "aidyn:entity/0x023F" }] },
+      { "patch": "aidyn:script/0x038E", "nodes": [{ "index": 3, "speaker": "aidyn:entity/0x023F" }] },
+      { "patch": "aidyn:script/0x03AC", "nodes": [{ "index": 6, "speaker": "aidyn:entity/0x023F" }] },
+      {
+        "patch": "aidyn:script/0x03BB",
+        "nodes": [{ "index": 79, "speaker": "aidyn:entity/0x023F" }, { "index": 82, "speaker": "aidyn:entity/0x023F" }, { "index": 84, "speaker": "aidyn:entity/0x023F" }]
+      },
+      {
+        "patch": "aidyn:script/0x03DB",
+        "nodes": [
+          { "index": 16, "speaker": "aidyn:entity/0x023F" }, { "index": 18, "speaker": "aidyn:entity/0x023F" }, { "index": 20, "speaker": "aidyn:entity/0x023F" },
+          { "index": 25, "speaker": "aidyn:entity/0x023F" }, { "index": 28, "speaker": "aidyn:entity/0x023F" }, { "index": 30, "speaker": "aidyn:entity/0x023F" },
+          { "index": 39, "speaker": "aidyn:entity/0x023F" }, { "index": 43, "speaker": "aidyn:entity/0x023F" }, { "index": 46, "speaker": "aidyn:entity/0x023F" }
+        ]
+      }
+    ]
+  },
+  {
+    // The King is Phelan. No one else has heard of a Lloyd.
+    "fix": "Gechina knows the King's name",
+    "finds": {},
+    "records": [{ "patch": "aidyn:script/0x03B8", "nodes": [{ "index": 45, "text": { "$text": "aidyn:script/0x03B8/45", "$swap": [["Lloyd", "Phelan"]] } }] }]
+  },
+  {
+    "fix": "Typing mistakes in the tower's scenes",
+    "finds": {},
+    "records": [
+      { "patch": "aidyn:script/0x0475", "nodes": [{ "index": 27, "text": { "$text": "aidyn:script/0x0475/27", "$swap": [["or with you", "or without you"]] } }] },
+      { "patch": "aidyn:script/0x0477", "nodes": [{ "index": 24, "text": { "$text": "aidyn:script/0x0477/24", "$swap": [["Are saying", "Are you saying"]] } }] },
+      { "patch": "aidyn:script/0x0487", "nodes": [{ "index": 41, "text": { "$text": "aidyn:script/0x0487/41", "$swap": [["it though", "it through"]] } }] },
+      { "patch": "aidyn:script/0x048F", "nodes": [{ "index": 132, "text": { "$text": "aidyn:script/0x048F/132", "$swap": [["in it's", "in its"]] } }] },
+      { "patch": "aidyn:script/0x0490", "nodes": [{ "index": 90, "text": { "$text": "aidyn:script/0x0490/90", "$swap": [["I  in", "I be in"]] } }] }
+    ]
+  }
+]
