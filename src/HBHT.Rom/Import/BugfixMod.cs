@@ -21,41 +21,68 @@ internal static class BugfixMod
 
     private static readonly JsonSerializerOptions Written = new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-    /// <summary>A fix doesn't know the records it finds.</summary>
-    private sealed class DoesntFit(string what) : Exception(what);
+    private const string Mushroom = "mushroom.json";
 
-    /// <summary>Writes the mod for <paramref name="game"/>, the base plugin just imported, into <paramref name="directory"/>, and returns what was left out of it, as a ROM hack changed what it fixes.</summary>
+    /// <summary>
+    /// Writes the mod for <paramref name="game"/>, the base plugin just imported, into <paramref name="directory"/>, with the fixes the player chose, and returns what was left out of it, as a
+    /// ROM hack changed what it fixes.
+    /// </summary>
     public static IReadOnlyList<string> Write(PluginSet game, string directory, ImportInfo import)
     {
+        var options = import.Options ?? ImportOptions.Default;
         List<string> left = [];
+        HashSet<string> made = [];
         var files = new List<(string File, JsonArray Records)>();
-        foreach (var (file, name, fix) in new (string, string, Func<PluginSet, JsonArray>)[]
-        {
-            ("recruiting.json", "the recruiting scenes", Recruiting),
-            ("becan.json", "Becan at the inn", Becan),
-            ("words.json", "Sense Aura's words", Words),
-        })
+        var shapes = new Dictionary<RecordId, byte[]>();
+
+        void Add(string file, string name, IReadOnlyList<string> needs, Func<JsonArray> fix)
         {
             try
             {
-                files.Add((file, fix(game)));
+                if (needs.FirstOrDefault(n => !made.Contains(n)) is { } missing)
+                    throw new DoesntFitException($"it needs \"{missing}\"");
+                var records = fix();
+                made.Add(name);
+                if (files.FirstOrDefault(f => f.File == file).Records is not { } there)
+                    files.Add((file, there = []));
+                foreach (var record in records)
+                    there.Add(record!.DeepClone());
             }
-            catch (DoesntFit e) when (import.Edits is not null)
+            catch (DoesntFitException e) when (import.Edits is not null)
             {
                 left.Add($"{name} ({e.Message})");
             }
         }
-        // Becan asks for room by the shared script.
-        if (files.Any(f => f.File == "becan.json") && files.All(f => f.File != "recruiting.json"))
+
+        if (options.BugfixMod)
         {
-            files.RemoveAll(f => f.File == "becan.json");
-            left.Add("Becan at the inn (it needs the recruiting scenes)");
+            Add("recruiting.json", "The recruiting scenes share one script", [], () => Recruiting(game));
+            Add("becan.json", "Becan at the inn", ["The recruiting scenes share one script"], () => Becan(game));
+            Add("words.json", "Sense Aura's words", [], () => Words(game));
         }
+        foreach (var file in FixFile.Names.Where(f => f == Mushroom ? options.FixMushroom : options.BugfixMod))
+        {
+            foreach (var fix in FixFile.Of(file))
+                Add(file, fix.Name, fix.Needs, () =>
+                {
+                    var records = FixFile.Make(game, fix);
+                    foreach (var (id, shape) in fix.Shapes)
+                        shapes.Add(id, shape);
+                    return records;
+                });
+        }
+
         Directory.CreateDirectory(Path.Combine(directory, "records"));
         File.WriteAllBytes(Path.Combine(directory, PluginManifest.FileName), JsonSerializer.SerializeToUtf8Bytes(
             new PluginManifest(Id, "Bug fixes", "1.0.0", Dependencies: [RecordId.BaseNamespace], Import: import), PluginJson.Options));
         foreach (var (file, records) in files)
             File.WriteAllText(Path.Combine(directory, "records", file), records.ToJsonString(Written).ReplaceLineEndings("\n") + "\n");
+        foreach (var (id, shape) in shapes)
+        {
+            var path = Path.Combine(directory, "assets", id.Namespace, id.Type, id.Key + ".glb");
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllBytes(path, shape);
+        }
         return left;
     }
 
@@ -214,7 +241,7 @@ internal static class BugfixMod
         var from = NodesOf(game, part.Script);
         var where = $"script 0x{part.Script:X4} node {part.Test}";
         if (from.GetValueOrDefault(part.Test) is not { } test || (string?)test["condition"]?["op"] != "check.member" || (string?)test["condition"]!["entity"] != member || Links(test) is not [var start, var on])
-            throw new DoesntFit($"{where} isn't the test of whether {member} is in the party");
+            throw new DoesntFitException($"{where} isn't the test of whether {member} is in the party");
         HashSet<int> beyond = [on, part.Until ?? on];
         // In the order they're met, so that what's said first is first.
         List<int> taken = [];
@@ -225,7 +252,7 @@ internal static class BugfixMod
                 continue;
             taken.Add(at);
             if (taken.Count > 40 || !from.TryGetValue(at, out var node))
-                throw new DoesntFit($"what {where} leads to doesn't come back to the next member");
+                throw new DoesntFitException($"what {where} leads to doesn't come back to the next member");
             if (!Leaves(node))
                 Links(node).ForEach(waiting.Enqueue);
         }
@@ -239,7 +266,7 @@ internal static class BugfixMod
             {
                 var text = (string?)copy["text"] ?? "";
                 if (!text.Contains(says, StringComparison.Ordinal))
-                    throw new DoesntFit($"script 0x{part.Script:X4} node {at} doesn't say {says}");
+                    throw new DoesntFitException($"script 0x{part.Script:X4} node {at} doesn't say {says}");
                 copy["text"] = text.Replace(says, goodbye.Instead, StringComparison.Ordinal);
             }
             if (Leaves(copy))
@@ -262,11 +289,11 @@ internal static class BugfixMod
     {
         var nodes = NodesOf(game, scene.Script);
         var where = $"script 0x{scene.Script:X4}";
-        JsonObject At(int index) => nodes.GetValueOrDefault(index) ?? throw new DoesntFit($"{where} has no node {index}");
+        JsonObject At(int index) => nodes.GetValueOrDefault(index) ?? throw new DoesntFitException($"{where} has no node {index}");
         bool Asks(int index) => (string?)At(index)["condition"]?["op"] == "check.member";
         if (!Asks(scene.Stage) || !Asks(scene.First) || Links(At(scene.From)) is not [var first] || first != scene.First
             || !nodes.Values.Any(n => Leaves(n) && Links(n) is [var left] && left == scene.Left))
-            throw new DoesntFit($"{where} doesn't ask the party to make room as it did");
+            throw new DoesntFitException($"{where} doesn't ask the party to make room as it did");
         At(scene.Staged);
         At(scene.Nobody);
 
@@ -293,7 +320,7 @@ internal static class BugfixMod
         else
         {
             if (Links(At(tells.Before)) is not [var from] || from != scene.From)
-                throw new DoesntFit($"{where} node {tells.Before} isn't the line before node {scene.From}");
+                throw new DoesntFitException($"{where} node {tells.Before} isn't the line before node {scene.From}");
             JsonObject Flags(string name, string op, JsonNode to) =>
                 new() { ["index"] = New(name), ["kind"] = "Line", ["effect"] = new JsonObject { ["op"] = op, ["flag"] = tells.Flag }, ["links"] = new JsonArray(to) };
             patch.Add(new JsonObject { ["index"] = tells.Before, ["links"] = new JsonArray(New("tell")) });
@@ -358,7 +385,7 @@ internal static class BugfixMod
         string Said(int node) => (string?)talk.GetValueOrDefault(node)?["text"] ?? "";
         if (Links(talk.GetValueOrDefault(0) ?? []) is not [1, 2] || Links(talk.GetValueOrDefault(9) ?? []) is not [10] || Links(talk.GetValueOrDefault(34) ?? []) is not [35]
             || Links(talk.GetValueOrDefault(6) ?? []) is not [7] || Said(29).Length == 0)
-            throw new DoesntFit("script 0x045B isn't Becan's talk at the inn");
+            throw new DoesntFitException("script 0x045B isn't Becan's talk at the inn");
 
         JsonArray patch =
         [
@@ -405,7 +432,7 @@ internal static class BugfixMod
         var combat = RecordId.Parse($"{RecordId.BaseNamespace}:combat/0");
         var says = (string?)game.GetJson(combat)?["text"]?["aura"]?["hitPoints"] ?? "";
         if (!says.Contains("Hitpoints", StringComparison.Ordinal))
-            throw new DoesntFit("Sense Aura doesn't say Hitpoints");
+            throw new DoesntFitException("Sense Aura doesn't say Hitpoints");
         return [new JsonObject { ["patch"] = combat.ToString(), ["text"] = new JsonObject { ["aura"] = new JsonObject { ["hitPoints"] = says.Replace("Hitpoints", "Hit Points", StringComparison.Ordinal) } } }];
     }
 
@@ -418,7 +445,7 @@ internal static class BugfixMod
     private static string Flag(int number) => RecordId.Decimal(RecordTypes.Flag, number).ToString();
 
     private static Dictionary<int, JsonObject> NodesOf(PluginSet game, int script) =>
-        (game.GetJson(RecordId.Hex(RecordTypes.Script, script))?["nodes"] as JsonArray ?? throw new DoesntFit($"there's no script 0x{script:X4}")).OfType<JsonObject>().ToDictionary(n => (int)n["index"]!);
+        (game.GetJson(RecordId.Hex(RecordTypes.Script, script))?["nodes"] as JsonArray ?? throw new DoesntFitException($"there's no script 0x{script:X4}")).OfType<JsonObject>().ToDictionary(n => (int)n["index"]!);
 
     private static List<int> Links(JsonObject node) => [.. (node["links"] as JsonArray ?? []).Select(l => (int)l!)];
 }

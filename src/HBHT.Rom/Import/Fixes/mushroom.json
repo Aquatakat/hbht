@@ -1,0 +1,21 @@
+[
+  {
+    // The way past it is narrower than Alaron. Its collision is a box among the chunk's own triangles, so an opening takes that out, and the mushroom itself
+    // blocks the way where it's moved to: 0.1 toward the rock east of it and 0.7 north along the rock's face, past the corner opposite.
+    "fix": "The Roog Cave's mushroom is out of the way",
+    "finds": {
+      "aidyn:chunk/10/D01": { "objects": [{ "index": 12, "position": [11.234437, -0.11293948, 22.542595], "models": [{ "model": "aidyn:scene/0x0BCB" }] }] }
+    },
+    // The original's box, in the coordinates of its model, which is half as large where it stands.
+    "shapes": { "fixes:scene/mushroom_box": { "corners": [[1, 0], [0, 1], [-1, 0], [0, -1]], "from": -0.179, "to": 1.949 } },
+    "records": [
+      {
+        "patch": "aidyn:chunk/10/D01",
+        "objects": [
+          { "index": 12, "position": [11.110437, -0.11293948, 23.238594], "blocks": true, "shape": "fixes:scene/mushroom_box" },
+          { "type": "opening", "index": "fixes:mushroom_was", "position": [11.234437, 0, 22.542595], "size": [0.78, 1.2, 0.78], "rotation": [0, -0.509, 0] }
+        ]
+      }
+    ]
+  }
+]

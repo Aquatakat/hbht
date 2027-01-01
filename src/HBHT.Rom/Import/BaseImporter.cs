@@ -77,7 +77,7 @@ public static class BaseImporter
         var fixing = fixes + ".importing";
         if (Directory.Exists(fixing))
             Directory.Delete(fixing, recursive: true);
-        if (options.BugfixMod)
+        if (options is { BugfixMod: true } or { FixMushroom: true })
         {
             left = BugfixMod.Write(written, fixing, import);
             var both = PluginSet.Load([staging, fixing]).Validate(unread: false);

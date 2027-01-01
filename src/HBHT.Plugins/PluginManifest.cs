@@ -39,7 +39,7 @@ public sealed record ImportInfo(int Importer, string Rom, string RomVersion, Imp
 /// and a re-import can tell.
 /// </summary>
 /// <param name="FixMushroom">
-/// Move the Roog Cave's mushroom out of the passage's neck, the correction the importer makes by default
+/// Have the bugfix mod move the Roog Cave's mushroom out of the passage's neck
 /// (docs/systems/importer.md#the-players-choices). Without it, the mushroom stands where the ROM has it.
 /// </param>
 /// <param name="WeldSeams">
@@ -47,7 +47,7 @@ public sealed record ImportInfo(int Importer, string Rom, string RomVersion, Imp
 /// (docs/systems/rendering.md#seams-between-meshes). Without it, the meshes are where the ROM has them.
 /// </param>
 /// <param name="BugfixMod">
-/// Write the bugfix mod beside the base plugin (docs/systems/bugfix-mod.md). Without it, one an earlier import wrote is taken away.
+/// Have the other fixes in the bugfix mod, which goes beside the base plugin (docs/systems/bugfix-mod.md). With neither these nor the mushroom's, there's no mod, and one an earlier import wrote is taken away.
 /// </param>
 public sealed record ImportOptions(bool FixMushroom = true, bool WeldSeams = true, bool BugfixMod = true)
 {
@@ -90,7 +90,7 @@ public static class BasePlugin
     /// <see cref="Diagnose"/> refuses a base plugin another version wrote. Branches made in parallel
     /// each raise it, so renumber on merge; the commit says what changed.
     /// </summary>
-    public const int ImporterVersion = 126;
+    public const int ImporterVersion = 127;
 
     /// <summary>
     /// What's wrong with the imported base plugin under <paramref name="pluginsDirectory"/>, worded for the player, or null if

@@ -23,7 +23,7 @@ internal sealed class ImportContext(RomImage rom, string staging, IProgress<stri
 {
     public RomImage Rom { get; } = rom;
 
-    /// <summary>The player's choices for the import, such as whether to move the Roog Cave's mushroom (<see cref="MapCorrections"/>).</summary>
+    /// <summary>The player's choices for the import, such as whether to weld the seams (<see cref="ImportOptions.WeldSeams"/>).</summary>
     public ImportOptions Options { get; } = options ?? ImportOptions.Default;
 
     /// <summary>The folder being written, which replaces the plugin's once the import is done.</summary>

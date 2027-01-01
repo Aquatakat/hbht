@@ -1,6 +1,6 @@
 # The bugfix mod
 
-Fixes to the original's content that the user chose, as a mod, `fixes`, that the importer writes beside the base plugin ([ADR 0029](../adr/0029-content-fixes-wait-for-a-bugfix-mod.md)). The base plugin stays the ROM's content, and a player can leave the mod out: **Leave the bugs in** on the import page, `--no-fixes` from the command line, or by deleting its folder.
+Fixes to the original's content that the user chose, as a mod, `fixes`, that the importer writes beside the base plugin ([ADR 0029](../adr/0029-content-fixes-wait-for-a-bugfix-mod.md)). The base plugin stays the ROM's content, and a player can leave the mod out: **Leave the bugs in** on the import page, `--no-fixes` from the command line, or by deleting its folder. The mushroom in the Roog Cave is a choice of its own there ([movement](movement.md#the-roog-caves-mushroom)).
 
 ## Why the importer makes it
 
@@ -9,9 +9,20 @@ The fixes move the game's own lines about: each companion's reply is taken out o
 - **It's an import**: its manifest has an `import`, so the editor won't open it to change, as with the base plugin. A mod of anyone's patches it instead.
 - **It loads right after the base plugin**, before every other mod (`PluginSet.LoadOrder` puts an import first), so a mod that changes the same field has the last word.
 - **A folder called `fixes` that the importer didn't write is someone's mod.** The import stops before it has done anything, and says so.
-- **Each fix checks the records it changes** and refuses what it doesn't know (`DoesntFit`). From the versions' own ROMs that's the importer's error. From a ROM hack the fix is left out, and the import says which, in its output and the log. Both of the hacks the user has take all of them.
+- **Each fix checks the records it changes** and refuses what it doesn't know (`DoesntFitException`). From the versions' own ROMs that's the importer's error. From a ROM hack the fix is left out, and the import says which, in its output and the log. Both of the hacks the user has take all of them.
 
-To add a fix, write a method that returns its patches and list it in `BugfixMod.Write`, with a test in `BugfixModTests` that plays what it changes. A change to what's written needs a new `BasePlugin.ImporterVersion`, as any of the importer's does.
+### Adding a fix
+
+Most are data, in `src/HBHT.Rom/Import/Fixes/*.json`, a file to a theme (`FixFile`). Each has:
+
+- **`fix`**, its name, said where a ROM hack leaves it out.
+- **`finds`**, the parts of the game's records that it goes by, as they're expected. Name what the fix would be wrong without, not whole records.
+- **`records`**, what it adds to the mod: patches, and records of the mod's own.
+- **`needs`**, the fixes it can't be without, if any, and **`shapes`**, blocks for a scene object's `shape`.
+
+**The game's words never go in them.** A fix that moves a line or changes a word says where the line is, and the importer puts it in: `{ "$text": "aidyn:script/0x0382/110", "$swap": [["old", "new"]] }` for a text, and `"$node": "aidyn:script/0x0382/110"` in a node to copy that one. A word or two to swap or to recognize is all right. Lines that the original lacks are written for the mod, and are as few and as short as they can be.
+
+What has to be worked out from the records, such as the recruiting scenes, is a method of `BugfixMod`. Each fix has a test that plays what it changes, and a change to what's written needs a new `BasePlugin.ImporterVersion`.
 
 ## The fixes
 
@@ -34,6 +45,14 @@ Once he had been let go, Becan was gone for good. His shop in Erromon has him on
 - **His talk can be had again.** Its first node ended it for good once he had rejoined (3162). He's asked back as often as he's let go.
 - **With a full party he has them make room**, as the others at the inn do, where his talk only sent him away.
 - "the group is fill" is "full".
+
+### What Fyrsil teaches
+
+Fyrsil (`aidyn:entity/0x140D`) offers to train Alaron before Lugash, and has no sheet to teach from. 1.0 read the wrong table, and had him teach what an Ugarit stallholder knows ([pause-menu](pause-menu.md)). The port opened nothing. What he teaches in the mod is made up for it, the user's choice: Wizard to 10, Loremaster to 8, vs. Star and vs. Necromancy to 10, and Dispel Star, Dispel Necro and Sense Aura to 8. Every spell Lugash has is Star or Necromancy, and Sense Aura suits a blind man who tells fortunes.
+
+### The Aspect Potion
+
+The potion called "A" (`aidyn:item/0x100B`) has no effect and no description, and 1.0 turns it into a Healing Potion as the party gains it. There are eight: three each in two chests on the Overworld (G09 and H12), one in a chest in `14/A03` and one in the maze under Shamsuk's Tower. In the mod it stays what it is, the **Aspect Potion**: for a day, a Solar drinker is Lunar and a Lunar one Solar. No recipe makes it and no shop sells it, as in the original. Its effect, `aspect`, is there for any mod ([magic](magic.md#the-effect-vocabulary)).
 
 ### Words
 

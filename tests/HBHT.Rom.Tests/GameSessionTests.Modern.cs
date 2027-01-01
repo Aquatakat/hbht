@@ -184,17 +184,8 @@ public sealed partial class GameSessionTests
     [Fact]
     public void InModernMovementAlaronPassesTheMovedRoogCaveMushroomEveryWayAndWedgesWhereTheROMHasIt()
     {
-        var (chunk, rom) = RoogD01();
-        var set = Data.Set.Get<MapSetRecord>(RecordId.Decimal(RecordTypes.MapSet, (int)MapSet.RoogCave));
-        var entry = Data.Set.Get<ChunkRecord>(Ids.Chunk((int)MapSet.RoogCave, "D01"));
-        CollisionWorld World(IEnumerable<CollisionTriangle> triangles)
-        {
-            var world = new CollisionWorld();
-            world.Add(ChunkKey.Of(entry), triangles, set.Origin(entry.Row, entry.Column));
-            return world;
-        }
-        var imported = World(CollisionMesh.For(Data.Set, entry.Collision!.Value));
-        var original = World(CollisionMesh.Read(CollisionGltf.Export([(chunk, rom)], placeInSet: false)));
+        var (imported, origin) = RoogWorld(Data.Fixed);
+        var (original, _) = RoogWorld(Data.Set);
         var stuck = new List<string>();
         foreach (var (world, which) in new[] { (imported, "moved"), (original, "the ROM's") })
         foreach (var (name, input) in new[] { ("run", new MoveInput(new Vector2(0, 1))), ("walk", new MoveInput(new Vector2(0, 0.6f))),
@@ -203,10 +194,10 @@ public sealed partial class GameSessionTests
         foreach (var side in new[] { -0.2f, -0.1f, 0f, 0.1f, 0.2f })
         {
             var way = northward ? RoogNeck : [.. RoogNeck.Reverse()];
-            if (ThroughRoogNeck(world, set.Origin(entry.Row, entry.Column), way, side, input, MovementMode.Modern) is { } at)
+            if (ThroughRoogNeck(world, origin, way, side, input, MovementMode.Modern) is { } at)
                 stuck.Add($"{which}: {name} {(northward ? "north" : "south")} from {side}");
         }
-        // Moved, as the importer does by default, he passes every way; where the ROM has it, every way wedges him, where the
+        // Moved, as the bugfix mod has it, he passes every way; where the ROM has it, every way wedges him, where the
         // original's running passes, its walls lifting him the higher he squeezes.
         Assert.DoesNotContain(stuck, s => s.StartsWith("moved", StringComparison.Ordinal));
         Assert.Equal(30, stuck.Count);

@@ -34,7 +34,7 @@ A record here is a decision that binds work across systems: something a session 
 | [0025](0025-chunks-load-off-the-main-thread.md) | Chunks load off the main thread only where it can't change the game. View-building code must be safe off the main thread, and the main thread never waits |
 | [0026](0026-controls-are-bound-by-situation.md) | Controls are listed by what the player does in each situation and bound per device in the core. Conflicts are checked within a situation, and the essential controls always keep a binding |
 | [0028](0028-the-project-is-hbht.md) | The project is HBHT. "aidyn" stays only for the game's names and the imported data |
-| [0029](0029-content-fixes-wait-for-a-bugfix-mod.md) | The base import fixes only content that breaks the game. Other content fixes go in a bugfix mod, which the importer writes beside it, and a change to how assets are drawn can be an import option |
+| [0029](0029-content-fixes-wait-for-a-bugfix-mod.md) | The base import fixes no content. Content fixes go in a bugfix mod, which the importer writes beside it, and a change to how assets are drawn can be an import option |
 | [0037](0037-save-format-2.md) | A change that would break a save bumps the save format and adds a step that brings old saves up silently as they're read |
 | [0038](0038-the-renderer-is-the-players-choice.md) | The renderer is the player's choice. The original's look is the same under all three, and every drawing change is checked under each |
 | [0046](0046-the-engines-numbers-are-read-not-kept-in-flags.md) | Content reads the engine's numbers through condition ops, in derived flags' formulas too, not from runs of flags |
