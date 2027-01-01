@@ -53,7 +53,6 @@
       { "id": "fixes:flag/godric_has_a_farewell", "label": "Godric has travelled with Alaron, lives, and hasn't said farewell", "formula": { "kind": "Logic", "operation": "Mask", "operand": 1, "inputs": ["fixes:flag/travelled_with_godric", "aidyn:flag/616", "aidyn:flag/604"] } },
       { "id": "fixes:flag/baird_has_a_farewell", "label": "Baird has travelled with Alaron, lives, and hasn't said farewell", "formula": { "kind": "Logic", "operation": "Mask", "operand": 1, "inputs": ["fixes:flag/travelled_with_baird", "aidyn:flag/623", "aidyn:flag/607"] } },
       { "id": "fixes:flag/donovan_has_a_farewell", "label": "Donovan has travelled with Alaron, lives, and hasn't said farewell", "formula": { "kind": "Logic", "operation": "Mask", "operand": 1, "inputs": ["fixes:flag/travelled_with_donovan", "aidyn:flag/620", "aidyn:flag/608"] } },
-      { "id": "fixes:flag/someone_has_a_farewell", "label": "Someone who has travelled with Alaron hasn't said farewell", "formula": { "kind": "Logic", "operation": "Or", "operand": 0, "inputs": ["fixes:flag/brenna_has_a_farewell", "fixes:flag/rheda_has_a_farewell", "fixes:flag/arturo_has_a_farewell", "fixes:flag/sholeh_has_a_farewell", "fixes:flag/keelin_has_a_farewell", "fixes:flag/godric_has_a_farewell", "fixes:flag/baird_has_a_farewell", "fixes:flag/donovan_has_a_farewell"] } },
       { "patch": "aidyn:flag/5202", "label": "After Phelan's death, Brenna has a farewell to say", "formula": { "kind": "Logic", "operation": "And", "operand": 0, "inputs": ["aidyn:flag/599", "fixes:flag/brenna_has_a_farewell"] } },
       { "patch": "aidyn:flag/5204", "label": "After Phelan's death, Rheda has a farewell to say", "formula": { "kind": "Logic", "operation": "And", "operand": 0, "inputs": ["aidyn:flag/599", "fixes:flag/rheda_has_a_farewell"] } },
       { "patch": "aidyn:flag/5203", "label": "After Phelan's death, Arturo has a farewell to say", "formula": { "kind": "Logic", "operation": "And", "operand": 0, "inputs": ["aidyn:flag/599", "fixes:flag/arturo_has_a_farewell"] } },
@@ -72,48 +71,123 @@
       },
       {
         "patch": "aidyn:trigger/3",
-        "if": [{ "op": "check.flag", "flag": "fixes:flag/someone_has_a_farewell", "between": { "min": 0, "max": 0 } }]
+        "if": [
+          { "op": "check.flag", "flag": "fixes:flag/brenna_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/rheda_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/arturo_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/sholeh_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/keelin_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/godric_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/baird_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/donovan_has_a_farewell", "between": { "min": 0, "max": 0 } }
+        ]
       },
+      // After each, the film's trigger asks of the others by name. One flag for everyone would do for the game, but not for the bot: it takes a derived flag as it was before the scene, which
+      // is what changes that one.
       // The film's own trigger goes first and ends it there, so this is for where someone has one to say.
       { "id": "fixes:trigger/farewells", "on": "script.ended", "subject": "aidyn:script/0x04FE", "do": [{ "op": "trek.returnTo", "place": "aidyn:chunk/4/A01", "position": [64, 0.85, 14.4], "heading": [-1, 0] }] },
       {
         "id": "fixes:trigger/after_brennas_farewell", "on": "script.ended", "subject": "aidyn:script/0x04FF",
-        "if": [{ "op": "check.flag", "flag": "fixes:flag/someone_has_a_farewell", "between": { "min": 0, "max": 0 } }],
+        "if": [
+          { "op": "check.flag", "flag": "fixes:flag/rheda_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/arturo_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/sholeh_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/keelin_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/godric_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/baird_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/donovan_has_a_farewell", "between": { "min": 0, "max": 0 } }
+        ],
         "do": [{ "op": "cinematic.play", "cinematic": "aidyn:cinematic/3" }]
       },
       {
         "id": "fixes:trigger/after_rhedas_farewell", "on": "script.ended", "subject": "aidyn:script/0x0502",
-        "if": [{ "op": "check.flag", "flag": "fixes:flag/someone_has_a_farewell", "between": { "min": 0, "max": 0 } }],
+        "if": [
+          { "op": "check.flag", "flag": "fixes:flag/brenna_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/arturo_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/sholeh_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/keelin_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/godric_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/baird_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/donovan_has_a_farewell", "between": { "min": 0, "max": 0 } }
+        ],
         "do": [{ "op": "cinematic.play", "cinematic": "aidyn:cinematic/3" }]
       },
       {
         "id": "fixes:trigger/after_arturos_farewell", "on": "script.ended", "subject": "aidyn:script/0x0501",
-        "if": [{ "op": "check.flag", "flag": "fixes:flag/someone_has_a_farewell", "between": { "min": 0, "max": 0 } }],
+        "if": [
+          { "op": "check.flag", "flag": "fixes:flag/brenna_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/rheda_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/sholeh_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/keelin_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/godric_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/baird_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/donovan_has_a_farewell", "between": { "min": 0, "max": 0 } }
+        ],
         "do": [{ "op": "cinematic.play", "cinematic": "aidyn:cinematic/3" }]
       },
       {
         "id": "fixes:trigger/after_sholehs_farewell", "on": "script.ended", "subject": "aidyn:script/0x0508",
-        "if": [{ "op": "check.flag", "flag": "fixes:flag/someone_has_a_farewell", "between": { "min": 0, "max": 0 } }],
+        "if": [
+          { "op": "check.flag", "flag": "fixes:flag/brenna_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/rheda_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/arturo_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/keelin_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/godric_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/baird_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/donovan_has_a_farewell", "between": { "min": 0, "max": 0 } }
+        ],
         "do": [{ "op": "cinematic.play", "cinematic": "aidyn:cinematic/3" }]
       },
       {
         "id": "fixes:trigger/after_keelins_farewell", "on": "script.ended", "subject": "aidyn:script/0x0505",
-        "if": [{ "op": "check.flag", "flag": "fixes:flag/someone_has_a_farewell", "between": { "min": 0, "max": 0 } }],
+        "if": [
+          { "op": "check.flag", "flag": "fixes:flag/brenna_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/rheda_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/arturo_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/sholeh_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/godric_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/baird_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/donovan_has_a_farewell", "between": { "min": 0, "max": 0 } }
+        ],
         "do": [{ "op": "cinematic.play", "cinematic": "aidyn:cinematic/3" }]
       },
       {
         "id": "fixes:trigger/after_godrics_farewell", "on": "script.ended", "subject": "aidyn:script/0x0503",
-        "if": [{ "op": "check.flag", "flag": "fixes:flag/someone_has_a_farewell", "between": { "min": 0, "max": 0 } }],
+        "if": [
+          { "op": "check.flag", "flag": "fixes:flag/brenna_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/rheda_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/arturo_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/sholeh_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/keelin_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/baird_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/donovan_has_a_farewell", "between": { "min": 0, "max": 0 } }
+        ],
         "do": [{ "op": "cinematic.play", "cinematic": "aidyn:cinematic/3" }]
       },
       {
         "id": "fixes:trigger/after_bairds_farewell", "on": "script.ended", "subject": "aidyn:script/0x0506",
-        "if": [{ "op": "check.flag", "flag": "fixes:flag/someone_has_a_farewell", "between": { "min": 0, "max": 0 } }],
+        "if": [
+          { "op": "check.flag", "flag": "fixes:flag/brenna_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/rheda_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/arturo_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/sholeh_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/keelin_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/godric_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/donovan_has_a_farewell", "between": { "min": 0, "max": 0 } }
+        ],
         "do": [{ "op": "cinematic.play", "cinematic": "aidyn:cinematic/3" }]
       },
       {
         "id": "fixes:trigger/after_donovans_farewell", "on": "script.ended", "subject": "aidyn:script/0x0507",
-        "if": [{ "op": "check.flag", "flag": "fixes:flag/someone_has_a_farewell", "between": { "min": 0, "max": 0 } }],
+        "if": [
+          { "op": "check.flag", "flag": "fixes:flag/brenna_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/rheda_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/arturo_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/sholeh_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/keelin_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/godric_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "fixes:flag/baird_has_a_farewell", "between": { "min": 0, "max": 0 } }
+        ],
         "do": [{ "op": "cinematic.play", "cinematic": "aidyn:cinematic/3" }]
       }
     ]
