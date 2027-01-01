@@ -23,24 +23,29 @@ public static class BaseImporter
     /// <summary>
     /// Imports <paramref name="rom"/> into <paramref name="directory"/>, replacing what's there, with the player's choices
     /// (<see cref="ImportOptions.Default"/> if none), which the manifest records. It writes to a sibling folder first, so a failed
-    /// import leaves the old one in place.
+    /// import leaves the old one in place. The bugfix mod goes beside it (<see cref="BugfixMod"/>), if it's among the choices.
     /// </summary>
-    public static void Import(RomImage rom, string directory, IProgress<string>? progress = null, ImportOptions? options = null)
+    /// <returns>What a ROM hack's changes left out of the bugfix mod, to tell the player.</returns>
+    public static IReadOnlyList<string> Import(RomImage rom, string directory, IProgress<string>? progress = null, ImportOptions? options = null)
     {
         if (rom.Version.ResearchOnly)
             throw new UnsupportedRomException(rom.Sha1, rom.Header, $"The {rom.Version.Name} ROM is for research only (ADR 0007).");
         options ??= ImportOptions.Default;
 
         directory = Path.GetFullPath(directory);
+        var fixes = BugfixPlugin.DirectoryFor(directory);
+        if (!BugfixPlugin.IsOurs(fixes))
+            throw new InvalidDataException($"There's a mod at {fixes} that the importer didn't write, where the bugfix mod goes. Move it elsewhere and import again.");
         var staging = directory + ".importing";
         if (Directory.Exists(staging))
             Directory.Delete(staging, recursive: true);
         Directory.CreateDirectory(staging);
 
+        var import = new ImportInfo(BasePlugin.ImporterVersion, rom.Sha1, rom.Version.Name, options, rom.Edits?.Parts);
         var context = new ImportContext(rom, staging, progress, options);
         context.WriteJson(PluginManifest.FileName, new PluginManifest(
             RecordId.BaseNamespace, "Aidyn Chronicles: The First Mage", "1.0.0",
-            Import: new ImportInfo(BasePlugin.ImporterVersion, rom.Sha1, rom.Version.Name, options, rom.Edits?.Parts)));
+            Import: import));
 
         WorldImporter.Import(context);
         KindImporter.Import(context);
@@ -68,9 +73,26 @@ public static class BaseImporter
         if (ReadBackDiffers(written, context.Built) is { Count: > 0 } differ)
             throw new InvalidDataException($"The import doesn't read back as it was built: {string.Join(", ", differ.Take(20))}{(differ.Count > 20 ? $" and {differ.Count - 20} more" : "")}.");
 
-        if (Directory.Exists(directory))
-            Directory.Delete(directory, recursive: true);
-        Directory.Move(staging, directory);
+        IReadOnlyList<string> left = [];
+        var fixing = fixes + ".importing";
+        if (Directory.Exists(fixing))
+            Directory.Delete(fixing, recursive: true);
+        if (options.BugfixMod)
+        {
+            left = BugfixMod.Write(written, fixing, import);
+            var both = PluginSet.Load([staging, fixing]).Validate(unread: false);
+            if (!both.IsClean)
+                throw new InvalidDataException($"The bugfix mod doesn't fit the import. {both.Describe(20)}");
+        }
+
+        foreach (var (made, place) in new[] { (staging, directory), (fixing, fixes) })
+        {
+            if (Directory.Exists(place))
+                Directory.Delete(place, recursive: true);
+            if (Directory.Exists(made))
+                Directory.Move(made, place);
+        }
+        return left;
     }
 
     /// <summary>The records that, read back, don't hold what the importer built, each written whole (<see cref="PluginJson.Complete"/>).</summary>

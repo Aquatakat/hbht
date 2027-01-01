@@ -239,7 +239,7 @@ public sealed class StageRun
             if (!steps.TryPeek(out var step) || step is not StageStep.Answer answer || answer.Script != script || answer.Node != node || answer.Ran != ran)
                 continue;
             steps.Dequeue();
-            // A test holds at 1 alone, and anything else is as good as anything else.
+            // A test holds or it doesn't, and one value that does is as good as another.
             if (Goes(asked, value) != Goes(asked, answer.Value) || _joined.Contains(answer))
             {
                 value = answer.Value;
@@ -253,7 +253,7 @@ public sealed class StageRun
 
     private string Goes(ScriptAsked asked, int value) => asked is { Ran: not null, Op: ScriptOp.Check stop } ? stop.Holds(value) ? "1" : "0"
         : Game.Plugins.TryGet<ScriptRecord>(asked.Script) is { } record && record.NodeAt(asked.Node) is { Kind: ScriptNodeKind.Case } @case
-        ? string.Join(',', (@case.Links ?? []).Where(l => record.NodeAt(l)?.Selects?.Holds(value) == true)) : value == 1 ? "1" : "0";
+        ? string.Join(',', (@case.Links ?? []).Where(l => record.NodeAt(l)?.Selects?.Holds(value) == true)) : (asked.Op is ScriptOp.Check test ? test.Holds(value) : value == 1) ? "1" : "0";
 
     private static readonly RecordId[] Places = [Who.Leader, Who.Companion1, Who.Companion2, Who.Companion3];
 

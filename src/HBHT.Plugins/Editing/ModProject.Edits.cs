@@ -199,7 +199,7 @@ public sealed partial class ModProject
         if (was is not null && manifest.Id != was.Id)
             throw new ModEditException($"The mod's ID stays {was.Id}: it names every record the mod has, here, in other mods and in saves.");
         if (manifest.Import is not null)
-            throw new ModEditException("Only the base game's plugin is an import.");
+            throw new ModEditException("Only what the importer writes is an import.");
         if (string.IsNullOrWhiteSpace(manifest.Name) || string.IsNullOrWhiteSpace(manifest.Version))
             throw new ModEditException("A mod has a name and a version.");
         foreach (var (ids, field) in new[] { (manifest.Dependencies, "dependencies"), (manifest.LoadAfter, "loadAfter") })

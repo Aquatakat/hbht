@@ -130,7 +130,7 @@ public sealed partial class ModProject
         }
         CheckId(plugin.Manifest.Id);
         if (plugin.Manifest.Import is not null)
-            throw new ModEditException("It's an import of the base game, which only the importer writes.");
+            throw new ModEditException("It's made from the ROM, and only the importer writes it. Change what it has with a patch in a mod of yours.");
         var project = new ModProject(directory, [.. others.Where(p => p.Manifest.Id != plugin.Manifest.Id)]);
         project.Reload();
         return project;

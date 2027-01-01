@@ -120,6 +120,20 @@ public sealed class ScriptCallRecordTests : IDisposable
         Assert.Contains(wrong, p => p.StartsWith("c nodes[0].effect.stopWhen", StringComparison.Ordinal));
     }
 
+    /// <summary>A test holds at 1, or in its between. A case has none, as its links select by theirs.</summary>
+    [Fact]
+    public void ATestMayHaveABetweenAndACaseMayNot()
+    {
+        static string Asks(string key, string kind) => $$"""{ "id": "my:script/{{key}}", "number": 0, "mode": "Conversation", "nodes": [{ "index": 0, "kind": "{{kind}}", "text": "?", "condition": { "op": "check.partySize", "between": { "min": 0, "max": 3 } }, "links": [1, 1] }, { "index": 1, "kind": "Line", "effect": { "op": "script.end" } }] }""";
+        var wrong = Problems($"{Asks("a", "If")}, {Asks("b", "Case")}");
+        Assert.Contains("a Case's links select by theirs", Assert.Single(wrong, p => p.Contains("between", StringComparison.Ordinal)), StringComparison.Ordinal);
+
+        var check = new ScriptOp.CheckPartySize { Between = new ScriptRange(2, 3) };
+        Assert.Equal([false, true, true, false], new[] { 1, 2, 3, 4 }.Select(check.Holds));
+        foreach (var asked in new ScriptOp.Check[] { check, new ScriptOp.CheckPartySize(), new ScriptOp.CheckPartySize { Between = new ScriptRange(0, 3) } })
+            Assert.True(asked.Holds(asked.At(true)) && !asked.Holds(asked.At(false)));
+    }
+
     [Fact]
     public void AListIsChangedInPlaceAndSaidInWords()
     {

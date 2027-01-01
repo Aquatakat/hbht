@@ -105,7 +105,7 @@ internal static class RecordRules
                 foreach (var problem in OpRules(reads, OpUse.Formula, "a flag's formula"))
                     yield return ("formula.check", problem);
                 if (reads is ScriptOp.Check { Between: not null })
-                    yield return ("formula.check", "Only a trigger's condition has a between; a formula compares with its operand.");
+                    yield return ("formula.check", "A formula's condition has no between, as it compares with its operand.");
                 break;
             case MapSetRecord { MinPlayerRadius: not null and not > 0 }:
                 yield return ("minPlayerRadius", "The smallest the player's sphere can be is above 0; leave it out for no floor.");
@@ -146,8 +146,8 @@ internal static class RecordRules
                     {
                         foreach (var problem in OpRules(condition, OpUse.Condition, "a node's condition").Concat(LuaRules(condition, set, true)))
                             yield return ($"{at}.condition", problem);
-                        if (condition is ScriptOp.Check { Between: not null })
-                            yield return ($"{at}.condition", "Only a trigger's condition and what stops a call have a between; a Case's links select by theirs.");
+                        if (node.Kind != ScriptNodeKind.If && condition is ScriptOp.Check { Between: not null })
+                            yield return ($"{at}.condition", "Only a test, a trigger's condition and what stops a call have a between; a Case's links select by theirs.");
                     }
                     if (node.Effect is { } effect)
                     {

@@ -239,6 +239,8 @@ These are a mod called `camp`'s:
 - **A scene names the party by their places**, `hbht:who/leader` and `hbht:who/companion/1` to `/3`, in a text `{player}` and `{companion1}` to `{companion3}`. Three marks do for everyone, and a place with no one in it is passed over, with all it would have said or done. Whoever leaves keeps their place until the scene ends, so they can still be spoken to.
 - **The marks** are `referencePoint`s in the chunk where it's staged, which an npc's or a script object's `script` starts it in. Give each a `mark` that no other in the chunk has, or the first of the two is taken: the base game's go up to 1057, in I08, so from 2001 is safe.
 
+**The base game's own scenes** do the same once its bugs are fixed, as they are unless the player chose otherwise as they imported the game. The importer then writes a mod called `fixes`, whose `fixes:script/make_room` is run by all twelve scenes that someone joins in, with a script for each of the game's companions in its list. For your companion to be asked there, put `fixes` in your mod's `dependencies` and add their script to that list, as below. Your own scene can run `fixes:script/make_room` too, rather than a shared script of its own, and then the game's companions are asked with everyone else's.
+
 ### A companion's own script
 
 Tam's mod needs `camp` in its `dependencies`. It has a script that asks him, and adds that script to the shared list:

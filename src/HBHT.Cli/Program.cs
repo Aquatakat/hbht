@@ -23,8 +23,8 @@ try
     return args switch
     {
         ["identify", var rom] => Identify(rom),
-        ["import", var rom, .. var rest] when OutOnly([.. rest.Where(a => a is not ("--keep-mushroom" or "--keep-seams"))], out var dir) =>
-            Import(rom, dir, new ImportOptions(FixMushroom: !rest.Contains("--keep-mushroom"), WeldSeams: !rest.Contains("--keep-seams"))),
+        ["import", var rom, .. var rest] when OutOnly([.. rest.Where(a => a is not ("--keep-mushroom" or "--keep-seams" or "--no-fixes"))], out var dir) =>
+            Import(rom, dir, new ImportOptions(FixMushroom: !rest.Contains("--keep-mushroom"), WeldSeams: !rest.Contains("--keep-seams"), BugfixMod: !rest.Contains("--no-fixes"))),
         ["borg", "summary", var rom] => BorgSummary(rom),
         ["borg", "dump", var rom, .. var rest] when OutOnly(rest, out var dir) => BorgDump(rom, dir),
         ["db", "dump", var rom, .. var rest] when OutOnly(rest, out var dir) => DbDump(rom, dir),
@@ -94,10 +94,14 @@ static int Import(string path, string? outDir, ImportOptions options)
             Console.Error.WriteLine(line);
     }
     var watch = System.Diagnostics.Stopwatch.StartNew();
-    BaseImporter.Import(rom, outDir, new Progress<string>(step => Console.Error.WriteLine(step)), options);
+    var left = BaseImporter.Import(rom, outDir, new Progress<string>(step => Console.Error.WriteLine(step)), options);
     var mushroom = options.FixMushroom ? "" : ", with the Roog Cave's mushroom where the ROM has it";
     var seams = options.WeldSeams ? "" : ", with the seams between meshes unwelded";
     Console.WriteLine($"Imported {rom.VersionName} to {Path.GetFullPath(outDir)}{mushroom}{seams} in {watch.Elapsed.TotalSeconds:F0} s");
+    if (options.BugfixMod)
+        Console.WriteLine($"The bugfix mod is beside it, in {BugfixPlugin.DirectoryFor(outDir)}");
+    foreach (var fix in left)
+        Console.WriteLine($"Left out of it, as this ROM changes what it fixes: {fix}");
     return 0;
 }
 

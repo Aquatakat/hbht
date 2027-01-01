@@ -135,7 +135,7 @@ public partial class MainView
     private static string Welcome(EditorState state)
     {
         var plugins = string.Join(", ", state.Plugins.Plugins.Select(p =>
-            p.Manifest.Import is { } import ? $"{p.Manifest.Id} ({p.Manifest.Name}, imported from {import.Describe()} by importer {import.Importer}, " +
+            p.Manifest.Id == RecordId.BaseNamespace && p.Manifest.Import is { } import ? $"{p.Manifest.Id} ({p.Manifest.Name}, imported from {import.Describe()} by importer {import.Importer}, " +
                 $"{((import.Options ?? ImportOptions.Default).FixMushroom ? "the mushroom fixed" : "the mushroom not fixed")}, " +
                 $"{((import.Options ?? ImportOptions.Default).WeldSeams ? "the seams welded" : "the seams not welded")})" : p.Manifest.Id));
         var conflicts = state.Plugins.Conflicts.Count();

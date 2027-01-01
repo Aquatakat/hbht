@@ -68,6 +68,8 @@ public sealed class Na10Import : IDisposable
 
     public sealed class Loaded
     {
+        public Loaded() => _fixed = new(() => PluginSet.Load([Dir!, BugfixPlugin.DirectoryFor(Dir!)]));
+
         public required string Dir { get; init; }
         public required PluginSet Set { get; init; }
         /// <summary>Every chunk record (docs/formats/maps.md#chunks-in-the-base-plugin), read.</summary>
@@ -92,6 +94,11 @@ public sealed class Na10Import : IDisposable
         /// <summary>Every object of a type, with its ID and chunk.</summary>
         public IEnumerable<(RecordId Id, ChunkRecord Map, T Object)> Of<T>() where T : MapObject =>
             ChunkRecords.SelectMany(m => m.Objects.OfType<T>().Select(o => (m.ObjectId(o.Index), m, o)));
+
+        private readonly Lazy<PluginSet> _fixed;
+
+        /// <summary>The import with the bugfix mod over it, as the importer left the two side by side and a player has them (docs/systems/bugfix-mod.md). <see cref="Set"/> is the original's content alone.</summary>
+        public PluginSet Fixed => _fixed.Value;
 
         /// <summary>The import with these mods over it, in this order, each written to <paramref name="temp"/> by <see cref="TempPlugins.Mod"/>.</summary>
         public PluginSet With(TempPlugins temp, params (string Id, string Json)[] mods) =>

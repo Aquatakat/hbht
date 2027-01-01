@@ -466,18 +466,21 @@ public partial record ScriptOp
     // ---- Conditions --------------------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// A value an If or Case branches on, or a trigger tests. A node's If takes its first link at exactly 1, a Case the
-    /// links whose selects hold it; a trigger's, and what stops a call, holds at exactly 1, or in <see cref="Between"/>.
+    /// A value an If or Case branches on, or a trigger tests. A Case takes the links whose selects hold it. A node's If takes its first link where it holds,
+    /// which is at exactly 1, or in <see cref="Between"/>, as do a trigger's and what stops a call.
     /// </summary>
     public abstract record Check : ScriptOp
     {
         protected override OpUse Places() => OpUse.Condition;
 
-        /// <summary>In a trigger's <c>if</c> or a call's <c>stopWhen</c>: the values it holds at. A node's condition has none.</summary>
+        /// <summary>The values it holds at, in an If's condition, a trigger's <c>if</c> or a call's <c>stopWhen</c>. Without it, 1 alone. A Case's has none, as its links select by theirs.</summary>
         public ScriptRange? Between { get; init; }
 
         /// <summary>Whether it holds at a value, where it's one that can have a <see cref="Between"/>.</summary>
         public bool Holds(int value) => Between is { } range ? range.Holds(value) : value == 1;
+
+        /// <summary>A value at which it holds, or doesn't, to suppose where it's asked.</summary>
+        public int At(bool holds) => Between is not { } range ? holds ? 1 : 0 : holds ? range.Min : range.Min > 0 ? range.Min - 1 : (range.Max ?? int.MaxValue - 1) + 1;
     }
 
     /// <summary>1 if the entity is in the party (23).</summary>

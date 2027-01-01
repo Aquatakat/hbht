@@ -6,13 +6,15 @@ internal static class Cli
       hbht-cli mod <command>                 finding, changing, checking and trying what's in a mod, for an AI, a script or
                                            anyone who'd rather type; hbht-cli mod help tells how
       hbht-cli identify <rom>
-      hbht-cli import <rom> [--out <dir>] [--keep-mushroom] [--keep-seams]
+      hbht-cli import <rom> [--out <dir>] [--keep-mushroom] [--keep-seams] [--no-fixes]
                                            the ROM as the base plugin the game loads (ADR 0001);
                                            default dir: aidyn.base in the data folder (HBHT_DATA);
                                            --keep-mushroom leaves the Roog Cave's mushroom where the ROM has it,
                                            in the way, rather than moving it aside;
                                            --keep-seams leaves the cracks between meshes
-                                           unwelded, as the ROM has them
+                                           unwelded, as the ROM has them;
+                                           --no-fixes leaves out the bugfix mod, which goes
+                                           beside the base plugin in a folder called fixes
       hbht-cli borg summary <rom>
       hbht-cli borg dump <rom> [--out <dir>] default dir: out/<version>/borg
       hbht-cli db dump <rom> [--out <dir>]   default dir: out/<version>/db

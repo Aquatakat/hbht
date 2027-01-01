@@ -7,8 +7,8 @@ using static HBHT.Views.PageStyle;
 namespace HBHT.Editor;
 
 /// <summary>
-/// The import page (docs/systems/editor.md#the-import-page): the ROM to import, what an edited one changes, the player's choices about the Roog Cave's mushroom
-/// and the cracks between meshes (<see cref="ImportOptions"/>), and the importer run off the main thread with its steps shown. The editor shows it in place of the
+/// The import page (docs/systems/editor.md#the-import-page): the ROM to import, what an edited one changes, the player's choices about the Roog Cave's mushroom,
+/// the bugfix mod and the cracks between meshes (<see cref="ImportOptions"/>), and the importer run off the main thread with its steps shown. The editor shows it in place of the
 /// record browser when there's no current import, and in a window from the browser's Import ROM…. As the game's first run, it ends
 /// with Play, which starts the game in the same window; otherwise with <see cref="Imported"/>.
 /// </summary>
@@ -22,6 +22,8 @@ public partial class ImportPage : VBoxContainer
     private readonly CheckBox _keep = new() { Text = "Don't fix the mushroom" };
     private readonly CheckBox _weld = new() { Text = "Join the seams in the scenery (recommended)" };
     private readonly CheckBox _cracks = new() { Text = "Leave the seams" };
+    private readonly CheckBox _mend = new() { Text = "Fix the game's bugs (recommended)" };
+    private readonly CheckBox _asItWas = new() { Text = "Leave the bugs in" };
     private readonly Button _import = new() { Text = "Import", CustomMinimumSize = new Vector2(120, 0) };
     private readonly Button _play = new() { Text = "Play", CustomMinimumSize = new Vector2(120, 0), Visible = false };
     private readonly Label _status = Wrapped("");
@@ -91,6 +93,11 @@ public partial class ImportPage : VBoxContainer
         _weld.ButtonGroup = _cracks.ButtonGroup = new ButtonGroup();
         Choice(options, _weld, _cracks, "Where pieces of the scenery almost meet, the original shows thin seams of sky between them. " +
             "Joining them edits the models slightly to remove the visible seam.");
+        rule = new HSeparator();
+        rule.AddThemeConstantOverride("separation", 36);
+        options.AddChild(rule);
+        _mend.ButtonGroup = _asItWas.ButtonGroup = new ButtonGroup();
+        Choice(options, _mend, _asItWas, "Adds a mod that fixes mistakes in the original's story, such as a companion who can never be found again once they leave the party.");
         AddChild(Boxed(options, new Color(0, 0, 0, 0.16f), new Color(1, 1, 1, 0.07f)));
         Gap(24);
 
@@ -123,6 +130,7 @@ public partial class ImportPage : VBoxContainer
         var last = BasePlugin.ImportOf(pluginsDirectory)?.Options ?? ImportOptions.Default;
         FixMushroom = last.FixMushroom;
         WeldSeams = last.WeldSeams;
+        BugfixMod = last.BugfixMod;
 
         _browse.Pressed += () =>
         {
@@ -164,6 +172,13 @@ public partial class ImportPage : VBoxContainer
         set => (value ? _weld : _cracks).ButtonPressed = true;
     }
 
+    /// <summary>Whether the bugfix mod is made (<c>--no-fixes</c>).</summary>
+    public bool BugfixMod
+    {
+        get => _mend.ButtonPressed;
+        set => (value ? _mend : _asItWas).ButtonPressed = true;
+    }
+
     /// <summary>
     /// What Import does (and <c>--import 1</c>): checks the importer takes the ROM, says what an edited one changes, and runs the
     /// importer into the plugins folder off the main thread, showing its steps, then remembers the ROM for next time. What's wrong is
@@ -174,7 +189,7 @@ public partial class ImportPage : VBoxContainer
         if (Busy)
             return;
         var path = RomPath;
-        var options = new ImportOptions(FixMushroom, WeldSeams);
+        var options = new ImportOptions(FixMushroom, WeldSeams, BugfixMod);
         SetBusy(true);
         Say("Reading the ROM…");
         _checks++;
@@ -184,7 +199,8 @@ public partial class ImportPage : VBoxContainer
             ShowEdits(rom);
             var progress = new Progress<string>(step => Say($"Importing: {step}…"));
             var directory = Path.Combine(_pluginsDirectory, BasePlugin.Folder);
-            await Task.Run(() => BaseImporter.Import(rom, directory, progress, options));
+            foreach (var fix in await Task.Run(() => BaseImporter.Import(rom, directory, progress, options)))
+                GD.Print($"Left out of the bugfix mod, as this ROM changes what it fixes: {fix}");
         }
         catch (Exception e)
         {

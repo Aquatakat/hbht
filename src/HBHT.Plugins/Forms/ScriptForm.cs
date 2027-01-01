@@ -107,14 +107,15 @@ public sealed class ScriptForm
         (catalog.Plugins.GetJson(script)?["nodes"] as JsonArray ?? []).OfType<JsonObject>().Where(n => n["index"] is not null).Select(n => new ScriptStep(n["index"]!.ToString(), n));
 
     /// <summary>What stops a call early, to follow "when": "there's room in the party". Null where nothing does.</summary>
-    public string? StopsWhen(ScriptStep step)
+    public string? StopsWhen(ScriptStep step) => step.StopWhen is { } stop ? Asks(stop) : null;
+
+    // What a condition asks, in words that follow "if" or "when".
+    private string Asks(JsonObject condition)
     {
-        if (step.StopWhen is not { } stop)
-            return null;
-        var (op, between) = ((string?)stop["op"] ?? "", stop["between"] as JsonObject);
+        var (op, between) = ((string?)condition["op"] ?? "", condition["between"] as JsonObject);
         if (between is null)
-            return OpWords.Question(op, field => stop[field]?.ToString() is { } value ? Form.Words.Link(value) : null) ?? Does(stop);
-        return op == "check.partySize" && between["max"]?.ToString() == RoomAt.ToString(System.Globalization.CultureInfo.InvariantCulture) && between["min"]?.ToString() is null or "0" or "1" ? "there's room in the party" : Does(stop);
+            return OpWords.Question(op, field => condition[field]?.ToString() is { } value ? Form.Words.Link(value) : null) ?? Does(condition);
+        return op == "check.partySize" && between["max"]?.ToString() == RoomAt.ToString(System.Globalization.CultureInfo.InvariantCulture) && between["min"]?.ToString() is null or "0" or "1" ? "there's room in the party" : Does(condition);
     }
 
     // The most who can be in the party with room for one more, of the four it holds.
@@ -144,7 +145,7 @@ public sealed class ScriptForm
 
     /// <summary>What a test asks, to follow "if": "Flag is set: Maren asked for her bow" is said as "Maren asked for her bow".</summary>
     public string Holds(ScriptStep step) => step.Condition is not { } condition ? "nothing, so never"
-        : OpWords.Question((string?)condition["op"] ?? "", field => condition[field]?.ToString() is { } value ? Form.Words.Link(value) : null) ?? Does(condition);
+        : Asks(condition);
 
     // ---- Changing it -----------------------------------------------------------------------------------------------------
 

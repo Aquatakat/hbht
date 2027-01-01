@@ -5,7 +5,7 @@ namespace HBHT.Plugins;
 /// </summary>
 /// <param name="Dependencies">Plugins that must be loaded, and load, before this one.</param>
 /// <param name="LoadAfter">Plugins this one loads after when they're present.</param>
-/// <param name="Import">Set on the base plugin only: what the importer made it from.</param>
+/// <param name="Import">Set on what the importer writes, the base plugin and the bugfix mod (<see cref="BugfixPlugin"/>): what it was made from.</param>
 public sealed record PluginManifest(
     string Id,
     string Name,
@@ -46,9 +46,37 @@ public sealed record ImportInfo(int Importer, string Rom, string RomVersion, Imp
 /// Join the seams where the scenery's meshes miss each other by a hair, which the console shows as dashes of sky
 /// (docs/systems/rendering.md#seams-between-meshes). Without it, the meshes are where the ROM has them.
 /// </param>
-public sealed record ImportOptions(bool FixMushroom = true, bool WeldSeams = true)
+/// <param name="BugfixMod">
+/// Write the bugfix mod beside the base plugin (docs/systems/bugfix-mod.md). Without it, one an earlier import wrote is taken away.
+/// </param>
+public sealed record ImportOptions(bool FixMushroom = true, bool WeldSeams = true, bool BugfixMod = true)
 {
     public static ImportOptions Default { get; } = new();
+}
+
+/// <summary>The bugfix mod, which the importer writes beside the base plugin from the same ROM, as it moves the game's own lines about (docs/systems/bugfix-mod.md).</summary>
+public static class BugfixPlugin
+{
+    /// <summary>Its ID, which is its folder's name too.</summary>
+    public const string Id = "fixes";
+
+    /// <summary>Where it goes for a base plugin at <paramref name="baseDirectory"/>: beside it.</summary>
+    public static string DirectoryFor(string baseDirectory) => Path.Combine(Path.GetDirectoryName(Path.GetFullPath(baseDirectory))!, Id);
+
+    /// <summary>Whether what's at <paramref name="directory"/> is the importer's to replace: it's the one it wrote, or there's nothing there.</summary>
+    public static bool IsOurs(string directory)
+    {
+        if (!Directory.Exists(directory))
+            return true;
+        try
+        {
+            return Plugin.Open(directory).Manifest.Import is not null;
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or System.Text.Json.JsonException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
 }
 
 /// <summary>The base game's plugin, which the importer writes from the user's ROM.</summary>
@@ -62,7 +90,7 @@ public static class BasePlugin
     /// <see cref="Diagnose"/> refuses a base plugin another version wrote. Branches made in parallel
     /// each raise it, so renumber on merge; the commit says what changed.
     /// </summary>
-    public const int ImporterVersion = 125;
+    public const int ImporterVersion = 126;
 
     /// <summary>
     /// What's wrong with the imported base plugin under <paramref name="pluginsDirectory"/>, worded for the player, or null if

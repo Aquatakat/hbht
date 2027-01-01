@@ -766,7 +766,9 @@ public sealed class ScriptRunner
     /// </summary>
     private int? Branch(int node)
     {
-        var next = Link(Node(node), Condition(node) == 1 ? 0 : 1) ?? Now.LastMenu;
+        var value = Condition(node);
+        var holds = Node(node).Condition is ScriptOp.Check asks ? asks.Holds(value) : value == 1;
+        var next = Link(Node(node), holds ? 0 : 1) ?? Now.LastMenu;
         if (next is not { } target)
         {
             Stop($"If node {node} has no link to take, and there's no menu to go back to.");

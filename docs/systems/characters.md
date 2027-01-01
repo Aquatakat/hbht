@@ -205,7 +205,7 @@ Scripts add and take away members (Borg13 ops 47 and 48), and `GameState.AddMemb
   - Rheda won't until flag 458 (Beat Shamsuk): "I haven't found a cure for Niesen yet". Dougal's script doesn't gate her.
   - Farris and Dougal aren't asked.
 
-  The VM runs all of it; nothing in the engine is needed.
+  The VM runs all of it; nothing in the engine is needed. The [bugfix mod](bugfix-mod.md#making-room-in-a-full-party) has one script of it for all twelve.
 
 ## Deaths
 

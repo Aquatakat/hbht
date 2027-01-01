@@ -240,7 +240,7 @@ public partial class Editor : Control
     /// With no current import, the import page in the browser's place (editor.md#the-import-page): true once it's imported and the
     /// editor is to go on, false if it stays on the page, as it does for the game's first run (<see cref="Play"/> ends it) or once a
     /// screenshot was taken.
-    /// <c>--rom</c>, <c>--keep-mushroom 1</c>, <c>--keep-seams 1</c> and <c>--import 1</c> fill it in and press Import, for scripts.
+    /// <c>--rom</c>, <c>--keep-mushroom 1</c>, <c>--keep-seams 1</c>, <c>--no-fixes 1</c> and <c>--import 1</c> fill it in and press Import, for scripts.
     /// </summary>
     private async Task<bool> ImportFirstAsync(string plugins, Dictionary<string, string> args, string? png)
     {
@@ -258,6 +258,8 @@ public partial class Editor : Control
             page.FixMushroom = false;
         if (args.GetValueOrDefault("keep-seams") == "1")
             page.WeldSeams = false;
+        if (args.GetValueOrDefault("no-fixes") == "1")
+            page.BugfixMod = false;
         if (args.GetValueOrDefault("import") == "1")
             await page.ImportAsync();
         if (png is not null && !imported.Task.IsCompleted)

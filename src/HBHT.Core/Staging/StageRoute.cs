@@ -158,12 +158,14 @@ internal sealed class StageRoutes(GameState game, StageStart start, Func<RecordI
             switch (record.Kind)
             {
                 case ScriptNodeKind.If:
-                    var holds = record.Condition is null ? 0 : Says(frame, record);
+                    var says = record.Condition is null ? 0 : Says(frame, record);
+                    var test = record.Condition as ScriptOp.Check;
+                    var holds = test?.Holds(says) ?? says == 1;
                     for (var i = 0; i < 2; i++)
                     {
                         // What isn't asked can't be supposed otherwise.
                         if ((record.Condition is not null || i == 1) && After(at, i < links.Count ? links[i] : null) is { } way)
-                            yield return (way, holds == 1 == (i == 0) ? 0 : Supposing, record.Condition is { } asks ? [new StageStep.Answer(frame.Script.Id, at.Node, asks, holds == 1 == (i == 0) ? holds : i == 0 ? 1 : 0)] : []);
+                            yield return (way, holds == (i == 0) ? 0 : Supposing, record.Condition is { } asks ? [new StageStep.Answer(frame.Script.Id, at.Node, asks, holds == (i == 0) ? says : test?.At(i == 0) ?? (i == 0 ? 1 : 0))] : []);
                     }
                     yield break;
                 case ScriptNodeKind.Menu:
