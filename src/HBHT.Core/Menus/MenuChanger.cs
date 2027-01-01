@@ -10,8 +10,9 @@ namespace HBHT.Core.Menus;
 /// what slides goes past everything in between. A page that's come back to is the same page, so that nothing is drawn twice.
 /// </remarks>
 /// <param name="values">What it goes by, as of this layout.</param>
+/// <param name="ticks">How many ticks it takes, as of this layout. What's on its way goes on by that.</param>
 /// <param name="mover">Its own, which moves and fades what it shows now.</param>
-internal sealed class MenuChanger(MenuPlan.Part part, int row, object? key, object?[] values, MenuMover mover)
+internal sealed class MenuChanger(MenuPlan.Part part, int row, object? key, object?[] values, int ticks, MenuMover mover)
 {
     /// <summary>The most turns that it's in at once. Changed any faster, the oldest is over.</summary>
     private const int MostTurns = 16;
@@ -33,7 +34,7 @@ internal sealed class MenuChanger(MenuPlan.Part part, int row, object? key, obje
 
     private readonly List<Turn> _turns = [];
     // What a menu that's refused asks for is no time at all.
-    private readonly float _ticks = part.Element.Change!.Ticks is > 0 and <= MenuRecord.Longest ? part.Element.Change.Ticks : 0;
+    private readonly float _ticks = ticks is > 0 and <= MenuRecord.Longest ? ticks : 0;
     private Page _now = new(values);
     private int _at;
 

@@ -69,13 +69,15 @@ public sealed class SystemGuideTests(Na10Import fixture) : IDisposable
         {
             Assert.True(run.Has(MenuModels.Options, row));
             var name = run.Pieces.Single(p => p.Element == (row % 2 == 0 ? "first_name" : "second_name") && p.Row == row);
-            Assert.Equal(row % 2 == 0 ? 66 : 180, name.Box.Left);
+            Assert.Equal(row % 2 == 0 ? 70 : 192, name.Box.Left);
             Assert.InRange(name.Box.Bottom, 0, 216);
             var value = run.Pieces.Single(p => p.Element == (row % 2 == 0 ? "first_value" : "second_value") && p.Row == row).Box;
             Assert.Equal((MenuModels.StepValue, row), run.PressAt(value.Left + 1, value.Top + 1) is { } press ? (press.Command, press.Row) : default);
         }
         // The game's own pages are as they were.
-        Assert.False(set.Get<MenuRecord>(SystemMenus.Options).Elements.ContainsKey("paper_video_rows"));
-        Assert.True(set.Get<MenuRecord>(SystemMenus.Options).Elements.ContainsKey("paper_main_rows"));
+        options.Show(OptionsPage.Enhancements, "");
+        run = Show(set, new OptionsModel(options), 320, 240);
+        Assert.Contains(run.Pieces, p => p.Element == "setting_label");
+        Assert.DoesNotContain(run.Pieces, p => p.Element == "first_name");
     }
 }

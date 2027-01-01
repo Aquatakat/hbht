@@ -12,8 +12,8 @@ public static partial class MenuModels
     public const string Version = "version", ItemIs = "item", ItemText = "text", ItemNumber = "number";
 
     /// <summary>The options'.</summary>
-    public const string OptionMessage = "message", OptionHint = "hint", Options = "rows", OptionIs = "setting", OptionSort = "kind", OptionText = "text", OptionValue = "value", OptionValues = "values",
-        OptionShare = "share", OptionHeading = "heading", OptionHeadingNext = "heading.next", OptionGap = "gap", OptionWaits = "waiting", OptionNumber = "number", Choose = "choose", StepValue = "step",
+    public const string OptionMessage = "message", OptionHint = "hint", Options = "rows", OptionIs = "setting", OptionSort = "kind", OptionText = "text", OptionValue = "value",
+        OptionShare = "share", OptionHeading = "heading", OptionGap = "gap", OptionWaits = "waiting", OptionNumber = "number", Choose = "choose", StepValue = "step",
         SetVolume = "volume";
 
     /// <summary>The save and load screens'.</summary>
@@ -85,10 +85,8 @@ public static partial class MenuModels
                 Names: Enum.GetNames<OptionKind>()),
             new(OptionText, MenuValueKind.Text, "What it's called."),
             new(OptionValue, MenuValueKind.Text, "What it's set to, or which buttons a control has. For the one that waits for a button, that it does, and for how long."),
-            new(OptionValues, MenuValueKind.Text, "All that it can be set to, each on a line of its own."),
             new(OptionShare, MenuValueKind.Measure, "How loud a volume is, from 0 to 1."),
             new(OptionHeading, MenuValueKind.Text, "What it and those after it are for, on the first of them. Empty on the rest."),
-            new(OptionHeadingNext, MenuValueKind.Text, "The heading of the row after it, for a menu that has headings at the foot of the row before."),
             new(OptionGap, MenuValueKind.Flag, "Whether it's the last of its sort, so that the row after it is set off from it."),
             new(OptionWaits, MenuValueKind.Flag, "Whether it's a control that's waiting for a button."),
             new(OptionNumber, MenuValueKind.Number, "Which it is, from 1."),

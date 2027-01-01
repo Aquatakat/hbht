@@ -361,7 +361,7 @@ internal static class MenuLayout
                 // What it goes by says whether it's new itself, and what goes with it then is.
                 object?[] values = [.. change.On.Take(MenuChange.Most).Select(scope.Placed)];
                 made.IsNew |= MenuChanger.IsOther(part, node.Row, node.Key, values, laid.Since.Before);
-                made.Changer = new MenuChanger(part, node.Row, node.Key, values, made.Mover = MoverOf(part, made, above, scope));
+                made.Changer = new MenuChanger(part, node.Row, node.Key, values, scope.Whole(change.Ticks) ?? 0, made.Mover = MoverOf(part, made, above, scope));
                 if (!node.IsNew)
                     made.Changer.GoOn(laid.Since.Before, laid.Since.IsSeen, laid.Since.From);
                 laid.Changers.Add(made.Changer);

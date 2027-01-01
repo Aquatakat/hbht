@@ -394,12 +394,12 @@ public enum MenuChangeHow
 /// Has an element show what it showed before, for a while, as what it shows now comes (docs/systems/menus.md#a-change). Changed again before it's over, all of them go on at once.
 /// </summary>
 /// <param name="On">What it's for: a value, or a list of them. Once one of them is another, the element changes.</param>
-/// <param name="Ticks">How many ticks it takes. There are 60 in a second.</param>
+/// <param name="Ticks">How many ticks it takes, or how many by a value, such as <c>where</c>. There are 60 in a second.</param>
 /// <param name="How">Whether they fade or slide.</param>
 /// <param name="X">For a slide, how far right what comes starts from when a number in <c>on</c> goes up. When one goes down it's as far left. One of a few names goes up to a later of them, and a text always does.</param>
 /// <param name="Y">For a slide, how far down.</param>
 /// <param name="Clip">Whether what's in the element is cut off at its edges as it changes, and only then.</param>
-public sealed record MenuChange([property: JsonConverter(typeof(OneOrMoreNamesConverter))] IReadOnlyList<string> On, float Ticks,
+public sealed record MenuChange([property: JsonConverter(typeof(OneOrMoreNamesConverter))] IReadOnlyList<string> On, MenuValue<int> Ticks,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] MenuChangeHow How = MenuChangeHow.Fade, int X = 0, int Y = 0,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Clip = false)
 {

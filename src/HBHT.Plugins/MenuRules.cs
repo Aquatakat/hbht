@@ -454,6 +454,8 @@ internal static partial class MenuRules
 
         private static bool IsFade(int ticks) => ticks is >= 0 and <= MenuRecord.Longest;
 
+        private static bool IsTime(int ticks) => ticks is > 0 and <= MenuRecord.Longest;
+
         private static bool IsRadius(float number) => InRange(number, 0, MenuRecord.Furthest);
 
         private static bool IsAngle(float number) => InRange(number, -36000, 36000);
@@ -628,8 +630,10 @@ internal static partial class MenuRules
                 else if (value is { IsMoving: true })
                     yield return ("change.on", $"{on} changes all the time, so {name} would never have done changing. Name something that doesn't.");
             }
-            if (!(change.Ticks > 0) || change.Ticks > MenuRecord.Longest)
+            if (change.Ticks is { Bind: null, Given: not (> 0 and <= MenuRecord.Longest) })
                 yield return ("change.ticks", $"{name} takes more than 0 ticks to change, and at most {MenuRecord.Longest}. There are 60 in a second.");
+            foreach (var problem in Value<int>(name, "change.ticks", change.Ticks.Bind is null ? null : change.Ticks, scope, IsTime, $"more than 0 ticks, and at most {MenuRecord.Longest}"))
+                yield return problem;
             if (!Enum.IsDefined(change.How))
                 yield return ("change.how", $"{name}'s how is {string.Join(" or ", Enum.GetNames<MenuChangeHow>())}.");
             else if (change.How == MenuChangeHow.Slide && change is { X: 0, Y: 0 })

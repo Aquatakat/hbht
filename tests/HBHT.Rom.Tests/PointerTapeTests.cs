@@ -498,10 +498,10 @@ public sealed class PointerTapeTests(Na10Import fixture, ITestOutputHelper outpu
     {
         using var temp = new TempPlugins();
         PlaysAgain(PlayTheSystemTab, under: Data.With(temp, ("other", """
-            [{ "patch": "aidyn:menu/system", "resolution": "Native", "fadeIn": 60, "elements": { "paper_item": { "visible": { "bind": "item.item", "is": "Quit" } } } },
-             { "patch": "aidyn:menu/options", "resolution": "Native", "elements": { "paper_main_rows": null, "paper_controls_rows": { "scroll": { "ticks": 50 } } } },
-             { "patch": "aidyn:menu/saves", "elements": { "paper_action": null } },
-             { "patch": "aidyn:menu/naming", "elements": { "paper_key": { "x": 40 } } }]
+            [{ "patch": "aidyn:menu/system", "resolution": "Native", "fadeIn": 60, "elements": { "item": { "visible": { "bind": "item.item", "is": "Quit" } } } },
+             { "patch": "aidyn:menu/options", "resolution": "Native", "elements": { "links": null, "link": null, "link_set": null, "controls": { "scroll": { "ticks": 50 } } } },
+             { "patch": "aidyn:menu/saves", "elements": { "action": null } },
+             { "patch": "aidyn:menu/naming", "elements": { "key": { "x": 40 } } }]
             """)));
     }
 

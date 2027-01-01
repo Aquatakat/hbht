@@ -138,6 +138,7 @@ public sealed class MenuRecordTests : IDisposable
         { """{ "line": { "change": { "on": "lin", "ticks": 5 } } }""", "line.change.on", "line goes by \"lin\", and the conversation box knows nothing called that. There's line, speaking, speaker.name, speaker.portrait, choices." },
         { """{ "line": { "change": { "on": [], "ticks": 5 } } }""", "line.change.on", "line changes for from 1 to 16 values, and this names 0." },
         { """{ "line": { "change": { "on": ["line", "choices"], "ticks": 0 } } }""", "line.change.ticks", "line takes more than 0 ticks to change, and at most 3600. There are 60 in a second." },
+        { """{ "line": { "change": { "on": "line", "ticks": { "bind": "speaking", "stops": [[0, 5], [1, 0]] } } } }""", "line.change.ticks.stops", "Stop 2 of line's change.ticks is out of range: it's more than 0 ticks, and at most 3600." },
         { """{ "line": { "change": { "on": "line", "ticks": 5, "how": "Slide" } } }""", "line.change.how", "line slides, so it needs to know how far: give its change an x, a y or both." },
         { """{ "line": { "change": { "on": "line", "ticks": 5, "x": 50 } } }""", "line.change.how", "line fades where it is, so its change's x and y do nothing: take them out, or have it Slide." },
         { """{ "line": { "press": "acept" } }""", "line.press", "line asks for \"acept\", and the conversation box can't ask for that. Did you mean accept?" },
