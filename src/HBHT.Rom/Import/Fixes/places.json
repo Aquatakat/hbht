@@ -1,0 +1,347 @@
+[
+  // ---- Chests and pickups ----
+
+  {
+    // These set a flag as they're opened, but go by none, so once the game has forgotten them (within ten map loads) they're full again. Each goes by the flag it
+    // sets, so one that a save has opened is empty. The one with a trap came back whole after that went off, so it has a flag for that too.
+    "fix": "Chests and sacks that filled up again are opened once",
+    "finds": {
+      "aidyn:chunk/0/G09": { "objects": [{ "index": 36, "used": { "flag": "aidyn:flag/1873" }, "opened": null }, { "index": 40, "used": { "flag": "aidyn:flag/1875" }, "opened": null, "trapLevel": 1, "exploded": null }] },
+      "aidyn:chunk/0/J15": { "objects": [{ "index": 36, "used": { "flag": "aidyn:flag/1810" }, "opened": null }] },
+      "aidyn:chunk/0/K19": { "objects": [{ "index": 52, "used": { "flag": "aidyn:flag/3277" }, "opened": null }] },
+      "aidyn:chunk/0/N28": { "objects": [{ "index": 23, "used": { "flag": "aidyn:flag/2214" }, "opened": null }] },
+      "aidyn:chunk/0/P27": { "objects": [{ "index": 10, "used": { "flag": "aidyn:flag/2240" }, "opened": null }] },
+      "aidyn:chunk/0/Q27": { "objects": [{ "index": 12, "used": { "flag": "aidyn:flag/2233" }, "opened": null }, { "index": 14, "used": { "flag": "aidyn:flag/2234" }, "opened": null }] },
+      "aidyn:chunk/0/R26": { "objects": [{ "index": 12, "used": { "flag": "aidyn:flag/2219" }, "opened": null }] },
+      "aidyn:chunk/0/R27": { "objects": [{ "index": 10, "used": { "flag": "aidyn:flag/2236" }, "opened": null }] }
+    },
+    "records": [
+      { "id": "fixes:flag/erromon_road_chest_exploded", "label": "The chest between Talewok and Erromon G09 exploded (object 40)" },
+      { "patch": "aidyn:chunk/0/G09", "objects": [{ "index": 36, "opened": "aidyn:flag/1873" }, { "index": 40, "opened": "aidyn:flag/1875", "exploded": "fixes:flag/erromon_road_chest_exploded" }] },
+      { "patch": "aidyn:chunk/0/J15", "objects": [{ "index": 36, "opened": "aidyn:flag/1810" }] },
+      { "patch": "aidyn:chunk/0/K19", "objects": [{ "index": 52, "opened": "aidyn:flag/3277" }] },
+      { "patch": "aidyn:chunk/0/N28", "objects": [{ "index": 23, "opened": "aidyn:flag/2214" }] },
+      { "patch": "aidyn:chunk/0/P27", "objects": [{ "index": 10, "opened": "aidyn:flag/2240" }] },
+      { "patch": "aidyn:chunk/0/Q27", "objects": [{ "index": 12, "opened": "aidyn:flag/2233" }, { "index": 14, "opened": "aidyn:flag/2234" }] },
+      { "patch": "aidyn:chunk/0/R26", "objects": [{ "index": 12, "opened": "aidyn:flag/2219" }] },
+      { "patch": "aidyn:chunk/0/R27", "objects": [{ "index": 10, "opened": "aidyn:flag/2236" }] }
+    ]
+  },
+  {
+    // These have no flag at all, so they fill up again in the same way. Each has one of its own.
+    "fix": "Chests and gold with no flag are taken once",
+    "finds": {
+      "aidyn:chunk/0/N21": { "objects": [{ "index": 37, "kind": "aidyn:containerkind/3", "trapLevel": 3, "used": null, "opened": null, "exploded": null }] },
+      "aidyn:chunk/6/K03": { "objects": [{ "index": 45, "kind": "aidyn:containerkind/0", "used": null, "opened": null }] },
+      "aidyn:chunk/6/I09": { "objects": [{ "index": 37, "kind": "aidyn:containerkind/7", "gold": 555, "used": null, "opened": null }] },
+      "aidyn:chunk/7/C01": { "objects": [{ "index": 25, "kind": "aidyn:containerkind/7", "gold": 444, "used": null, "opened": null }] }
+    },
+    "records": [
+      { "id": "fixes:flag/desert_road_barrel_opened", "label": "Opened the barrel between Terminor and the desert" },
+      { "id": "fixes:flag/desert_road_barrel_exploded", "label": "The barrel between Terminor and the desert exploded" },
+      { "id": "fixes:flag/cave_chest_opened", "label": "Opened the chest in the cave between Erromon and Rooughah's cave" },
+      { "id": "fixes:flag/izaka_gold_taken", "label": "Took the gold upstairs in the Izaka" },
+      { "id": "fixes:flag/erromon_gold_taken", "label": "Took the gold in the house by Erromon's market" },
+      { "patch": "aidyn:chunk/0/N21", "objects": [{ "index": 37, "opened": "fixes:flag/desert_road_barrel_opened", "exploded": "fixes:flag/desert_road_barrel_exploded" }] },
+      { "patch": "aidyn:chunk/6/K03", "objects": [{ "index": 45, "opened": "fixes:flag/cave_chest_opened" }] },
+      { "patch": "aidyn:chunk/6/I09", "objects": [{ "index": 37, "opened": "fixes:flag/izaka_gold_taken" }] },
+      { "patch": "aidyn:chunk/7/C01", "objects": [{ "index": 25, "opened": "fixes:flag/erromon_gold_taken" }] }
+    ]
+  },
+  {
+    // The loose potion and gold in the tower's maze are there until their flag is set, and taking them clears it. It sets it.
+    "fix": "The potion in the tower's maze is taken once",
+    "finds": { "aidyn:chunk/12/O05": { "objects": [{ "index": 119, "visible": { "flag": "aidyn:flag/3226", "inverted": true }, "used": { "flag": "aidyn:flag/3226", "clear": true }, "opened": null }] } },
+    "records": [
+      { "patch": "aidyn:flag/3226", "label": "Took the potion and gold in the maze in Shamsuk's Tower" },
+      { "patch": "aidyn:chunk/12/O05", "objects": [{ "index": 119, "used": { "clear": null } }] }
+    ]
+  },
+  {
+    // It has a flag for being opened and none for its trap, so it was whole again once the trap had gone off.
+    "fix": "A chest in the rocks stays destroyed",
+    "finds": { "aidyn:chunk/0/P21": { "objects": [{ "index": 16, "opened": "aidyn:flag/3459", "trapLevel": 2, "exploded": null }] } },
+    "records": [
+      { "id": "fixes:flag/rocky_chest_exploded", "label": "The chest in the rocky area P21 exploded" },
+      { "patch": "aidyn:chunk/0/P21", "objects": [{ "index": 16, "exploded": "fixes:flag/rocky_chest_exploded" }] }
+    ]
+  },
+  {
+    // Two or three things in unrelated places went by the same flags, so taking one emptied, hid or took away the others. One keeps each flag, and the others have
+    // flags of their own, or go by the one they already had to themselves. What a container looks like goes by the same flag as it does.
+    "fix": "Chests and pickups have flags of their own",
+    "finds": {
+      "aidyn:chunk/0/L17": { "objects": [{ "index": 37, "opened": "aidyn:flag/1798" }] },
+      "aidyn:chunk/0/C07": { "objects": [{ "index": 20, "used": { "flag": "aidyn:flag/1798" } }] },
+      "aidyn:chunk/0/B14": { "objects": [{ "index": 20, "used": { "flag": "aidyn:flag/1853" }, "opened": "aidyn:flag/1854" }] },
+      "aidyn:chunk/0/E09": { "objects": [{ "index": 37, "used": { "flag": "aidyn:flag/1853" }, "opened": "aidyn:flag/1854" }, { "index": 38, "visible": { "flag": "aidyn:flag/1853", "inverted": true } }] },
+      "aidyn:chunk/0/H10": { "objects": [{ "index": 56, "used": { "flag": "aidyn:flag/1653" }, "opened": "aidyn:flag/1654", "exploded": "aidyn:flag/1655" }, { "index": 57, "visible": { "flag": "aidyn:flag/1653", "inverted": true } }] },
+      "aidyn:chunk/6/A09": { "objects": [{ "index": 14, "used": { "flag": "aidyn:flag/1653" }, "opened": "aidyn:flag/1654", "exploded": "aidyn:flag/1655", "trapLevel": null }, { "index": 15, "visible": { "flag": "aidyn:flag/1653", "inverted": true } }] },
+      "aidyn:chunk/1/A07": {
+        "objects": [
+          { "index": 25, "used": { "flag": "aidyn:flag/1659" }, "opened": "aidyn:flag/1955" }, { "index": 26, "visible": { "flag": "aidyn:flag/1659", "inverted": true } },
+          { "index": 31, "used": { "flag": "aidyn:flag/1654" } }, { "index": 33, "used": { "flag": "aidyn:flag/1655" } }
+        ]
+      },
+      "aidyn:chunk/0/H11": { "objects": [{ "index": 1, "used": { "flag": "aidyn:flag/3489" } }, { "index": 26, "used": { "flag": "aidyn:flag/1659" } }] },
+      "aidyn:chunk/1/C05": { "objects": [{ "index": 12, "used": { "flag": "aidyn:flag/1927" }, "opened": "aidyn:flag/1928" }] },
+      "aidyn:chunk/1/C09": { "objects": [{ "index": 14, "used": { "flag": "aidyn:flag/1927" }, "opened": "aidyn:flag/1928" }, { "index": 15, "visible": { "flag": "aidyn:flag/1927", "inverted": true } }] },
+      "aidyn:chunk/1/E03": { "objects": [{ "index": 15, "exploded": "aidyn:flag/1985" }] },
+      "aidyn:chunk/1/E07": { "objects": [{ "index": 33, "exploded": "aidyn:flag/1985" }] },
+      "aidyn:chunk/0/J17": { "objects": [{ "index": 32, "used": { "flag": "aidyn:flag/2081" } }] },
+      "aidyn:chunk/0/Q25": { "objects": [{ "index": 4, "used": { "flag": "aidyn:flag/2081" }, "opened": "aidyn:flag/2082" }, { "index": 5, "visible": { "flag": "aidyn:flag/2081", "inverted": true } }] },
+      "aidyn:chunk/0/I11": { "objects": [{ "index": 32, "used": { "flag": "aidyn:flag/3489" }, "visible": { "flag": "aidyn:flag/3489", "inverted": true } }, { "index": 33, "visible": { "flag": "aidyn:flag/3489", "inverted": true } }] },
+      "aidyn:chunk/0/K17": { "objects": [{ "index": 5, "used": { "flag": "aidyn:flag/3537" } }] },
+      "aidyn:chunk/0/L16": { "objects": [{ "index": 40, "used": { "flag": "aidyn:flag/3537" }, "visible": { "flag": "aidyn:flag/3537", "inverted": true } }, { "index": 41, "visible": { "flag": "aidyn:flag/3537", "inverted": true } }] },
+      "aidyn:chunk/0/M08": {
+        "objects": [
+          { "index": 46, "used": { "flag": "aidyn:flag/1861" }, "opened": "aidyn:flag/1872" },
+          { "index": 48, "used": { "flag": "aidyn:flag/1861" }, "opened": "aidyn:flag/1862" }, { "index": 49, "visible": { "flag": "aidyn:flag/1861", "inverted": true } }
+        ]
+      }
+    },
+    "records": [
+      { "id": "fixes:flag/bog_chest_opened", "label": "Opened the chest in Darkling Bog L17" },
+      { "id": "fixes:flag/oisin_chest_opened", "label": "Opened the chest between Oisin forest and Erromon E09" },
+      { "id": "fixes:flag/roadside_sack_exploded", "label": "The sack between the forest and Talewok exploded" },
+      { "id": "fixes:flag/cave_sack_opened", "label": "Opened the sack in a cave west of Talewok" },
+      { "id": "fixes:flag/goblin_tent_chest_opened", "label": "Opened the chest in a goblin camp tent C09" },
+      { "id": "fixes:flag/goblin_tent_sack_exploded", "label": "The sack in a goblin camp tent E07 exploded" },
+      { "id": "fixes:flag/roadside_gold_taken", "label": "Took the gold between the forest and Talewok I11" },
+      { "id": "fixes:flag/bog_herbs_gathered", "label": "Gathered the herbs in Darkling Bog L16" },
+      { "patch": "aidyn:chunk/0/L17", "objects": [{ "index": 37, "opened": "fixes:flag/bog_chest_opened" }] },
+      {
+        "patch": "aidyn:chunk/0/E09",
+        "objects": [
+          { "index": 37, "used": { "flag": "fixes:flag/oisin_chest_opened" }, "opened": "fixes:flag/oisin_chest_opened" },
+          { "index": 38, "visible": { "flag": "fixes:flag/oisin_chest_opened" } }
+        ]
+      },
+      // The goblins' two chests keep 1654 and 1655, and the roadside sack 1653, which its look goes by. The cave's has no trap.
+      { "patch": "aidyn:chunk/0/H10", "objects": [{ "index": 56, "opened": "aidyn:flag/1653", "exploded": "fixes:flag/roadside_sack_exploded" }] },
+      {
+        "patch": "aidyn:chunk/6/A09",
+        "objects": [
+          { "index": 14, "used": { "flag": "fixes:flag/cave_sack_opened" }, "opened": "fixes:flag/cave_sack_opened", "exploded": null },
+          { "index": 15, "visible": { "flag": "fixes:flag/cave_sack_opened" } }
+        ]
+      },
+      { "patch": "aidyn:chunk/1/A07", "objects": [{ "index": 25, "used": { "flag": "aidyn:flag/1955" } }, { "index": 26, "visible": { "flag": "aidyn:flag/1955" } }] },
+      {
+        "patch": "aidyn:chunk/1/C09",
+        "objects": [
+          { "index": 14, "used": { "flag": "fixes:flag/goblin_tent_chest_opened" }, "opened": "fixes:flag/goblin_tent_chest_opened" },
+          { "index": 15, "visible": { "flag": "fixes:flag/goblin_tent_chest_opened" } }
+        ]
+      },
+      { "patch": "aidyn:chunk/1/E07", "objects": [{ "index": 33, "exploded": "fixes:flag/goblin_tent_sack_exploded" }] },
+      { "patch": "aidyn:chunk/0/Q25", "objects": [{ "index": 4, "used": { "flag": "aidyn:flag/2082" } }, { "index": 5, "visible": { "flag": "aidyn:flag/2082" } }] },
+      {
+        "patch": "aidyn:chunk/0/I11",
+        "objects": [
+          { "index": 32, "used": { "flag": "fixes:flag/roadside_gold_taken" }, "visible": { "flag": "fixes:flag/roadside_gold_taken" } },
+          { "index": 33, "visible": { "flag": "fixes:flag/roadside_gold_taken" } }
+        ]
+      },
+      {
+        "patch": "aidyn:chunk/0/L16",
+        "objects": [
+          { "index": 40, "used": { "flag": "fixes:flag/bog_herbs_gathered" }, "visible": { "flag": "fixes:flag/bog_herbs_gathered" } },
+          { "index": 41, "visible": { "flag": "fixes:flag/bog_herbs_gathered" } }
+        ]
+      },
+      { "patch": "aidyn:chunk/0/M08", "objects": [{ "index": 48, "used": { "flag": "aidyn:flag/1862" } }, { "index": 49, "visible": { "flag": "aidyn:flag/1862" } }] },
+      // What the flags that were shared are of now.
+      { "patch": "aidyn:flag/1798", "label": "Took the herb north of Erromon" },
+      { "patch": "aidyn:flag/1853", "label": "Opened the chest outside Port Saiid B14" },
+      { "patch": "aidyn:flag/1854", "label": "Opened the chest outside Port Saiid B14" },
+      { "patch": "aidyn:flag/1653", "label": "Opened the sack between the forest and Talewok" },
+      { "patch": "aidyn:flag/1654", "label": "Opened the chest in the goblin caves A07 (object 31)" },
+      { "patch": "aidyn:flag/1655", "label": "Opened the chest in the goblin caves A07 (object 33)" },
+      { "patch": "aidyn:flag/1659", "label": "Opened the chest between the forest and Talewok H11" },
+      { "patch": "aidyn:flag/1927", "label": "Opened the chest in a goblin camp tent C05" },
+      { "patch": "aidyn:flag/1928", "label": "Opened the chest in a goblin camp tent C05" },
+      { "patch": "aidyn:flag/1985", "label": "The chest in a goblin camp hut E03 exploded" },
+      { "patch": "aidyn:flag/2081", "label": "Took the spice between Talewok and Terminor" },
+      { "patch": "aidyn:flag/3537", "label": "Defeated the Manticore west of Darkling Bog (object 5)" },
+      { "patch": "aidyn:flag/1861", "label": "Opened the chest south of Gwernia M08" }
+    ]
+  },
+  {
+    // Told the sword isn't on Alaron, Trahern puts the chest back as it was, sword and all, though it was taken and sold. That's for one left in the chest. Once it
+    // has been taken, and isn't there to show him, he doesn't speak of it.
+    "fix": "There's one Trahern's Sword",
+    "finds": {
+      "aidyn:script/0x03A8": {
+        "nodes": [
+          { "index": 78, "condition": { "op": "check.item", "item": "aidyn:item/0x073A" }, "links": [79, 88] }, { "index": 103, "links": [158] },
+          { "index": 122, "condition": { "op": "check.flag", "flag": "aidyn:flag/3230" }, "links": [123, 152] }, { "index": 124, "condition": { "op": "check.item", "item": "aidyn:item/0x073A" }, "links": [125, 135] }
+        ]
+      },
+      "aidyn:chunk/4/K05": { "objects": [{ "index": 12, "opened": "aidyn:flag/87", "item": "aidyn:item/0x073A" }] }
+    },
+    "records": [
+      { "id": "fixes:flag/trahern_sword_taken", "label": "Trahern's sword has been in the party's bags" },
+      { "id": "fixes:trigger/trahern_sword_taken", "on": "item.gained", "subject": "aidyn:item/0x073A", "do": [{ "op": "flag.set", "flag": "fixes:flag/trahern_sword_taken" }] },
+      {
+        "patch": "aidyn:script/0x03A8",
+        "nodes": [
+          { "index": 78, "links": [79, "fixes:gone"] },
+          { "index": "fixes:gone", "kind": "If", "condition": { "op": "check.flag", "flag": "fixes:flag/trahern_sword_taken" }, "links": [103, 88] },
+          { "index": 122, "links": ["fixes:has_it", 152] },
+          { "index": "fixes:has_it", "kind": "If", "condition": { "op": "check.item", "item": "aidyn:item/0x073A" }, "links": [123, "fixes:gone_unasked"] },
+          { "index": "fixes:gone_unasked", "kind": "If", "condition": { "op": "check.flag", "flag": "fixes:flag/trahern_sword_taken" }, "links": [103, 123] }
+        ]
+      }
+    ]
+  },
+
+  // ---- Doors, spots and people ----
+
+  {
+    // One of Ugarit's stallholders has a shop and the talk of a passer-by. She has the talk that the other women with stalls have.
+    "fix": "A stall in Ugarit's market opens",
+    "finds": { "aidyn:chunk/13/A09": { "objects": [{ "index": 1, "entity": "aidyn:entity/0x02D1", "script": "aidyn:script/0x04B3" }] }, "aidyn:shop/54": { "shopkeeper": "aidyn:entity/0x02D1" } },
+    "records": [{ "patch": "aidyn:chunk/13/A09", "objects": [{ "index": 1, "script": "aidyn:script/0x04B5" }] }]
+  },
+  {
+    // A shelf among the library's books has the developers' note that there's nothing there yet.
+    "fix": "The unwritten book in Erromon's library is gone",
+    "finds": { "aidyn:chunk/7/A09": { "objects": [{ "index": 2, "type": "script", "plays": "aidyn:script/0x03E2" }] }, "aidyn:script/0x03E2": { "nodes": [{ "index": 0, "text": { "$has": "BORGED" } }] } },
+    "records": [{ "patch": "aidyn:chunk/7/A09", "objects": [{ "index": 2, "$remove": true }] }]
+  },
+  {
+    // The way from M05 is there only while a flag is set that nothing sets. The secret doors beside it have that flag as what finding them sets, and so has this.
+    "fix": "A secret door in Shamsuk's Tower opens from both sides",
+    "finds": { "aidyn:chunk/12/M05": { "objects": [{ "index": 1, "visible": { "flag": "aidyn:flag/1083" }, "enabled": { "flag": "aidyn:flag/5311" }, "found": null }] } },
+    "records": [
+      { "patch": "aidyn:chunk/12/M05", "objects": [{ "index": 1, "visible": null, "found": "aidyn:flag/1083" }] },
+      { "patch": "aidyn:flag/1083", "label": "Found the secret door in Shamsuk's Tower M05" }
+    ]
+  },
+  {
+    // The south door led to the east one's passage and the east door to the north one's, and nothing to the south's. Each leads to the passage that leads back to it.
+    "fix": "The tower's secret doors lead to their own passages",
+    "finds": {
+      "aidyn:chunk/12/E11": { "objects": [{ "index": 6, "arrival": "aidyn:mapobject/12/E19/3" }, { "index": 7, "arrival": "aidyn:mapobject/12/E17/3" }] },
+      "aidyn:chunk/12/E15": { "objects": [{ "index": 1, "arrival": "aidyn:mapobject/12/E11/26" }, { "index": 6, "type": "referencePoint" }] },
+      "aidyn:chunk/12/E17": { "objects": [{ "index": 2, "arrival": "aidyn:mapobject/12/E11/29" }] }
+    },
+    "records": [{ "patch": "aidyn:chunk/12/E11", "objects": [{ "index": 6, "arrival": "aidyn:mapobject/12/E17/3" }, { "index": 7, "arrival": "aidyn:mapobject/12/E15/6" }] }]
+  },
+  {
+    // The Zaratas who says to come back with the Horn was on his throne only until he had been met. He's there until the Horn is taken, when the next one is.
+    "fix": "Zaratas stays on his throne",
+    "finds": {
+      "aidyn:flag/5421": { "formula": { "kind": "Logic", "operation": "Mask", "inputs": ["aidyn:flag/518"] } },
+      "aidyn:flag/5422": { "formula": { "operation": "Mask", "operand": 1, "inputs": ["aidyn:flag/551", "aidyn:flag/560"] } },
+      "aidyn:chunk/13/O03": { "objects": [{ "index": 8, "enabled": { "flag": "aidyn:flag/5421" }, "script": "aidyn:script/0x04C2" }, { "index": 9, "enabled": { "flag": "aidyn:flag/5422" } }] }
+    },
+    "records": [{ "patch": "aidyn:flag/5421", "label": "Zaratas waits in the Ugarit palace, the Horn of Kynon not yet taken", "formula": { "inputs": ["aidyn:flag/551"] } }]
+  },
+  {
+    // They were read only while a flag was set that never is.
+    "fix": "The inscriptions in Ugarit's temple can be read",
+    "finds": {
+      "aidyn:chunk/13/G09": {
+        "objects": [
+          { "index": 1, "plays": "aidyn:script/0x038B", "enabled": { "flag": "aidyn:flag/0" } }, { "index": 2, "plays": "aidyn:script/0x038C", "enabled": { "flag": "aidyn:flag/0" } },
+          { "index": 3, "plays": "aidyn:script/0x038A", "enabled": { "flag": "aidyn:flag/0" } }, { "index": 4, "plays": "aidyn:script/0x038D", "enabled": { "flag": "aidyn:flag/0" } }
+        ]
+      }
+    },
+    "records": [{ "patch": "aidyn:chunk/13/G09", "objects": [{ "index": 1, "enabled": null }, { "index": 2, "enabled": null }, { "index": 3, "enabled": null }, { "index": 4, "enabled": null }] }]
+  },
+  {
+    // The first two dragons had the last two's flags, and the first one's test was the wrong way round: it moved before its offering, and the last two never did.
+    "fix": "Each dragon moves at its own offering",
+    "finds": {
+      "aidyn:chunk/9/D02": {
+        "objects": [
+          { "index": 0, "visible": { "flag": "aidyn:flag/3284", "inverted": true }, "enabled": { "flag": "aidyn:flag/4274" }, "used": { "flag": "aidyn:flag/3284" } },
+          { "index": 1, "visible": { "flag": "aidyn:flag/3285", "inverted": true }, "enabled": { "flag": "aidyn:flag/4273", "inverted": true }, "used": { "flag": "aidyn:flag/3285" } }
+        ]
+      }
+    },
+    "records": [
+      {
+        "patch": "aidyn:chunk/9/D02",
+        "objects": [
+          { "index": 0, "visible": { "flag": "aidyn:flag/3280" }, "used": { "flag": "aidyn:flag/3280" } },
+          { "index": 1, "visible": { "flag": "aidyn:flag/3279" }, "enabled": { "inverted": null }, "used": { "flag": "aidyn:flag/3279" } }
+        ]
+      },
+      { "patch": "aidyn:flag/3279", "label": "Opened the way at the first dragon" },
+      { "patch": "aidyn:flag/3280", "label": "Opened the way at the second dragon" }
+    ]
+  },
+  {
+    // The script of a gardener who tends the Emperor's Garden is whole, and no one has it. She's among the plants by the palace, by day as the other townspeople are.
+    "fix": "The gardener is in the Emperor's Garden",
+    "finds": { "aidyn:script/0x04BF": { "entities": ["aidyn:entity/0x027E", "aidyn:entity/0x023F"] }, "aidyn:chunk/13/M10": { "mapSet": "aidyn:mapset/13" }, "aidyn:flag/5284": { "label": "Day" } },
+    "records": [
+      {
+        "patch": "aidyn:chunk/13/M10",
+        "objects": [
+          {
+            "type": "npc", "index": "fixes:gardener", "position": [75.5, 4.85, 7], "radius": 1, "entity": "aidyn:entity/0x027E", "home": "aidyn:mapobject/13/M10/fixes:gardener_west", "flags": "Walks",
+            "enabled": { "flag": "aidyn:flag/5284" }, "script": "aidyn:script/0x04BF"
+          },
+          {
+            "type": "wanderNode", "index": "fixes:gardener_west", "position": [75.5, 4.85, 7], "wanderRadius": 1, "wait": 600, "flags": "Move",
+            "next": ["aidyn:mapobject/13/M10/fixes:gardener_east", "aidyn:mapobject/13/M10/fixes:gardener_west"]
+          },
+          {
+            "type": "wanderNode", "index": "fixes:gardener_east", "position": [80.5, 4.85, 8.5], "wanderRadius": 1, "wait": 600, "flags": "Move",
+            "next": ["aidyn:mapobject/13/M10/fixes:gardener_west", "aidyn:mapobject/13/M10/fixes:gardener_east"]
+          }
+        ]
+      }
+    ]
+  },
+
+  // ---- What the journal and the story remember ----
+
+  {
+    // Beating the larger pack set a flag that's worked out from others, which does nothing, so it was still there and the journal said nothing. It counts as the lone one does.
+    "fix": "The first zombies by the bog count as found",
+    "finds": { "aidyn:chunk/0/K17": { "objects": [{ "index": 1, "used": { "flag": "aidyn:flag/5264" }, "won": "aidyn:flag/5264" }] }, "aidyn:chunk/0/L17": { "objects": [{ "index": 5, "used": { "flag": "aidyn:flag/392" }, "won": "aidyn:flag/392" }] } },
+    "records": [{ "patch": "aidyn:chunk/0/K17", "objects": [{ "index": 1, "used": { "flag": "aidyn:flag/392" }, "won": "aidyn:flag/392" }] }]
+  },
+  {
+    // The Shadow west of Talewok is there until the flag of his journal entry is set, which nothing did. Talking to him sets it.
+    "fix": "Meeting the Shadow after Talewok is remembered",
+    "finds": { "aidyn:script/0x0450": { "nodes": [{ "index": 0, "effect": null, "links": [1] }] }, "aidyn:flag/362": { "journal": "aidyn:journal/41" }, "aidyn:flag/5241": { "formula": { "operand": 5, "inputs": ["aidyn:flag/351", "aidyn:flag/362", "aidyn:flag/249", "aidyn:flag/566"] } } },
+    "records": [
+      { "patch": "aidyn:script/0x0450", "nodes": [{ "index": 0, "effect": { "op": "flag.set", "flag": "aidyn:flag/362" } }] },
+      { "patch": "aidyn:flag/362", "label": "Met the Shadow once more after Talewok" }
+    ]
+  },
+  {
+    // Only a scene that never plays adds the entry. The one that does play as the ship anchors has it.
+    "fix": "The journal says when Cradawgh's Isle is reached",
+    "finds": { "aidyn:script/0x042A": { "nodes": [{ "index": 8, "effect": null, "links": [9] }] }, "aidyn:flag/309": { "journal": "aidyn:journal/38" } },
+    "records": [
+      { "patch": "aidyn:script/0x042A", "nodes": [{ "index": 8, "effect": { "op": "flag.set", "flag": "aidyn:flag/309" } }] },
+      { "patch": "aidyn:flag/309", "label": "Reached Cradawgh's Isle" }
+    ]
+  },
+  {
+    // Setting sail added the entry of the storm that comes later, which the landing adds itself, and never its own.
+    "fix": "The journal has the voyage begin before the storm",
+    "finds": {
+      "aidyn:script/0x0420": { "nodes": [{ "index": 67, "effect": { "op": "flag.set", "flag": "aidyn:flag/302" } }] }, "aidyn:flag/297": { "journal": "aidyn:journal/36" },
+      "aidyn:script/0x0428": { "nodes": [{ "index": 7, "effect": { "op": "flag.set", "flag": "aidyn:flag/302" } }] }
+    },
+    "records": [
+      { "patch": "aidyn:script/0x0420", "nodes": [{ "index": 67, "effect": { "flag": "aidyn:flag/297" } }] },
+      { "patch": "aidyn:flag/297", "label": "Set sail for Cradawgh's Isle" }
+    ]
+  },
+  {
+    // Closing the book on the wars counted as having read of Yorwood, which is in the other book, whose page says so itself.
+    "fix": "Only the book about Yorwood counts as read",
+    "finds": { "aidyn:script/0x036E": { "done": "aidyn:flag/23" }, "aidyn:script/0x036F": { "nodes": [{ "index": 23, "effect": { "op": "flag.set", "flag": "aidyn:flag/23" } }] } },
+    "records": [{ "patch": "aidyn:script/0x036E", "done": null }]
+  }
+]

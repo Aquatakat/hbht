@@ -102,6 +102,25 @@ In `talks.json`, with what shows each in a comment. `FixesTalksTests` plays them
 - Two of Golnar's lines were Godric's (`0x04CB`), one of Baird's was Alaron's (`0x045E`), and fifteen of Alaron's were whoever's he was talking to (`0x0375`, `0x038E`, `0x03AC`, `0x03BB`, `0x03DB`).
 - Gechina has the King's name right (`0x03B8`), and five typing mistakes are put right in the scenes round Shamsuk's Tower.
 
+### Places
+
+`places.json`, which has the records' numbers.
+
+- **Chests and sacks are opened once.** Fifteen had no flag to say they were empty, or cleared it, and filled up again once [the game had forgotten them](saves.md#map-objects-memory). Each goes by the flag it already set, so one that's been opened in a save is empty, or has a new one. Three with traps came back whole after the trap had gone off, and stay destroyed.
+- **Chests and pickups have flags of their own.** Fourteen flags were shared by things in unrelated places, so a herb near Erromon emptied a chest in Darkling Bog, and beating a Manticore took some herbs away. One thing keeps each flag. In a save that had taken one of them, another may be there again, once. **Left as they are:** the two chests either side of the line between Darkling Bog's O16 and O17 (1139 to 1141), which may be one chest on purpose, and the flags only monsters share.
+- **There's one Trahern's Sword.** Told that Alaron hasn't got it, Trahern filled the chest again, though it had been taken and sold. `fixes:flag/trahern_sword_taken` goes up as it's taken, and after that he doesn't bring it up unless Alaron has it. Left in the chest, it can still be fetched.
+- **A stall in Ugarit's market** has the talk that opens its shop, where its keeper had a passer-by's.
+- **The unwritten book in Erromon's library**, a developer's note, is gone.
+- **Shamsuk's Tower**: the secret door from M05 to M07, which waited on a flag that nothing sets, can be found. E11's south and east secret doors lead to the passages that lead back to them, where they led to each other's and the north one's.
+- **Zaratas stays on his throne** until the Horn is taken, and says to come back with it. He was there only until he had been met.
+- **The four inscriptions in Ugarit's Home of Celestial Power** can be read. They waited on flag 0, which is never set.
+- **The first two dragon shrines** have flags of their own (3279 and 3280), where they had the last two's. The first dragon waits for its offering, and the last two move at theirs.
+- **The gardener in the Emperor's Garden** (`0x04BF`) had no one to speak for her. She's among the plants beside the palace in Ugarit (`aidyn:chunk/13/M10`) by day, and goes between two places there.
+- **The first zombies by Darkling Bog** set flag 392 as the lone one in the bog does, where they set a derived flag. Either counts as having found them, and then both are gone.
+- **The Shadow west of Talewok** is remembered (362) however the talk goes. His journal entry appears and he goes, as his gate was written for.
+- **The journal** has the voyage begin (297) as the ship sails, where it had the storm (302), which the landing still adds, and has Cradawgh's Isle reached (309) as the ship anchors there.
+- **Only the book about Yorwood** counts as having read of the raid. Closing the one on the Jundar wars did too.
+
 ### Words
 
 - Sense Aura's "Total Hitpoints" is "Total Hit Points", as everywhere else ([combat-actions](combat-actions.md#spells-potions-and-skills-in-a-turn)).
