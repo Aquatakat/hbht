@@ -137,6 +137,7 @@ public static partial class MenuSituations
             [MenuModels.Actions] = [.. can.Select((action, i) => new Dictionary<string, object?> { [MenuModels.ActionIs] = action.ToString(), [MenuModels.ActionText] = action.ToString(), [MenuModels.ActionNumber] = i + 1 })],
         });
         made.PointAt(MenuModels.Saves, shown - 1);
+        made.Beside = isAsking ? MenuModels.Actions : null;
         return made;
 
         // The World tab's paper stands in for a picture of the game.

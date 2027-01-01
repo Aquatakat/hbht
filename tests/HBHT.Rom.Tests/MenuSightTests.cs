@@ -124,7 +124,8 @@ public sealed class MenuSightTests(Na10Import fixture)
     public void TheMenusOnAMenusScreensAreMadeUpToo()
     {
         var plugins = Session().Plugins;
-        Assert.Equal(["system-trek", "party-inventory", "world-found", "journal-some-entries"], On(MenuKind.Pause, "party"));
+        Assert.Equal(["system-trek", "party-inventory", "world-found"], On(MenuKind.Pause, "party"));
+        Assert.Equal(["system-trek", "party-inventory", "world-found", "journal-some-entries"], On(MenuKind.Pause, "journal"));
         Assert.Equal(["system-battle", "party-buying"], On(MenuKind.Pause, "shop"));
         Assert.Equal(["system-battle", "party-paused-battle"], On(MenuKind.Pause, "battle"));
         Assert.Equal(["system-title"], On(MenuKind.Title, "menu"));

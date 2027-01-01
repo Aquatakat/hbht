@@ -56,6 +56,9 @@ public sealed class SavesModel(SaveMenu? saves, SystemPlace where = SystemPlace.
         _ => throw new ArgumentException($"The saves have no list called {list}.", nameof(list)),
     };
 
+    /// <summary>Under a question no action is the one chosen, as the cursor that moves is the question's.</summary>
+    public bool IsUsed(string list) => list != MenuModels.Actions || Saves?.Choice is null;
+
     public int Cursor(string list) => (list == MenuModels.Saves ? Saves?.Slot : Saves?.Actions.Cursor) ?? 0;
 
     public object? Value(string list, int row, string name) => (list, name) switch

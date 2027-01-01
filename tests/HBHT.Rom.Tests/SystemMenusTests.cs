@@ -303,7 +303,10 @@ public sealed class SystemMenusTests(Na10Import fixture) : IDisposable
         Assert.Equal(Set.TrySingleton<GameRecord>()!.SlimFont, run.Pieces[name].Font);
         Assert.InRange(run.DrawnOf(name).Inside.Right, 183, 286);
         saves.Point(1);
+        Assert.Equal([1], Chosen());
         saves.Accept();
+        // The cursor is the question's for as long as it's up.
+        Assert.Empty(Chosen());
         saves.Choice!.Choices.Point(1);
         saves.Accept();
 
@@ -317,6 +320,12 @@ public sealed class SystemMenusTests(Na10Import fixture) : IDisposable
         run.Update();
         Assert.Equal(1, saves.Slot);
         Assert.Equal(183, Assert.Single(Texts("name")).X);
+
+        int[] Chosen()
+        {
+            run.Update();
+            return [.. run.Pieces.Where(p => p.Element == "action" && p.IsChosen).Select(p => p.Row)];
+        }
 
         IEnumerable<RecordId> Arrows() => run.Pieces.Where(p => p.Element is "before" or "after").Select(p => p.Image!.Value);
         (int X, int Y, string Text)[] Texts(string of) => TextsOf(run, 320, 240, of);

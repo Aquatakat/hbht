@@ -169,7 +169,6 @@ The reasons and the likely fixes are in [lua](systems/lua.md#whats-left).
 
 ### Smaller things in the views
 
-- The one row of pixels under a battle's held list, where the next row's first line shows, is pointed at as that row ([ui](systems/ui.md#the-held-menus)).
 - The aim marker's view sweeps the world for its floor on every drawn frame. The battle's frame could carry it, as it does the ring's ground.
 
 ### Releases

@@ -190,7 +190,7 @@ public sealed record MenuSituation(string Key, string Label, Func<PluginSet, Men
 /// <summary>What each kind of menu is shown with in the editor, the first of them unless another's picked. A new kind's go here.</summary>
 public static partial class MenuSituations
 {
-    /// <summary>What's on one of the game's own screens in a menu that's being shown, or null for one that no menu's on: the shop where the Party tab is by itself, and in a battle what there is then.</summary>
+    /// <summary>What's on one of the game's own screens in a menu that's being shown, or null for one that no menu's on: the shop where the Party tab is by itself, in a battle what there is then, and the journal only once it's up.</summary>
     public static MenuSituation? On(MenuSample holder, string screen)
     {
         var (isAlone, isBattle) = holder.Kind == MenuKind.Pause ? ((bool)holder.Value(MenuModels.TabAlone)!, !(bool)holder.Value(MenuModels.TabWorld)! && !(bool)holder.Value(MenuModels.TabAlone)!) : (false, false);
@@ -202,7 +202,7 @@ public static partial class MenuSituations
             ("party", _) when isAlone => Of(MenuKind.Barter, "buying"),
             ("party", _) => Of(MenuKind.Party, isBattle ? "paused-battle" : "inventory"),
             ("world", _) when !isAlone && !isBattle => Of(MenuKind.World, "found"),
-            ("journal", _) when !isAlone && !isBattle => Of(MenuKind.Journal, "some-entries"),
+            ("journal", _) when (float)holder.Value(MenuModels.Journal)! > 0 => Of(MenuKind.Journal, "some-entries"),
             _ => null,
         };
 
