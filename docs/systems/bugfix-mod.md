@@ -99,7 +99,7 @@ In `talks.json`, with what shows each in a comment. `FixesTalksTests` plays them
 
 **Who says it, and the words.**
 
-- Two of Golnar's lines were Godric's (`0x04CB`), one of Baird's was Alaron's (`0x045E`), and fourteen of Alaron's were whoever's he was talking to (`0x0375`, `0x038E`, `0x03AC`, `0x03BB`, `0x03DB`).
+- Two of Golnar's lines were Godric's (`0x04CB`), one of Baird's was Alaron's (`0x045E`), and fifteen of Alaron's were whoever's he was talking to (`0x0375`, `0x038E`, `0x03AC`, `0x03BB`, `0x03DB`).
 - Gechina has the King's name right (`0x03B8`), and five typing mistakes are put right in the scenes round Shamsuk's Tower.
 
 ### Words
