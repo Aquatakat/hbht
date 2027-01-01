@@ -115,7 +115,11 @@ public sealed partial class ModCommandTests(CommandPlugins plugins, Na10Import i
 
             var (ended, said) = Run("", "check");
             Assert.Equal(ModTool.HasProblems, ended);
-            Assert.Matches(@"(?s)broken:\n1 problem, .*\n\ncolours:\nNo problems\.\n.*\n\ntalk:\nNo problems\.\n.*\n\nWith all that's installed:\n  " + Regex.Escape(Unseen) + "\n$", said);
+            // The class's other tests leave their mods in the folder, so there may be more said between these.
+            var parts = said.Split("\n\n");
+            Assert.Matches("^broken:\n1 problem, [^\n]*:\n  records/items.json:2: aidyn:item/0x0100 price: [^\n]*$", Assert.Single(parts, p => p.StartsWith("broken:", StringComparison.Ordinal)));
+            Assert.Equal(["colours:\nNo problems.", "talk:\nNo problems.", $"With all that's installed:\n  {Unseen}\n"],
+                parts.Where(p => p.StartsWith("colours:", StringComparison.Ordinal) || p.StartsWith("talk:", StringComparison.Ordinal) || p == parts[^1]));
             foreach (var mod in new[] { "colours", "talk" })
                 Assert.Contains(Unseen, Does("check", "-m", mod), StringComparison.Ordinal);
             Assert.DoesNotContain("isn't seen", Run("", "check", "-m", "broken").Said, StringComparison.Ordinal);

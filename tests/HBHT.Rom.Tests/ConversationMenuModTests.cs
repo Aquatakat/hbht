@@ -141,7 +141,7 @@ public sealed partial class ConversationMenuModTests(Na10Import fixture) : IDisp
         var records = new List<string> { """{ "id": "mymod:menustyle/plain", "name": "Plain", "lines": 240 }""" };
         foreach (var (kind, used) in game.Menus!)
         {
-            var json = fixture.Data.Set.GetJson(used)!;
+            var json = fixture.Data.Set.GetJson(used)!.DeepClone().AsObject();
             json["id"] = $"mymod:menu/{kind.ToString().ToLowerInvariant()}";
             json["styles"] = new System.Text.Json.Nodes.JsonObject { ["mymod:menustyle/plain"] = json["styles"]!["aidyn:menustyle/original"]!.DeepClone() };
             records.Add(json.ToJsonString());

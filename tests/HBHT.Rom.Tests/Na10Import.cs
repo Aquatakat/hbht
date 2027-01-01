@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
 using HBHT.Rom.Import;
@@ -8,7 +9,9 @@ namespace HBHT.Rom.Tests;
 
 /// <summary>
 /// Imports NA 1.0 once for the whole assembly, when the first test needs it. Any test class takes it in its constructor; the classes still
-/// run side by side, so what they read of it must only be read (the <see cref="PluginSet"/> reads its lazy records under a lock).
+/// run side by side, so what they read of it must only be read (the <see cref="PluginSet"/> reads its lazy records under a lock), and a test that
+/// changes a record's JSON does it to a <see cref="JsonNode.DeepClone"/>. Once every test is done the import is compared with its files, and the
+/// run fails, naming the records, if one wasn't left as it was: otherwise it's the tests that come after that fail, and only in some orders.
 /// </summary>
 public sealed class Na10Import : IDisposable
 {
@@ -19,7 +22,25 @@ public sealed class Na10Import : IDisposable
 
     public Loaded Data => _loaded.Value;
 
-    public void Dispose() => _temp.Dispose();
+    public void Dispose()
+    {
+        try
+        {
+            if (_loaded.IsValueCreated && ChangedSinceRead(Data.Set, Data.Dir) is { Count: > 0 } changed)
+                Assert.Fail($"A test wrote in the shared import's own JSON, of {string.Join(", ", changed)}.");
+        }
+        finally
+        {
+            _temp.Dispose();
+        }
+    }
+
+    /// <summary>The records of a set that <paramref name="dir"/> alone was loaded into which aren't as its files have them, as something wrote in their JSON.</summary>
+    internal static IReadOnlyList<RecordId> ChangedSinceRead(PluginSet set, string dir)
+    {
+        var fresh = PluginSet.Load([dir]);
+        return [.. fresh.Ids.AsParallel().Where(id => set.IsRead(id) && !JsonNode.DeepEquals(set.GetJson(id), fresh.GetJson(id))).OrderBy(id => id.ToString(), StringComparer.Ordinal)];
+    }
 
     private Loaded Load()
     {
