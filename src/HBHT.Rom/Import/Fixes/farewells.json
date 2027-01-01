@@ -259,7 +259,7 @@
       },
       {
         "patch": "aidyn:chunk/9/G03",
-        "objects": [{ "type": "script", "index": "fixes:the_sword", "position": [22, 0, 8], "radius": 1, "enabled": { "flag": "aidyn:flag/5174" }, "plays": "aidyn:script/0x04D0", "stage": "aidyn:chunk/9/G03", "marks": 0, "label": "The party talks of the sword", "cells": [] }]
+        "objects": [{ "type": "script", "index": "fixes:the_sword", "position": [22, 0, 8], "radius": 1, "enabled": { "flag": "aidyn:flag/5174" }, "plays": "aidyn:script/0x04D0", "stage": "aidyn:chunk/9/G03", "marks": 0, "label": "The party talks of the sword", "unlisted": true }]
       },
       {
         "id": "fixes:trigger/ran_from_lugash", "on": "battle.ended",
