@@ -90,9 +90,26 @@ public static class BaseImporter
             if (Directory.Exists(place))
                 Directory.Delete(place, recursive: true);
             if (Directory.Exists(made))
-                Directory.Move(made, place);
+                Move(made, place);
         }
         return left;
+    }
+
+    /// <summary>Moves a folder just written. Windows refuses while anything, such as a virus scanner, has one of its files open, so it's tried for a few seconds.</summary>
+    private static void Move(string from, string to)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                Directory.Move(from, to);
+                return;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException && attempt < 40)
+            {
+                Thread.Sleep(250);
+            }
+        }
     }
 
     /// <summary>The records that, read back, don't hold what the importer built, each written whole (<see cref="PluginJson.Complete"/>).</summary>

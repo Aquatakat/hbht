@@ -423,6 +423,30 @@
     ]
   },
 
+  {
+    // In Terminor Alaron greets Niesen by name, and she asks if he's happy to see her, whether or not they've met. They have if he talked to her at Talewok's inn (979).
+    "fix": "Niesen names herself to one she hasn't met",
+    "finds": {
+      "aidyn:script/0x045A": { "nodes": [{ "index": 20, "links": [21] }, { "index": 21, "speaker": "aidyn:entity/0x023F", "links": [22] }, { "index": 22, "speaker": "aidyn:entity/0x024A", "links": [23] }] },
+      "aidyn:flag/979": {}
+    },
+    "records": [
+      {
+        "patch": "aidyn:script/0x045A",
+        "nodes": [
+          { "index": 20, "links": ["fixes:has_met"] },
+          { "index": "fixes:has_met", "kind": "If", "condition": { "op": "check.flag", "flag": "aidyn:flag/979" }, "links": [21, "fixes:names_herself"] },
+          { "index": "fixes:names_herself", "kind": "Line", "speaker": "aidyn:entity/0x024A", "text": "You must be Alaron. I'm Niesen.", "links": [23] }
+        ]
+      }
+    ]
+  },
+  {
+    // One of Alaron's lines to Abrecan about the letter is Abrecan's.
+    "fix": "Alaron speaks of the letter himself",
+    "finds": { "aidyn:script/0x03A0": { "nodes": [{ "index": 60, "speaker": "aidyn:entity/0x023E", "links": [61] }] } },
+    "records": [{ "patch": "aidyn:script/0x03A0", "nodes": [{ "index": 60, "speaker": "aidyn:entity/0x023F" }] }]
+  },
   // ---- Links that go to the wrong line ----
   {
     // The campfire's talk of knights ends in the middle of its talk of funerals. It goes to the line that both end on.
