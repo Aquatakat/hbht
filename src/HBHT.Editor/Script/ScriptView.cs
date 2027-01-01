@@ -102,12 +102,12 @@ public partial class ScriptView : VBoxContainer
         _bar.AddChild(new Control { CustomMinimumSize = new Vector2(10, 0) });
         Edit("+ Line", "A line after the one that's chosen (Shift+Enter). As one's written, Enter goes on to the next.", AddLine);
         Edit("+ Choice", "A choice under the one that's chosen, or beside it where that's a choice (Ctrl+Enter).", AddChoice);
-        Edit("+ Test…", "Have the talk go one way or another before the one that's chosen: by a flag, an item, who's in the party (Ctrl+T).", () => AddTest());
-        Edit("+ Does…", "Have something done as the one that's chosen is left: a flag set, an item given, a shop opened (Ctrl+E).", AddEffect);
-        Edit("Goes to…", "Pick where it goes on to from there, or have it end (Ctrl+L). A way out can be dragged to a card, too.", () => PickWay());
-        Edit("Take out", "Take out the one that's chosen (Delete). What led to it then leads on.", TakeOut);
-        Edit("Note", "Write a note on the one that's chosen, for whoever changes this script next (N). The game never shows it.", () => NoteOn());
-        Edit("Script's note", "Write a note on the whole script, over its page (Shift+N). The game never shows it.", NoteOnScript);
+        Edit("+ Test…", "Insert a test: a flag, an item or who's in the party, before the chosen line, or a number such as gold, for the line to branch on (Ctrl+T).", () => AddTest());
+        Edit("+ Action…", "Add an action, done as the script leaves the chosen line: set a flag, give an item, open a shop (Ctrl+E).", AddEffect);
+        Edit("Set next line…", "Pick which line comes next, or end the script (Ctrl+L). You can also drag a line's ring to a card.", () => PickWay());
+        Edit("Delete", "Delete the chosen line (Delete). What led to it then leads to the line after.", TakeOut);
+        Edit("Note", "Add a note to the chosen line, or edit it (N). Notes show in the editor only.", () => NoteOn());
+        Edit("Script's note", "Add a note to the whole script, or edit it (Shift+N). Notes show in the editor only.", NoteOnScript);
         var gap = new Control { CustomMinimumSize = new Vector2(10, 0) };
         _bar.AddChild(gap);
         _bar.AddChild(_find);
@@ -196,6 +196,9 @@ public partial class ScriptView : VBoxContainer
         _split.SplitOffsets = [0];
     }
 
+    /// <summary>The ID of the text box's own item in its right-click menu, clear of Godot's.</summary>
+    private const int InsertItem = 9001;
+
     private void Listen()
     {
         foreach (var form in new[] { _line, _facts })
@@ -225,6 +228,14 @@ public partial class ScriptView : VBoxContainer
         var text = _canvas.Text;
         text.GuiInput += OnTextKey;
         text.TextChanged += Typed;
+        var menu = text.GetMenu();
+        menu.AddSeparator();
+        menu.AddItem("Insert…\tCtrl+M", InsertItem);
+        menu.IdPressed += id =>
+        {
+            if (id == InsertItem)
+                PickMark();
+        };
         text.FocusExited += () => Callable.From(() =>
         {
             if (IsInstanceValid(text) && IsInsideTree() && !text.HasFocus())
@@ -406,9 +417,9 @@ public partial class ScriptView : VBoxContainer
     }
 
     private const string ReadKeys = "Arrows go about · Ctrl+F finds · F5 plays from here",
-        CardKeys = "Enter writes in it · Shift+Enter a line after · Ctrl+Enter a choice · Ctrl+T a test before · Ctrl+E does… · Ctrl+L goes to… · Ctrl+P who speaks · N a note · Alt+↑↓ moves it · Delete takes it out · F5 plays from here",
+        CardKeys = "Enter write · Shift+Enter line after · Ctrl+Enter choice · Ctrl+T test · Ctrl+E action · Ctrl+L next line · Ctrl+P speaker · N note · Alt+↑↓ move · Del delete · F5 play from here",
         PlayKeys = "Space goes on · 1 to 9 take a choice · Escape stops · what's written meanwhile is played as it's come to",
-        WritingKeys = "Enter the next line · Shift+Enter breaks the line · Ctrl+Enter a choice · Tab turns who speaks, Ctrl+P picks · Ctrl+M marks · Ctrl+E does… · Escape is done";
+        WritingKeys = "Enter next line · Shift+Enter line break · Ctrl+Enter choice · Tab next speaker · Ctrl+P pick speaker · Ctrl+M insert · Ctrl+E action · Escape done";
 
     /// <summary>Shows what's chosen beside the graph: in the game's box, and the rest of it as a form.</summary>
     private void ShowLine()
@@ -421,7 +432,7 @@ public partial class ScriptView : VBoxContainer
         _canvas.Hint = IsPlaying ? PlayKeys : _form.WhyNot is not null ? ReadKeys : _writing is not null ? WritingKeys : CardKeys;
         var step = _graph[key];
         // What isn't the script's yet has nothing more to it.
-        (_line.Visible, _about.Text) = (step is not null && _draft is null, step is null ? "" : _draft is not null ? "A new line, the script's once something's written" : $"{step.Kind switch { ScriptNodeKind.If => "Test", ScriptNodeKind.Menu => "Line with choices", ScriptNodeKind.Case => "Line that goes by a number", _ => "Line" }}: {_form.Says(step)}");
+        (_line.Visible, _about.Text) = (step is not null && _draft is null, step is null ? "" : _draft is not null ? "A new line, the script's once something's written" : $"{step.Kind switch { ScriptNodeKind.If => "Test", ScriptNodeKind.Menu => "Line with choices", ScriptNodeKind.Case => "Line that branches on a number", _ => "Line" }}: {_form.Says(step)}");
         _about.TooltipText = $"{_about.Text}\nThe JSON calls it {key}.";
         if (_line.Visible)
             _line.Show(_tab.State.Session, _form.Script, ScriptForm.PathOf(key));
@@ -747,8 +758,16 @@ public partial class ScriptView : VBoxContainer
     {
         if (!CanChange() || Leave() is null || Here is not { } at)
             return;
+        var (whyNotBefore, whyNotNumber) = (ScriptMenu.WhyNoTest(_form!, at, byNumber: false), ScriptMenu.WhyNoTest(_form!, at, byNumber: true));
         _picks.Kind(Conditions, Under(at), null, (kind, link) =>
         {
+            if (!OpWords.IsQuestion(kind))
+            {
+                string? turned = null;
+                if (Try(() => turned = _form!.TurnToCase(at, kind, link)))
+                    AskRest(turned!, "condition");
+                return;
+            }
             (string Test, string Holds) made = default;
             if (!Try(() => (made = _form!.AddTest(at, kind, link)).Holds))
                 return;
@@ -756,19 +775,7 @@ public partial class ScriptView : VBoxContainer
                 AskForLua(made.Test!, "condition");
             else if (!AskRest(made.Test!, "condition", () => Write(made.Holds!)))
                 Write(made.Holds!);
-        }, OpWords.IsQuestion, Likely(at), at: PathOf(at, "condition"));
-    }
-
-    private void GoByNumber()
-    {
-        if (!CanChange() || Leave() is null || Here is not { } at)
-            return;
-        _picks.Kind(Conditions, Under(at), null, (kind, link) =>
-        {
-            string? turned = null;
-            if (Try(() => turned = _form!.TurnToCase(at, kind, link)))
-                AskRest(turned!, "condition");
-        }, kind => !OpWords.IsQuestion(kind), Likely(at), at: PathOf(at, "condition"));
+        }, first: Likely(at), at: PathOf(at, "condition"), group: kind => OpWords.IsQuestion(kind) ? ("Yes or no (before this line)", whyNotBefore) : ("By number (after this line)", whyNotNumber));
     }
 
     private void AddEffect()
@@ -833,12 +840,12 @@ public partial class ScriptView : VBoxContainer
         for (var i = 0; i < step.Calls.Count; i++)
         {
             var (at, one) = (i, new PopupMenu());
-            one.AddItem("Open it", 0);
-            one.AddItem("Move it up", 1);
+            one.AddItem("Open", 0);
+            one.AddItem("Move up", 1);
             Off(1, at == 0, "It's the first already.");
-            one.AddItem("Move it down", 2);
+            one.AddItem("Move down", 2);
             Off(2, at == step.Calls.Count - 1, "It's the last already.");
-            one.AddItem("Take it off the list", 3);
+            one.AddItem("Remove from list", 3);
             one.IdPressed += what =>
             {
                 if (what == 0 && RecordId.TryParse(step.Calls[at], out var script))
@@ -880,7 +887,7 @@ public partial class ScriptView : VBoxContainer
             return;
         var going = _form!.Going(at).Count - 1;
         if (Try(() => _form.Remove(at) ?? ScriptGraph.Start) && going > 0)
-            _tab.Say($"Taken out, with the {going} that only it led to. Ctrl+Z brings them back.");
+            _tab.Say($"Deleted, with {going} more that only it led to. Ctrl+Z brings them back.");
         _canvas.GrabFocus();
     }
 
@@ -1174,8 +1181,7 @@ public partial class ScriptView : VBoxContainer
     {
         var step = _graph![key]!;
         var menu = new PopupMenu();
-        var whyNoView = _stage.IsStaged ? null : _stage.WhyNoStage ?? "There's no stage to look at here.";
-        foreach (var (n, group) in ScriptMenu.Of(_form!, key, whyNoView).Index())
+        foreach (var (n, group) in ScriptMenu.Of(_form!, key).Index())
         {
             if (n > 0)
                 menu.AddSeparator();
@@ -1202,14 +1208,12 @@ public partial class ScriptView : VBoxContainer
     {
         ScriptGesture.Write => Key.Enter,
         ScriptGesture.Speaker => With(Key.P, KeyModifierMask.MaskCtrl),
-        ScriptGesture.Mark => With(Key.M, KeyModifierMask.MaskCtrl),
         ScriptGesture.Note => Key.N,
         ScriptGesture.LineAfter => With(Key.Enter, KeyModifierMask.MaskShift),
         ScriptGesture.LineBefore => With(Key.Enter, KeyModifierMask.MaskCtrl | KeyModifierMask.MaskShift),
         ScriptGesture.Choice => With(Key.Enter, KeyModifierMask.MaskCtrl),
         ScriptGesture.Test => With(Key.T, KeyModifierMask.MaskCtrl),
-        ScriptGesture.Does => With(Key.E, KeyModifierMask.MaskCtrl),
-        ScriptGesture.Camera => Key.F4,
+        ScriptGesture.Action => With(Key.E, KeyModifierMask.MaskCtrl),
         ScriptGesture.Goes => With(Key.L, KeyModifierMask.MaskCtrl),
         ScriptGesture.Copy => With(Key.D, KeyModifierMask.MaskCtrl),
         ScriptGesture.Up => With(Key.Up, KeyModifierMask.MaskAlt),
@@ -1232,9 +1236,6 @@ public partial class ScriptView : VBoxContainer
             case ScriptGesture.Speaker:
                 PickSpeaker();
                 break;
-            case ScriptGesture.Mark:
-                PickMark();
-                break;
             case ScriptGesture.Note:
                 NoteOn(key);
                 break;
@@ -1253,10 +1254,7 @@ public partial class ScriptView : VBoxContainer
             case ScriptGesture.Test:
                 AddTest();
                 break;
-            case ScriptGesture.ByNumber:
-                GoByNumber();
-                break;
-            case ScriptGesture.Does:
+            case ScriptGesture.Action:
                 AddEffect();
                 break;
             case ScriptGesture.Run:
@@ -1268,14 +1266,10 @@ public partial class ScriptView : VBoxContainer
             case ScriptGesture.DontStop:
                 Done(() => _form!.StopWhen(key, null));
                 break;
-            case ScriptGesture.Camera:
-                Leave();
-                _stage.UseView(false);
-                break;
             case ScriptGesture.Track:
                 Do(() => _form!.AddTrack(key));
                 break;
-            case ScriptGesture.RemoveEffect:
+            case ScriptGesture.RemoveAction:
                 Do(() => _form!.RemoveEffect(key));
                 break;
             case ScriptGesture.GoesSo:
@@ -1283,9 +1277,6 @@ public partial class ScriptView : VBoxContainer
                 break;
             case ScriptGesture.Goes:
                 PickWay();
-                break;
-            case ScriptGesture.Ends:
-                Do(() => _form!.End(key));
                 break;
             case ScriptGesture.Copy:
                 Copy();
@@ -1322,7 +1313,7 @@ public partial class ScriptView : VBoxContainer
         if (_writing is not { } at)
             return;
         var items = ScriptText.Marks.Select(m => new PickItem(m.Typed, m.Typed, m.Says)).ToList();
-        _picks.Offer(new PickOffer("What to put in", text => WordEditor.Match(items, text), mark =>
+        _picks.Offer(new PickOffer("What to insert", text => WordEditor.Match(items, text), mark =>
         {
             if (_writing is null)
                 return;

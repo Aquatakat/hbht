@@ -252,7 +252,7 @@ public sealed class ScriptCards(ScriptForm form, Font font)
         {
             // Room about it, for the paper it's on.
             at.Y += RemarkPad;
-            at.Say(PieceKind.Remark, isNoted ? Noting!.Value.Text : step.Note!, Remarks, SmallSize, tip: "A note for whoever changes this script next. The game never shows it. Click to change it.", height: isNoted ? Noting!.Value.Height : null, icon: Icons.Note);
+            at.Say(PieceKind.Remark, isNoted ? Noting!.Value.Text : step.Note!, Remarks, SmallSize, tip: "Notes show in the editor only. Click to edit.", height: isNoted ? Noting!.Value.Height : null, icon: Icons.Note);
             at.Y += RemarkPad + Gap;
         }
         if (step.Selects is { } range)
@@ -269,27 +269,27 @@ public sealed class ScriptCards(ScriptForm form, Font font)
         if (says.Length > 0 || isTyped || step.Speaker is not null)
         {
             if (step.Speaker is not null || graph.Speakers.Count > 0 || isTyped)
-                at.Say(PieceKind.Speaker, step.Speaker is { } who ? form.Form.Words.Link(who) : graph.Speakers.Count == 0 ? "Who speaks? (Ctrl+P)" : "No one", VoiceOf(step.Speaker), SmallSize, tip: "Who says it. A click picks someone else.");
+                at.Say(PieceKind.Speaker, step.Speaker is { } who ? form.Form.Words.Link(who) : graph.Speakers.Count == 0 ? "Speaker? (Ctrl+P)" : "No one", VoiceOf(step.Speaker), SmallSize, tip: "Who says it. A click picks someone else.");
             if (says.Length > 0 || isTyped)
                 at.Say(PieceKind.Text, says, Ink, height: isTyped ? Typing!.Value.Height : null);
             else
                 at.Say(PieceKind.Text, "says nothing yet", Dim);
         }
         if (step.Kind == ScriptNodeKind.Case)
-            at.Say(PieceKind.Condition, $"goes by: {(step.Condition is { } by ? form.Does(by) : "nothing yet")}", Asks, SmallSize, icon: Icons.OfOp("check"));
+            at.Say(PieceKind.Condition, $"branches on: {(step.Condition is { } by ? form.Does(by) : "nothing yet")}", Asks, SmallSize, icon: Icons.OfOp("check"));
         if (step.IsCall)
             Calls(step, at);
         else if (step.Effect is { } op && step.Does != "script.end")
             at.Say(PieceKind.Effect, form.Does(op), step.Does == "track.wait" ? Beside : IsStaging(op) ? Dim : Does, SmallSize, tip: "This is done as the talk goes on from this line. Click to change it.", icon: Icons.OfOp(step.Does ?? ""));
         if (row.Pieces.All(p => p.Kind is PieceKind.WaysIn or PieceKind.Selects or PieceKind.Remark) && step.Does != "script.end")
-            at.Say(PieceKind.Text, "· nothing said or done ·", Dim, SmallSize);
+            at.Say(PieceKind.Text, "· empty line ·", Dim, SmallSize);
     }
 
     /// <summary>The scripts that a line runs, one under another.</summary>
     private void Calls(ScriptStep step, Pen at)
     {
         var scripts = step.Calls;
-        at.Say(PieceKind.Effect, scripts.Count switch { 0 => "Run a script: none yet", 1 => "Run this script", _ => "Run these scripts, in this order" }, Offers, SmallSize, icon: Icons.OfOp("script.call"),
+        at.Say(PieceKind.Effect, scripts.Count switch { 0 => "Run script: none yet", 1 => "Run script", _ => "Run scripts, in this order" }, Offers, SmallSize, icon: Icons.OfOp("script.call"),
             tip: $"{(scripts.Count == 0 ? "The list is empty, so the talk just carries on. " : "Each one plays from its start to its end. Then the talk carries on from here. ")}Right-click to add a script. Other mods can add theirs too.");
         for (var i = 0; i < scripts.Count; i++)
         {

@@ -86,7 +86,7 @@ public partial class ScriptCanvas : Control
     public TextEdit Note { get; } = new()
     {
         Visible = false, WrapMode = TextEdit.LineWrappingMode.Boundary, ContextMenuEnabled = true, CaretBlink = true, ScrollSmooth = false, AutowrapMode = TextServer.AutowrapMode.WordSmart,
-        PlaceholderText = "For whoever changes this script next",
+        PlaceholderText = "Notes show in the editor only",
     };
 
     /// <summary>A node was chosen by a click, or by the keys.</summary>

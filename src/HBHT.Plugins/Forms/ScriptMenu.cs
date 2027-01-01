@@ -9,27 +9,23 @@ public enum ScriptGesture
 {
     Write,
     Speaker,
-    Mark,
     Note,
     RemoveNote,
     LineAfter,
     LineBefore,
     Choice,
     Test,
-    ByNumber,
-    Does,
+    Action,
     Run,
     /// <summary>What can be done to each script that the line runs: a menu of its own for each.</summary>
     Called,
     StopEarly,
     DontStop,
-    Camera,
     Track,
-    RemoveEffect,
+    RemoveAction,
     /// <summary>For a test, where it goes when it holds.</summary>
     GoesSo,
     Goes,
-    Ends,
     Copy,
     Up,
     Down,
@@ -51,8 +47,7 @@ public sealed record ScriptMenuItem(ScriptGesture Gesture, string Text, string? 
 public static class ScriptMenu
 {
     /// <summary>The menu, in groups to have a line between them.</summary>
-    /// <param name="whyNoView">Why the camera can't be set from the view, or null where it can.</param>
-    public static IReadOnlyList<IReadOnlyList<ScriptMenuItem>> Of(ScriptForm form, string key, string? whyNoView)
+    public static IReadOnlyList<IReadOnlyList<ScriptMenuItem>> Of(ScriptForm form, string key)
     {
         List<ScriptMenuItem> play = [new(ScriptGesture.Play, "Play from here")];
         if (form.Graph[key] is not { } step)
@@ -67,34 +62,29 @@ public static class ScriptMenu
         List<ScriptMenuItem> say = [], add = [], goes = [], move = [];
         if (!isTest)
         {
-            say.Add(new(ScriptGesture.Write, "Write in it", whyNotSay));
-            say.Add(new(ScriptGesture.Speaker, "Who speaks…", whyNotSay));
-            say.Add(new(ScriptGesture.Mark, "Put in a mark or a name…", whyNotSay));
+            say.Add(new(ScriptGesture.Write, "Write", whyNotSay));
+            say.Add(new(ScriptGesture.Speaker, "Speaker…", whyNotSay));
         }
-        say.Add(new(ScriptGesture.Note, step.Note is null ? "Write a note…" : "Change the note…"));
+        say.Add(new(ScriptGesture.Note, step.Note is null ? "Add note…" : "Edit note…"));
         if (step.Note is not null)
-            say.Add(new(ScriptGesture.RemoveNote, "Take out the note"));
+            say.Add(new(ScriptGesture.RemoveNote, "Delete note"));
 
-        var noLine = limits.WhyNotSay is null ? null : "Nobody speaks on a side track. To add a step here, use Does…, or Setup in the Line tab.";
-        add.Add(new(ScriptGesture.LineAfter, "Line after", noLine));
-        add.Add(new(ScriptGesture.LineBefore, "Line before", noLine));
+        var noLine = limits.WhyNotSay is null ? null : "Nobody speaks on a side track. To add a step here, use Add action…, or Setup in the Line tab.";
+        add.Add(new(ScriptGesture.LineAfter, "Insert line after", noLine));
+        add.Add(new(ScriptGesture.LineBefore, "Insert line before", noLine));
         if (!isTest)
         {
             // Beside a choice it's the next one.
             var menu = ScriptEdits.ChoiceOf(form.Graph.Json, key)?.Menu ?? key;
-            add.Add(new(ScriptGesture.Choice, "Choice", limits.WhyNotSay ?? Refused(r => ScriptEdits.AddChoice(r, menu, form.Names))));
+            add.Add(new(ScriptGesture.Choice, "Insert choice after", limits.WhyNotSay ?? Refused(r => ScriptEdits.AddChoice(r, menu, form.Names))));
         }
-        add.Add(new(ScriptGesture.Test, "Test before it…", Refused(r => ScriptEdits.AddTest(r, key, new JsonObject { ["op"] = "check.gold" }, form.Names))));
-        if (!isTest && step.Kind != ScriptNodeKind.Case)
-        {
-            add.Add(new(ScriptGesture.ByNumber, "Go on by a number…", limits.WhyNotSay ?? (step.Kind == ScriptNodeKind.Menu ? "This line has choices, so it goes on by those."
-                : step.Text.Length == 0 ? "This line says nothing yet. Write what it says first." : Refused(r => ScriptEdits.TurnToCase(r, key, new JsonObject { ["op"] = "check.gold" }, form.Names)))));
-        }
+        // Either sort will do: the list that it opens greys the other (WhyNoTest).
+        add.Add(new(ScriptGesture.Test, "Insert test…", WhyNoTest(form, key, byNumber: true) is null ? null : WhyNoTest(form, key, byNumber: false)));
         if (!isTest)
         {
             var whyNotDo = isLine ? null : Refused(r => ScriptEdits.AddEffect(r, key, new JsonObject { ["op"] = "script.wait", ["ticks"] = 1 }, form.Names));
-            add.Add(new(ScriptGesture.Does, "Does…", whyNotDo));
-            add.Add(new(ScriptGesture.Run, step.IsCall ? "Run another script…" : "Run a script…", whyNotDo));
+            add.Add(new(ScriptGesture.Action, "Add action…", whyNotDo));
+            add.Add(new(ScriptGesture.Run, step.IsCall ? "Run another script…" : "Run script…", whyNotDo));
         }
         if (step.IsCall)
         {
@@ -104,53 +94,67 @@ public static class ScriptMenu
             if (step.StopWhen is not null)
                 add.Add(new(ScriptGesture.DontStop, "Don't stop early"));
         }
-        add.Add(new(ScriptGesture.Camera, "Set its camera from the view", limits.WhyNot("camera.cutTo", OpUse.Setup) ?? whyNoView));
         add.Add(new(ScriptGesture.Track, "Start a side track", limits.WhyNot("track.start", OpUse.Setup)));
         if (!isTest)
         {
-            add.Add(new(ScriptGesture.RemoveEffect, "Take out what it does", step.Effect is null ? "This line does nothing yet. To have it do something, use Does…."
-                : step.Does == "script.end" ? "All it does is end the script. To have it go on, use Goes to…." : null));
+            add.Add(new(ScriptGesture.RemoveAction, "Remove action", step.Effect is null ? "This line has no action yet. Use Add action… to give it one."
+                : step.Does == "script.end" ? "Its only action is to end the script. To carry on instead, use Set next line…." : null));
         }
 
-        var whyNotGo = isEnd ? $"“{OpWords.Name(step.Does!)}” ends the script, so nothing comes after it. Take out what it does first." : null;
+        var whyNotGo = isEnd ? $"“{OpWords.Name(step.Does!)}” ends the script, so nothing comes after it. Remove that action first." : null;
         if (isTest)
-            goes.Add(new(ScriptGesture.GoesSo, "Goes, where it's so, to…"));
-        goes.Add(new(ScriptGesture.Goes, isTest ? "Goes, where it isn't, to…" : isLine ? "Goes to…" : "Offers also…", whyNotGo));
-        if (!isTest)
-        {
-            goes.Add(new(ScriptGesture.Ends, "Ends after it", step.Kind == ScriptNodeKind.Menu ? "This line has choices. Have one of the choices end the script."
-                : step.Kind == ScriptNodeKind.Case ? "This line goes on by a number. Have what it goes on to end the script."
-                : isEnd ? $"“{OpWords.Name(step.Does!)}” ends the script already." : step.Ends ? "The script ends after this line already." : null));
-        }
+            goes.Add(new(ScriptGesture.GoesSo, "If true, go to…"));
+        goes.Add(new(ScriptGesture.Goes, isTest ? "If false, go to…" : isLine ? "Set next line…" : step.Kind == ScriptNodeKind.Menu ? "Link another choice…" : "Link another branch…", whyNotGo));
 
         move.Add(new(ScriptGesture.Copy, "Copy", isLine ? null : isTest ? "A test can't be copied, only a line." : "A line with choices can't be copied, only one that goes straight on."));
         move.Add(new(ScriptGesture.Up, "Move up", Refused(r => _ = ScriptEdits.Move(r, key, -1, form.Names) ?? throw new ModEditException("There's nothing above it to change places with."))));
         move.Add(new(ScriptGesture.Down, "Move down", Refused(r => _ = ScriptEdits.Move(r, key, 1, form.Names) ?? throw new ModEditException("There's nothing below it to change places with."))));
-        move.Add(new(ScriptGesture.Remove, "Take out", Refused(r => ScriptEdits.Remove(r, key))));
+        move.Add(new(ScriptGesture.Remove, "Delete", Refused(r => ScriptEdits.Remove(r, key))));
         // A mod's own has nothing beneath to go back to.
         if (!form.IsOwn)
         {
-            move.Add(new(ScriptGesture.SetBack, "Set back to what it was", form.Form.Mark(ScriptForm.PathOf(key))?.Kind switch
+            move.Add(new(ScriptGesture.SetBack, "Revert", form.Form.Mark(ScriptForm.PathOf(key))?.Kind switch
             {
                 null => "Your mod hasn't changed this line.",
-                ChangeKind.Added => "Your mod added this line, so there's nothing to set it back to. Use Take out instead.",
+                ChangeKind.Added => "Your mod added this line, so there's nothing to revert to. Use Delete instead.",
                 _ => null,
             }));
         }
         return [say, add, goes, move, play];
 
-        // What a gesture would say were it made, tried on a copy.
-        string? Refused(Action<JsonObject> edit)
+        string? Refused(Action<JsonObject> edit) => WhyRefused(form, edit);
+    }
+
+    /// <summary>
+    /// Why a test can't go at a line, or null where it can. One that's so or not goes before the line (<see cref="ScriptEdits.AddTest"/>), and one of a number is the line's own, which then branches on it
+    /// (<see cref="ScriptEdits.TurnToCase"/>).
+    /// </summary>
+    public static string? WhyNoTest(ScriptForm form, string key, bool byNumber)
+    {
+        var asks = new JsonObject { ["op"] = "check.gold" };
+        if (!byNumber)
+            return WhyRefused(form, r => ScriptEdits.AddTest(r, key, asks, form.Names));
+        return form.Graph[key] is not { } step ? "It isn't there any more." : form.LimitsAt(key).WhyNotSay ?? step.Kind switch
         {
-            try
-            {
-                edit((JsonObject)form.Graph.Json.DeepClone());
-                return null;
-            }
-            catch (ModEditException e)
-            {
-                return e.Message;
-            }
+            ScriptNodeKind.If => "This is a test already. Insert this on a line.",
+            ScriptNodeKind.Case => "This line branches on a number already.",
+            ScriptNodeKind.Menu => "This line has choices, so it branches on those.",
+            _ when step.Text.Length == 0 => "This line has no text yet. Write it first.",
+            _ => WhyRefused(form, r => ScriptEdits.TurnToCase(r, key, asks, form.Names)),
+        };
+    }
+
+    /// <summary>What a gesture would say were it made, tried on a copy.</summary>
+    private static string? WhyRefused(ScriptForm form, Action<JsonObject> edit)
+    {
+        try
+        {
+            edit((JsonObject)form.Graph.Json.DeepClone());
+            return null;
+        }
+        catch (ModEditException e)
+        {
+            return e.Message;
         }
     }
 }

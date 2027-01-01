@@ -48,7 +48,7 @@ public sealed class ScriptLimits(ScriptMode mode, bool isOnStage, bool isBeside 
             return "A side track can only move the camera and people, play sounds, wait and run scripts. Do this on a line of the main script instead.";
         // Whoever draws the choices would never get to.
         if (place == OpUse.Effect && step?.Kind is ScriptNodeKind.Menu or ScriptNodeKind.Case && ScriptEdits.Enders.Contains(op))
-            return step.Kind == ScriptNodeKind.Menu ? "This ends the script, and this line has choices. Have one of the choices do it." : "This ends the script, and this line goes on by a number. Have what it goes on to do it.";
+            return step.Kind == ScriptNodeKind.Menu ? "This ends the script, and this line has choices. Have one of the choices do it." : "This ends the script, and this line branches on a number. Have one of its branches do it.";
         return OnlyACutScene(op) is { } only ? $"Only a cut-scene can {only}. {ChangeIt}" : mode is not (ScriptMode.Conversation or ScriptMode.Cutscene) && IsForTalkers(op) && !isOnStage
             ? $"Only a conversation or a cut-scene can {(op == "actor.animate" ? "animate people" : "change what's on people's faces")}. {ChangeIt}" : null;
     }

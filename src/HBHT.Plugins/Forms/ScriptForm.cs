@@ -184,7 +184,7 @@ public sealed class ScriptForm
     public void WriteNote(string? key, string text)
     {
         var (on, was) = (key is null ? "the script" : Says(key), key is null ? Note : Graph[key]?.Note);
-        Edit(text.Trim().Length == 0 ? $"Take out the note on {on}" : was is null ? $"Write a note on {on}" : $"Change the note on {on}",
+        Edit(text.Trim().Length == 0 ? $"Delete note on {on}" : was is null ? $"Add note on {on}" : $"Edit note on {on}",
             r => FormEdits.Set(r, Form.Type, (key is null ? FieldPath.Root : PathOf(key)).Field("note"), text.Trim() is { Length: > 0 } note ? note : null));
     }
 
@@ -241,7 +241,7 @@ public sealed class ScriptForm
     }
 
     /// <summary>Has a line go on by a number (<see cref="ScriptEdits.TurnToCase"/>) and returns the key it has then.</summary>
-    public string TurnToCase(string key, string kind, LinkPick? link = null) => Edit($"Have {Says(key)} go on by a number", r => ScriptEdits.TurnToCase(r, key, Op(kind, link), Names), link);
+    public string TurnToCase(string key, string kind, LinkPick? link = null) => Edit($"Branch on a number at {Says(key)}", r => ScriptEdits.TurnToCase(r, key, Op(kind, link), Names), link);
 
     /// <summary>Has something done as a node is left (<see cref="ScriptEdits.AddEffect"/>) and returns the key of the node that does it.</summary>
     public string AddEffect(string key, string kind, LinkPick? link = null) => Edit($"“{OpWords.Name(kind)}” after {Says(key)}", r => ScriptEdits.AddEffect(r, key, Op(kind, link), Names), link);
@@ -270,7 +270,7 @@ public sealed class ScriptForm
     public string AddTrack(string key, string? track = null) => Edit($"Start a side track at {Says(key)}", r => ScriptEdits.AddTrack(r, key, Names, track));
 
     /// <summary>Takes out what a node does (<see cref="ScriptEdits.RemoveEffect"/>).</summary>
-    public string? RemoveEffect(string key) => Edit($"Take out {(Graph[key]?.Effect is { } op ? $"“{Does(op)}”" : "nothing")}", r => ScriptEdits.RemoveEffect(r, key));
+    public string? RemoveEffect(string key) => Edit($"Remove action {(Graph[key]?.Effect is { } op ? $"“{Does(op)}”" : "nothing")}", r => ScriptEdits.RemoveEffect(r, key));
 
     /// <summary>Has one of a node's ways go elsewhere, or with null nowhere (<see cref="ScriptEdits.Go"/>).</summary>
     public void Go(string key, int slot, string? to) => Edit(to is null ? $"Have {Says(key)} go no further" : $"Have {Says(key)} go on to {Says(to)}", r => ScriptEdits.Go(r, key, slot, to, IsCalled));
@@ -282,7 +282,7 @@ public sealed class ScriptForm
     public IReadOnlyList<ScriptStep> Going(string key) => ScriptEdits.Going(Graph, key);
 
     /// <summary>Takes a node out, with what goes with it (<see cref="ScriptEdits.Remove"/>), and returns the key of the one to go on from.</summary>
-    public string? Remove(string key) => Edit($"Take out {Says(key)}{(Going(key).Count - 1 is > 0 and var more ? $" and {more} that only it leads to" : "")}", r => ScriptEdits.Remove(r, key));
+    public string? Remove(string key) => Edit($"Delete {Says(key)}{(Going(key).Count - 1 is > 0 and var more ? $" and {more} that only it leads to" : "")}", r => ScriptEdits.Remove(r, key));
 
     /// <summary>Moves a choice or a line one place up or down (<see cref="ScriptEdits.Move"/>). Null where there's no place that way, and nothing's done.</summary>
     public string? Move(string key, int by) =>

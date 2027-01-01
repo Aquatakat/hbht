@@ -39,12 +39,12 @@ Make a script with New… and pick **Conversation**, or open someone else's to a
 
 1. **Type what's said and press Enter** for the next line, which is by the other one talking. Tab changes who speaks, and a click on the name picks anyone. Shift+Enter breaks a line. Escape when you're done. The box on the right shows each line as the game breaks it.
 2. **Ctrl+Enter gives the player a choice** under the line: type it, Ctrl+Enter for the next, then go to each and press Shift+Enter to write what it leads to. Each ends the talk unless you say otherwise: Ctrl+L picks where a line goes on, by what's said there, or back to the choices.
-3. **Ctrl+E has something done** as a line is left: a flag set, an item or gold given, a shop or training opened. The rest of it, such as how much gold, is typed at the right.
-4. **Ctrl+T puts a test before a line**: if a flag is set, or the party has an item or someone in it. What you write to its right is said where that's so, and the line below where it isn't. A talk that goes by where a quest stands has its tests before its first line, the furthest on at the top.
-5. **N writes a note** on a line, and Shift+N on the whole script, for whoever changes it next: "Add your own choices here." The game never shows it.
+3. **Ctrl+E adds an action**, done as a line is left: a flag set, an item or gold given, a shop or training opened. The rest of it, such as how much gold, is typed at the right.
+4. **Ctrl+T puts a test before a line**: if a flag is set, or the party has an item or someone in it. What you write to its right is said where that's so, and the line below where it isn't. A talk that goes by where a quest stands has its tests before its first line, the furthest on at the top. Under *By number* in the same list, the line itself branches on a number, such as the party's gold.
+5. **N adds a note** to a line, and Shift+N to the whole script: "Add your own choices here." Notes show in the editor only.
 6. **F5 plays it from the line you're on**, and Space goes on. Write on while it plays: it goes on from where it was. The Play panel has what the talk asks about, such as whether the party has an item or a flag is set, to tick and try each way.
 
-The talk reads down, with what's chosen or what a test holds for beside it. The editor places the cards, and numbers or names the nodes. Delete takes out the line you're on, with what only it led to where it's a choice or a test, and Ctrl+Z brings it back. [Conversations](systems/editor.md#conversations) has every key. What can't be done with a line is grey in its right-click menu: hold the mouse over it to see why. Who says the talk is the npc whose **Script** it is, on the map.
+The talk reads down, with what's chosen or what a test holds for beside it. The editor places the cards, and numbers or names the nodes. Delete deletes the line you're on, with what only it led to where it's a choice or a test, and Ctrl+Z brings it back. [Conversations](systems/editor.md#conversations) has every key. What can't be done with a line is grey in its right-click menu: hold the mouse over it to see why. Who says the talk is the npc whose **Script** it is, on the map.
 
 ## A plugin
 
@@ -269,7 +269,7 @@ Tam's mod needs `camp` in its `dependencies`. It has a script that asks him, and
 - **The script doesn't have to say how it went.** If Tam left, there's room, so `stopWhen` is true and no one else is asked.
 - If a companion would never go, write a script that only says so. If a companion has no script in the list, they aren't asked and they stay. That's so of the base game's own companions until a mod writes theirs, and the base game's own recruiting scenes ask in their own way, about their own.
 
-In the editor, right-click a line and choose **Run a script…** to pick a script or make a new one. Do it again to add another. The card lists them, and a click opens one. The right-click menu also moves them, takes them off the list, and has **Stop early if…**: pick *How many are in the party*, and it's set to stop once there's room. In another mod's script those are a patch, as above. The places are at the top wherever you pick who speaks. `hbht-cli mod talk camp:script/ivo_joins --join aidyn:entity/0x0243,tam:entity/tam,aidyn:entity/0x024C --choose 1` plays it as text with a full party. [Scripts](systems/scripts.md#calling-a-script) has the whole of how they work.
+In the editor, right-click a line and choose **Run script…** to pick a script or make a new one. Do it again to add another. The card lists them, and a click opens one. The right-click menu also moves them, removes them from the list, and has **Stop early if…**: pick *How many are in the party*, and it's set to stop once there's room. In another mod's script those are a patch, as above. The places are at the top wherever you pick who speaks. `hbht-cli mod talk camp:script/ivo_joins --join aidyn:entity/0x0243,tam:entity/tam,aidyn:entity/0x024C --choose 1` plays it as text with a full party. [Scripts](systems/scripts.md#calling-a-script) has the whole of how they work.
 
 ## A cut-scene where things happen at once
 

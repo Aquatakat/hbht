@@ -34,9 +34,9 @@ public sealed class ScriptLimitsTests : IDisposable
         return ModSession.Open(_temp.Root, "my");
     }
 
-    private static ScriptMenuItem Item(ScriptForm form, string key, ScriptGesture gesture, string? view = null) => Assert.Single(ScriptMenu.Of(form, key, view).SelectMany(g => g), i => i.Gesture == gesture);
+    private static ScriptMenuItem Item(ScriptForm form, string key, ScriptGesture gesture) => Assert.Single(ScriptMenu.Of(form, key).SelectMany(g => g), i => i.Gesture == gesture);
 
-    private static bool Has(ScriptForm form, string key, ScriptGesture gesture) => ScriptMenu.Of(form, key, null).SelectMany(g => g).Any(i => i.Gesture == gesture);
+    private static bool Has(ScriptForm form, string key, ScriptGesture gesture) => ScriptMenu.Of(form, key).SelectMany(g => g).Any(i => i.Gesture == gesture);
 
     [Fact]
     public void WhatOnlyACutSceneCanDoIsSaidOfTheRest()
@@ -109,16 +109,20 @@ public sealed class ScriptLimitsTests : IDisposable
         var session = Session();
         var talk = new ScriptForm(session, Id("talk"));
         Assert.Contains("Only a cut-scene can have side tracks", Item(talk, "1", ScriptGesture.Track).WhyNot, StringComparison.Ordinal);
-        Assert.Contains("Only a cut-scene can move the camera", Item(talk, "1", ScriptGesture.Camera, "No view.").WhyNot, StringComparison.Ordinal);
-        Assert.Null(Item(talk, "1", ScriptGesture.RemoveEffect).WhyNot);
-        Assert.Contains("does nothing yet", Item(talk, "0", ScriptGesture.RemoveEffect).WhyNot, StringComparison.Ordinal);
-        Assert.Contains("already", Item(talk, "2", ScriptGesture.Ends).WhyNot, StringComparison.Ordinal);
+        Assert.Null(Item(talk, "1", ScriptGesture.RemoveAction).WhyNot);
+        Assert.Contains("no action yet", Item(talk, "0", ScriptGesture.RemoveAction).WhyNot, StringComparison.Ordinal);
         Assert.Contains("one that goes straight on", Item(talk, "0", ScriptGesture.Copy).WhyNot, StringComparison.Ordinal);
-        Assert.Contains("choices", Item(talk, "0", ScriptGesture.ByNumber).WhyNot, StringComparison.Ordinal);
+        // Either sort of test is enough for the item, and the list greys the other. A choice can have neither.
+        Assert.Null(Item(talk, "0", ScriptGesture.Test).WhyNot);
+        Assert.Null(ScriptMenu.WhyNoTest(talk, "0", byNumber: false));
+        Assert.Contains("choices", ScriptMenu.WhyNoTest(talk, "0", byNumber: true), StringComparison.Ordinal);
+        Assert.Contains("always offered", Item(talk, "1", ScriptGesture.Test).WhyNot, StringComparison.Ordinal);
+        Assert.Contains("test already", ScriptMenu.WhyNoTest(talk, "3", byNumber: true), StringComparison.Ordinal);
+        Assert.Null(ScriptMenu.WhyNoTest(talk, "4", byNumber: true));
         Assert.Contains("nothing above", Item(talk, "1", ScriptGesture.Up).WhyNot, StringComparison.Ordinal);
         Assert.Null(Item(talk, "1", ScriptGesture.Down).WhyNot);
         // A test says and does nothing, so there's nothing of that to offer.
-        foreach (var gesture in new[] { ScriptGesture.Write, ScriptGesture.Speaker, ScriptGesture.Choice, ScriptGesture.Does, ScriptGesture.Run, ScriptGesture.Ends, ScriptGesture.RemoveNote })
+        foreach (var gesture in new[] { ScriptGesture.Write, ScriptGesture.Speaker, ScriptGesture.Choice, ScriptGesture.Action, ScriptGesture.Run, ScriptGesture.RemoveNote })
             Assert.False(Has(talk, "3", gesture), $"{gesture}");
         Assert.True(Has(talk, "3", ScriptGesture.GoesSo) && Has(talk, "3", ScriptGesture.Note));
         Assert.True(Has(talk, "5", ScriptGesture.StopEarly) && !Has(talk, "5", ScriptGesture.DontStop) && !Has(talk, "1", ScriptGesture.StopEarly));
@@ -127,8 +131,7 @@ public sealed class ScriptLimitsTests : IDisposable
 
         var scene = new ScriptForm(session, Id("scene"));
         Assert.Null(Item(scene, "0", ScriptGesture.Track).WhyNot);
-        Assert.Null(Item(scene, "0", ScriptGesture.Camera).WhyNot);
-        Assert.Equal("No view.", Item(scene, "0", ScriptGesture.Camera, "No view.").WhyNot);
+        Assert.Contains("Nobody speaks on a side track", ScriptMenu.WhyNoTest(scene, "2", byNumber: true), StringComparison.Ordinal);
         Assert.Contains("Nobody speaks on a side track", Item(scene, "2", ScriptGesture.Write).WhyNot, StringComparison.Ordinal);
         Assert.Contains("Nobody speaks on a side track", Item(scene, "2", ScriptGesture.LineAfter).WhyNot, StringComparison.Ordinal);
         Assert.True(Has(scene, "2", ScriptGesture.RemoveNote));
@@ -142,7 +145,7 @@ public sealed class ScriptLimitsTests : IDisposable
         var talk = new ScriptForm(session, Id("talk"));
         var was = talk.Form.Json!.ToJsonString();
         foreach (var step in talk.Graph.Steps.ToList())
-            _ = ScriptMenu.Of(talk, step.Key, null);
+            _ = ScriptMenu.Of(talk, step.Key);
         Assert.Equal(was, talk.Form.Json!.ToJsonString());
         Assert.Null(session.Undo());
     }
@@ -183,8 +186,8 @@ public sealed class ScriptLimitsTests : IDisposable
         string[] Notes(string key) => [.. ScriptNotes.Of(new ScriptForm(session, Id(key)).Graph, session.Plugins, new ScriptForm(session, Id(key)).LimitsAt()).Select(n => n.Says)];
         Assert.DoesNotContain(Notes("staged"), n => n.Contains("nothing in", StringComparison.Ordinal));
         new ScriptForm(session, Id("scene")).SetMode(ScriptMode.Conversation);
-        Assert.Contains("“Cut the camera to” does nothing in a conversation. Only a cut-scene can do it.", Notes("staged"));
-        Assert.Contains("“Cut the camera to” and “Bring in an actor” do nothing in a conversation. Only a cut-scene can do them.", Notes("scene"));
+        Assert.Contains("“Cut to” does nothing in a conversation. Only a cut-scene can do it.", Notes("staged"));
+        Assert.Contains("“Cut to” and “Place actor” do nothing in a conversation. Only a cut-scene can do them.", Notes("scene"));
     }
 
     [Fact]

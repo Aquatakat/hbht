@@ -10,8 +10,8 @@ public partial class ScriptView
     private readonly TextEdit _scriptNote = new()
     {
         WrapMode = TextEdit.LineWrappingMode.Boundary, ScrollFitContentHeight = true, SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter, CaretBlink = true,
-        PlaceholderText = "What should whoever changes this script next know? The game never shows this.",
-        TooltipText = "A note on the whole script, for whoever changes it next. The game never shows it.",
+        PlaceholderText = "A note on the whole script. Notes show in the editor only.",
+        TooltipText = "A note on the whole script. Notes show in the editor only.",
     };
     private string? _noting;
 

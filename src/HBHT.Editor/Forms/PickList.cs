@@ -20,6 +20,9 @@ public sealed record PickItem(string Key, string Name, string Detail, RecordId? 
     /// <summary>What tells its kind at a glance, before its name.</summary>
     public Icon? Icon { get; init; }
 
+    /// <summary>The heading it's under, in a list where those with the same one are together. Null for none.</summary>
+    public string? Group { get; init; }
+
     public bool CanPick => !IsTaken && WhyNot is null;
 
     /// <summary>In a grid of pictures, what's written under the name: what it is.</summary>
@@ -287,8 +290,18 @@ public partial class PickList : PopupPanel
         _grid?.Show([.. items.Select(i => new PictureCell(i.Picture ?? default, i.IsNamed ? i.Name : i.Picture?.ShortName ?? i.Name, i.Use ?? AssetUse.None, i.IsTaken))], fromTop: true);
         _rows.Clear();
         var root = _rows.CreateItem();
+        string? group = null;
         foreach (var item in _grid is null ? items : [])
         {
+            if (item.Group is { } heading && heading != group)
+            {
+                var over = _rows.CreateItem(root);
+                over.SetText(0, group = heading);
+                over.SetExpandRight(0, true);
+                over.SetCustomColor(0, Dim);
+                over.SetSelectable(0, false);
+                over.SetSelectable(1, false);
+            }
             var row = _rows.CreateItem(root);
             row.SetText(0, item.Name);
             row.SetTooltipText(0, $"{item.Name}\n{item.Key}");

@@ -274,7 +274,7 @@ public sealed class ScriptEditsTests
         Assert.Contains("says nothing", Refused(() => ScriptEdits.Go(script, "0", 2, "5")), StringComparison.Ordinal);
         Assert.Contains("says nothing", Refused(() => ScriptEdits.Go(script, "0", 2, "6")), StringComparison.Ordinal);
         Assert.Contains("choices of its own", Refused(() => ScriptEdits.AddChoice(script, "1", Own, "Tell me.")), StringComparison.Ordinal);
-        Assert.Contains("by a number", Refused(() => ScriptEdits.TurnToCase(script, "1", Op("""{ "op": "check.gold" }"""), Own)), StringComparison.Ordinal);
+        Assert.Contains("branch on a number", Refused(() => ScriptEdits.TurnToCase(script, "1", Op("""{ "op": "check.gold" }"""), Own)), StringComparison.Ordinal);
         // Two of a case's that hold the same number are choices too.
         string Way(int key, int min) => Line(key, "So.", $$""" "selects": { "min": {{min}} }, {{End}} """);
         var number = Script(Line(0, "How rich?", $$"""{{To(1, 2, 3)}}, "condition": { "op": "check.gold" }""", "Case"), Line(1, "Not.", $$""" "selects": { "min": 0, "max": 9 }, {{End}} """), Way(2, 10), Way(3, 20));

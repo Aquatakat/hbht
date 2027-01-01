@@ -377,9 +377,9 @@ public static class ScriptEdits
     {
         var step = Step(script, key);
         if (step.Kind != ScriptNodeKind.Line || step.Text.Length == 0)
-            throw new ModEditException("It's a line that's said that goes on by a number.");
+            throw new ModEditException("Only a line with text can branch on a number.");
         if (IsOffered(script, key))
-            throw new ModEditException("A choice doesn't go on by a number itself. Write what's said to it first, and have that do it.");
+            throw new ModEditException("A choice can't branch on a number itself. Write the reply to it first, and insert the test there.");
         var graph = new ScriptGraph(script);
         NameMenu(script, key);
         // What only it leads to is its way for every number. Anything else has other ways to it, which go by none.
@@ -520,7 +520,7 @@ public static class ScriptEdits
         if (step.Kind == ScriptNodeKind.Line)
         {
             if (step.Ends && step.Does != "script.end")
-                throw new ModEditException($"“{OpWords.Name(step.Does!)}” ends the talk, so nothing comes after it. Take that out first.");
+                throw new ModEditException($"“{OpWords.Name(step.Does!)}” ends the talk, so nothing comes after it. Remove that action first.");
             if (step.Ends)
                 step.Json.Remove("effect");
             Link(step.Json, to is null ? [] : [to]);
@@ -529,7 +529,7 @@ public static class ScriptEdits
         if (to is null)
         {
             if (step.Kind == ScriptNodeKind.If && (slot == 0 || !isCalled && new ScriptGraph(script) is var graph && graph.MenuOver(graph.CardOf(key)!) is null))
-                throw new ModEditException("A test goes somewhere either way. Pick where instead, or take it out.");
+                throw new ModEditException("A test goes somewhere either way. Pick where instead, or delete it.");
             if (slot < links.Count)
                 links.RemoveAt(slot);
         }
@@ -658,7 +658,7 @@ public static class ScriptEdits
         // It has to be there, as where the script starts, a test goes or the talk ends: so only what it says goes.
         if (step is { Kind: ScriptNodeKind.Line, Text.Length: 0, Speaker: null, Note: null, Setup.Count: 0 } && (step.Effect is null || step.Ends))
             throw new ModEditException(step.Key == ScriptGraph.Start ? "A script has to start somewhere, so its first line stays."
-                : from.Any(f => f.Kind == ScriptNodeKind.If) ? "A test goes somewhere either way, so something stays here. Take out the test, or have it go elsewhere." : "The talk ends here. Have what leads here go on to something first.");
+                : from.Any(f => f.Kind == ScriptNodeKind.If) ? "A test goes somewhere either way, so something stays here. Delete the test, or have it go elsewhere." : "The talk ends here. Have what leads here go on to something first.");
         Take(script, [.. gone.Where(g => g != step.Key)]);
         step.Json["kind"] = "Line";
         step.Json["text"] = "";
