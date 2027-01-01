@@ -1,0 +1,49 @@
+[
+  {
+    // Nothing starts the party's talk after running from Lugash (0x04D0), which says the sword is wanted and where to ask, and it brings in Baird, Abrecan and Godric whoever's there. The marks it
+    // goes by are in his room, 9/G03, and its gate (5174) is only up there. So it plays as the party gets away, with Baird, who begins it, and before they have the sword. Abrecan and
+    // Godric are there if they're with Alaron, and without Abrecan his one word is Baird's. The object is in no cell, so nothing else starts it.
+    "fix": "The party talks of Lodin's sword after running from Lugash",
+    "finds": {
+      "aidyn:flag/5174": { "formula": { "operation": "Mask", "operand": 2, "inputs": ["aidyn:flag/531", "aidyn:flag/532"] } },
+      "aidyn:script/0x04D0": {
+        "done": "aidyn:flag/531",
+        "nodes": [
+          { "index": 6, "links": [7] }, { "index": 7, "links": [8] }, { "index": 8, "links": [9] }, { "index": 9, "links": [10] }, { "index": 10, "links": [11] },
+          { "index": 16, "links": [17] }, { "index": 17, "speaker": "aidyn:entity/0x0248", "links": [18] }, { "index": 18, "speaker": "aidyn:entity/0x023E", "links": [19] }, { "index": 22, "speaker": "aidyn:entity/0x023F" }
+        ]
+      }
+    },
+    "records": [
+      {
+        "patch": "aidyn:script/0x04D0",
+        "nodes": [
+          { "index": 6, "links": ["restored:abrecan_there"] },
+          { "index": "restored:abrecan_there", "kind": "If", "condition": { "op": "check.member", "entity": "aidyn:entity/0x023E" }, "links": [7, "restored:godric_there"] },
+          { "index": 8, "links": ["restored:godric_there"] },
+          { "index": "restored:godric_there", "kind": "If", "condition": { "op": "check.member", "entity": "aidyn:entity/0x0248" }, "links": [9, 11] },
+          { "index": 16, "links": ["restored:godric_asked"] },
+          { "index": "restored:godric_asked", "kind": "If", "condition": { "op": "check.member", "entity": "aidyn:entity/0x0248" }, "links": [17, "restored:abrecan_asked"] },
+          { "index": 17, "links": ["restored:abrecan_asked"] },
+          { "index": "restored:abrecan_asked", "kind": "If", "condition": { "op": "check.member", "entity": "aidyn:entity/0x023E" }, "links": [18, "restored:baird_knows"] },
+          { "$node": "aidyn:script/0x04D0/18", "index": "restored:baird_knows", "speaker": "aidyn:entity/0x0241", "links": [22] }
+        ]
+      },
+      {
+        "patch": "aidyn:chunk/9/G03",
+        "objects": [{ "type": "script", "index": "restored:the_sword", "position": [22, 0, 8], "radius": 1, "enabled": { "flag": "aidyn:flag/5174" }, "plays": "aidyn:script/0x04D0", "stage": "aidyn:chunk/9/G03", "marks": 0, "label": "The party talks of the sword", "unlisted": true }]
+      },
+      {
+        "id": "restored:trigger/ran_from_lugash", "on": "battle.ended",
+        "if": [
+          { "op": "check.outcome", "outcome": "Fled" },
+          { "op": "check.flag", "flag": "aidyn:flag/5174" },
+          { "op": "check.flag", "flag": "aidyn:flag/548", "between": { "min": 0, "max": 0 } },
+          { "op": "check.member", "entity": "aidyn:entity/0x0241" },
+          { "op": "check.flag", "flag": "aidyn:flag/623", "between": { "min": 0, "max": 0 } }
+        ],
+        "do": [{ "op": "script.start", "scriptObject": "aidyn:mapobject/9/G03/restored:the_sword" }]
+      }
+    ]
+  }
+]

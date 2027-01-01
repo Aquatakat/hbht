@@ -11,14 +11,14 @@ using HBHT.Plugins.Records;
 
 namespace HBHT.Rom.Tests;
 
-/// <summary>The bugfix mod's finished content that never played (docs/systems/bugfix-mod.md#farewells-and-other-lost-scenes, <c>Fixes/farewells.json</c>), over NA 1.0's import.</summary>
+/// <summary>The farewells and the talk of Lodin's sword that the restored content has (docs/systems/restored-mod.md), and the bugfix mod's people who are met again (docs/systems/bugfix-mod.md#people-met-again), over NA 1.0's import.</summary>
 public sealed class FixesFarewellsTests(Na10Import fixture, ITestOutputHelper output)
 {
     private static readonly RecordId Brenna = Entity(0x0243), Rheda = Entity(0x024C), Arturo = Entity(0x0240), Sholeh = Entity(0x024D), Keelin = Entity(0x0249), Godric = Entity(0x0248), Baird = Entity(0x0241),
         Donovan = Entity(0x0246), Abrecan = Entity(0x023E), Dougal = Entity(0x0247), Lugash = Entity(0x0262);
 
     private static readonly RecordId MetLugash = RecordId.Parse("fixes:flag/met_lugash"), Street = RecordId.Parse("aidyn:chunk/0/C15"), KeelinAsks = RecordId.Parse("fixes:flag/keelin_asks_to_be_met"),
-        ForDougal = RecordId.Parse("fixes:flag/asked_for_dougal"), HerFarewell = RecordId.Parse("fixes:flag/rheda_has_a_farewell");
+        ForDougal = RecordId.Parse("fixes:flag/asked_for_dougal"), HerFarewell = RecordId.Parse("restored:flag/rheda_has_a_farewell");
 
     private PluginSet Original => fixture.Data.Set;
 
@@ -55,15 +55,17 @@ public sealed class FixesFarewellsTests(Na10Import fixture, ITestOutputHelper ou
         var before = Scenes(host).Count;
         var mark = host.Transitions.Count;
         Cue(host, 0x04FE, "aidyn:chunk/4/A01", 128);
-        // Whoever comes, the film and the credits follow by themselves, and the credits end the game.
+        // The film and whoever comes follow by themselves, and then the credits, which end the game.
         Assert.Equal(HostRun.Ended, host.RunUntil(_ => false, 400_000));
         Assert.Equal(HostEnd.GameOver, host.End);
         Assert.Empty(host.Warnings);
         var after = host.Transitions.Skip(mark).Select(t => t.Transition).ToList();
-        // No trek between them, and the film is after the last.
+        // No trek between them. The film is straight after the last scene, and the credits are last of all.
         Assert.DoesNotContain(after, t => t is Transition.ResumeTrek);
         Assert.Equal(RecordId.Parse("aidyn:cinematic/3"), Assert.Single(after.OfType<Transition.PlayCinematic>()).Cinematic.Id);
-        Assert.True(after.FindIndex(t => t is Transition.PlayCinematic) > after.FindLastIndex(t => t is Transition.StartCutScene));
+        Assert.Equal(0, after[after.FindIndex(t => t is Transition.PlayCinematic)..].OfType<Transition.StartCutScene>().Count(s => s.Scene.Runner.Script.Id == Script(0x04FE)));
+        Assert.Single(after[..after.FindIndex(t => t is Transition.PlayCinematic)].OfType<Transition.StartCutScene>());
+        Assert.True(after.FindIndex(t => t is Transition.PlayCredits) > after.FindLastIndex(t => t is Transition.EndCutScene));
         Assert.True(Assert.Single(after.OfType<Transition.PlayCredits>()).Ending);
         foreach (var scene in after.OfType<Transition.EndCutScene>())
         {
@@ -75,7 +77,7 @@ public sealed class FixesFarewellsTests(Na10Import fixture, ITestOutputHelper ou
         return scenes;
     }
 
-    /// <summary>With no one to say farewell, the film follows the last scene, as the original has it whoever's there.</summary>
+    /// <summary>With no one to say farewell, the credits follow the film, as the original has it whoever's there.</summary>
     [Fact]
     public void TheFilmFollowsTheLastSceneAloneWithNoOneToSayFarewell()
     {
@@ -83,9 +85,9 @@ public sealed class FixesFarewellsTests(Na10Import fixture, ITestOutputHelper ou
         Assert.Equal([0x04FE], Ending(Original, [Brenna, Rheda, Godric], [Arturo]));
     }
 
-    /// <summary>All eight play, one after another, whether they're with Alaron or have left him, and then the film.</summary>
+    /// <summary>All eight play, one after another, whether they're with Alaron or have left him, and then the credits.</summary>
     [Fact]
-    public void EveryoneSaysFarewellBeforeTheFilm() =>
+    public void EveryoneSaysFarewellAfterTheFilm() =>
         Assert.Equal([0x04FE, 0x04FF, 0x0502, 0x0501, 0x0508, 0x0505, 0x0506, 0x0507, 0x0503], Ending(Plugins, [Brenna, Donovan, Keelin], [Rheda, Arturo, Sholeh, Godric, Baird]));
 
     /// <summary>The dead and the never met don't come, whoever is the last of those who do.</summary>
@@ -107,12 +109,34 @@ public sealed class FixesFarewellsTests(Na10Import fixture, ITestOutputHelper ou
         game.Flags.Set(Flag(599), true);
         Assert.True(game.Flags.IsSet(Flag(5204)));
         // And where trek would start again, were a mod to take the chain away, is somewhere to stand, among the farewells.
-        var back = Plugins.Get<TriggerRecord>(RecordId.Parse("fixes:trigger/farewells")).Do.OfType<ScriptOp.TrekReturnTo>().Single();
+        var back = Plugins.Get<TriggerRecord>(RecordId.Parse("restored:trigger/farewells")).Do.OfType<ScriptOp.TrekReturnTo>().Single();
         var chunk = Plugins.Get<ChunkRecord>(back.Place);
         var set = Plugins.Get<MapSetRecord>(chunk.MapSet);
         var at = set.Origin(chunk) + back.Position;
         Assert.True(new Footing(Plugins, set).Under(at, at.Y).Holds);
         Assert.All(chunk.Objects.OfType<ScriptObject>().Where(o => o.Label.EndsWith("farewell", StringComparison.Ordinal)), o => Assert.True(Vector3.Distance(o.Position, back.Position) < o.Radius));
+    }
+
+    /// <summary>Brenna and Keelin speak of love only to an Alaron who has had the scenes it follows from, and of the rest to any.</summary>
+    [Theory]
+    [InlineData(0x04FF, new int[0], new[] { 13, 22 })]
+    [InlineData(0x04FF, new[] { 329 }, new[] { 13, 22 })]
+    [InlineData(0x04FF, new[] { 206, 329 }, new[] { 13, 22, 33 })]
+    [InlineData(0x0505, new[] { 333, 486, 557 }, new[] { 9, 18 })]
+    [InlineData(0x0505, new[] { 354 }, new[] { 9, 18, 32 })]
+    public void LoveIsOnlySpokenOfWhereThereWasSome(int script, int[] flags, int[] offered)
+    {
+        var game = GameState.NewGame(Plugins);
+        foreach (var flag in flags)
+            game.Flags.Set(Flag(flag), true);
+        List<IReadOnlyList<int>> menus = [];
+        Play(game.RunScript(Plugins.Get<ScriptRecord>(Script(script)), new CueLog()), (_, choices) =>
+        {
+            if (choices.Count > 0)
+                menus.Add(choices);
+            return 0;
+        });
+        Assert.Equal(offered, Assert.Single(menus));
     }
 
     /// <summary>The bot's planner finds the way to the ending through the farewells, from a party that has some to say.</summary>

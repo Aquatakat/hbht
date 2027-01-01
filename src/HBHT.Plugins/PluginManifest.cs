@@ -5,7 +5,7 @@ namespace HBHT.Plugins;
 /// </summary>
 /// <param name="Dependencies">Plugins that must be loaded, and load, before this one.</param>
 /// <param name="LoadAfter">Plugins this one loads after when they're present.</param>
-/// <param name="Import">Set on what the importer writes, the base plugin and the bugfix mod (<see cref="BugfixPlugin"/>): what it was made from.</param>
+/// <param name="Import">Set on what the importer writes, the base plugin and its two mods (<see cref="ImporterMods"/>): what it was made from.</param>
 public sealed record PluginManifest(
     string Id,
     string Name,
@@ -49,19 +49,28 @@ public sealed record ImportInfo(int Importer, string Rom, string RomVersion, Imp
 /// <param name="BugfixMod">
 /// Have the other fixes in the bugfix mod, which goes beside the base plugin (docs/systems/bugfix-mod.md). With neither these nor the mushroom's, there's no mod, and one an earlier import wrote is taken away.
 /// </param>
-public sealed record ImportOptions(bool FixMushroom = true, bool WeldSeams = true, bool BugfixMod = true)
+/// <param name="RestoredMod">
+/// Have the restored content, scenes the original has and never plays, as a mod beside the base plugin (docs/systems/restored-mod.md). Without it there's none, and one an earlier import wrote is taken away.
+/// </param>
+public sealed record ImportOptions(bool FixMushroom = true, bool WeldSeams = true, bool BugfixMod = true, bool RestoredMod = true)
 {
     public static ImportOptions Default { get; } = new();
 }
 
-/// <summary>The bugfix mod, which the importer writes beside the base plugin from the same ROM, as it moves the game's own lines about (docs/systems/bugfix-mod.md).</summary>
-public static class BugfixPlugin
+/// <summary>
+/// The mods the importer writes beside the base plugin from the same ROM, as they move the game's own lines about: the bug fixes (docs/systems/bugfix-mod.md) and the restored content
+/// (docs/systems/restored-mod.md). Each goes without the other.
+/// </summary>
+public static class ImporterMods
 {
-    /// <summary>Its ID, which is its folder's name too.</summary>
-    public const string Id = "fixes";
+    /// <summary>Their IDs, which are their folders' names too.</summary>
+    public const string Fixes = "fixes", Restored = "restored";
 
-    /// <summary>Where it goes for a base plugin at <paramref name="baseDirectory"/>: beside it.</summary>
-    public static string DirectoryFor(string baseDirectory) => Path.Combine(Path.GetDirectoryName(Path.GetFullPath(baseDirectory))!, Id);
+    /// <summary>Both, in the order they load.</summary>
+    public static IReadOnlyList<string> All { get; } = [Fixes, Restored];
+
+    /// <summary>Where one goes for a base plugin at <paramref name="baseDirectory"/>: beside it.</summary>
+    public static string DirectoryFor(string baseDirectory, string id) => Path.Combine(Path.GetDirectoryName(Path.GetFullPath(baseDirectory))!, id);
 
     /// <summary>Whether what's at <paramref name="directory"/> is the importer's to replace: it's the one it wrote, or there's nothing there.</summary>
     public static bool IsOurs(string directory)
@@ -90,7 +99,7 @@ public static class BasePlugin
     /// <see cref="Diagnose"/> refuses a base plugin another version wrote. Branches made in parallel
     /// each raise it, so renumber on merge; the commit says what changed.
     /// </summary>
-    public const int ImporterVersion = 128;
+    public const int ImporterVersion = 129;
 
     /// <summary>
     /// What's wrong with the imported base plugin under <paramref name="pluginsDirectory"/>, worded for the player, or null if

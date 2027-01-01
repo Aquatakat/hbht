@@ -7,8 +7,8 @@ using HBHT.Plugins;
 namespace HBHT.Rom.Import;
 
 /// <summary>
-/// Writes the bugfix mod (docs/systems/bugfix-mod.md) beside the base plugin: fixes to the game's content, as patches a player can leave out (ADR 0029). The importer makes it rather
-/// than the repository holding it, as it moves the game's own lines about, and those come from the player's ROM.
+/// Writes the bugfix mod (docs/systems/bugfix-mod.md) and the restored content (docs/systems/restored-mod.md) beside the base plugin: changes to the game's content, as patches a player can
+/// leave out (ADR 0029). The importer makes them rather than the repository holding them, as they move the game's own lines about, and those come from the player's ROM.
 /// </summary>
 /// <remarks>
 /// Each fix checks that the records it changes are as it knows them. In the versions' own ROMs they are, and a fix that doesn't fit is the importer's error. A ROM hack may have changed
@@ -17,17 +17,17 @@ namespace HBHT.Rom.Import;
 internal static class BugfixMod
 {
     private const string MakeRoom = Id + ":script/make_room", ForDougal = Id + ":flag/asked_for_dougal", ForNiesen = Id + ":flag/asked_for_niesen";
-    private const string Id = BugfixPlugin.Id;
+    private const string Id = ImporterMods.Fixes;
 
     private static readonly JsonSerializerOptions Written = new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     private const string Mushroom = "mushroom.json";
 
     /// <summary>
-    /// Writes the mod for <paramref name="game"/>, the base plugin just imported, into <paramref name="directory"/>, with the fixes the player chose, and returns what was left out of it, as a
-    /// ROM hack changed what it fixes.
+    /// Writes one of the two, <paramref name="id"/>, for <paramref name="game"/>, the base plugin just imported, into <paramref name="directory"/>, with what the player chose, and returns what
+    /// was left out of it, as a ROM hack changed what it goes by.
     /// </summary>
-    public static IReadOnlyList<string> Write(PluginSet game, string directory, ImportInfo import)
+    public static IReadOnlyList<string> Write(PluginSet game, string id, string directory, ImportInfo import)
     {
         var options = import.Options ?? ImportOptions.Default;
         List<string> left = [];
@@ -54,32 +54,33 @@ internal static class BugfixMod
             }
         }
 
-        if (options.BugfixMod)
+        var isFixes = id == ImporterMods.Fixes;
+        if (isFixes && options.BugfixMod)
         {
             Add("recruiting.json", "The recruiting scenes share one script", [], () => Recruiting(game));
             Add("becan.json", "Becan at the inn", ["The recruiting scenes share one script"], () => Becan(game));
             Add("words.json", "Sense Aura's words", [], () => Words(game));
         }
-        foreach (var file in FixFile.Names.Where(f => f == Mushroom ? options.FixMushroom : options.BugfixMod))
+        foreach (var file in FixFile.Names(id).Where(f => !isFixes || (f == Mushroom ? options.FixMushroom : options.BugfixMod)))
         {
-            foreach (var fix in FixFile.Of(file))
+            foreach (var fix in FixFile.Of(id, file))
                 Add(file, fix.Name, fix.Needs, () =>
                 {
                     var records = FixFile.Make(game, fix);
-                    foreach (var (id, shape) in fix.Shapes)
-                        shapes.Add(id, shape);
+                    foreach (var (of, shape) in fix.Shapes)
+                        shapes.Add(of, shape);
                     return records;
                 });
         }
 
         Directory.CreateDirectory(Path.Combine(directory, "records"));
         File.WriteAllBytes(Path.Combine(directory, PluginManifest.FileName), JsonSerializer.SerializeToUtf8Bytes(
-            new PluginManifest(Id, "Bug fixes", "1.0.0", Dependencies: [RecordId.BaseNamespace], Import: import), PluginJson.Options));
+            new PluginManifest(id, isFixes ? "Bug fixes" : "Restored content", "1.0.0", Dependencies: [RecordId.BaseNamespace], LoadAfter: isFixes ? null : [ImporterMods.Fixes], Import: import), PluginJson.Options));
         foreach (var (file, records) in files)
             File.WriteAllText(Path.Combine(directory, "records", file), records.ToJsonString(Written).ReplaceLineEndings("\n") + "\n");
-        foreach (var (id, shape) in shapes)
+        foreach (var (of, shape) in shapes)
         {
-            var path = Path.Combine(directory, "assets", id.Namespace, id.Type, id.Key + ".glb");
+            var path = Path.Combine(directory, "assets", of.Namespace, of.Type, of.Key + ".glb");
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllBytes(path, shape);
         }

@@ -6,7 +6,8 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Quests\FlagNames.tsv" LogicalName="HBHT.Rom.Quests.FlagNames.tsv" />
-    <EmbeddedResource Include="Import\Fixes\*.json" LogicalName="HBHT.Rom.Import.Fixes.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Import\Fixes\*.json" LogicalName="HBHT.Rom.Import.fixes.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Import\Restored\*.json" LogicalName="HBHT.Rom.Import.restored.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Import\Lua\*.lua" LogicalName="HBHT.Rom.Import.Lua.%(Filename)%(Extension)" />
   </ItemGroup>
 

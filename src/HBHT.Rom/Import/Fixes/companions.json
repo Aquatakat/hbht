@@ -280,7 +280,8 @@
   },
   {
     // The scene that destroys Farris's Staff wanted him in the party, which he has left by then. It goes by his having kept the Staff (462), and by Alaron having Lodin's Sword (548), which he
-    // holds in it. Every scene where Farris has the Staff is over once it's gone, and all of those outside Oisin want him alive.
+    // holds in it. He has also to have been seen using it, or there's nothing to confront him with: on the zombies (564), which can be met until the end, and once more, in whichever of the other
+    // scenes the party's way goes through (461, 464, 526 or 555). Not in all of them: some are on ways that few take, and two are over by the time Alaron has the sword. Every scene where Farris has the Staff is over once it's gone, and all of those outside Oisin want him alive.
     "fix": "Farris is confronted, and the Staff destroyed",
     "finds": {
       "aidyn:flag/5187": { "formula": { "operation": "Mask", "operand": 2, "inputs": ["aidyn:flag/565", "aidyn:flag/455", "aidyn:flag/450"] } },
@@ -296,8 +297,12 @@
     "records": [
       {
         "patch": "aidyn:flag/5187",
-        "label": "Farris is alive with Shamsuk's Staff and Alaron has Lodin's Sword, not yet confronted",
-        "formula": { "operand": 10, "inputs": ["aidyn:flag/565", "aidyn:flag/462", "aidyn:flag/450", "aidyn:flag/548"] }
+        "label": "Farris is alive with Shamsuk's Staff, has been seen using it, and Alaron has Lodin's Sword, not yet confronted",
+        "formula": { "operand": 58, "inputs": ["aidyn:flag/565", "aidyn:flag/462", "aidyn:flag/450", "aidyn:flag/548", "aidyn:flag/564", "fixes:flag/farris_used_the_staff"] }
+      },
+      {
+        "id": "fixes:flag/farris_used_the_staff", "label": "Farris was met with Shamsuk's Staff in the desert",
+        "formula": { "kind": "Logic", "operation": "Or", "operand": 0, "inputs": ["aidyn:flag/461", "aidyn:flag/464", "aidyn:flag/526", "aidyn:flag/555"] }
       },
       {
         "patch": "aidyn:flag/5143",

@@ -240,16 +240,19 @@ public partial class Editor : Control
     /// With no current import, the import page in the browser's place (editor.md#the-import-page): true once it's imported and the
     /// editor is to go on, false if it stays on the page, as it does for the game's first run (<see cref="Play"/> ends it) or once a
     /// screenshot was taken.
-    /// <c>--rom</c>, <c>--keep-mushroom 1</c>, <c>--keep-seams 1</c>, <c>--no-fixes 1</c> and <c>--import 1</c> fill it in and press Import, for scripts.
+    /// <c>--rom</c>, <c>--keep-mushroom 1</c>, <c>--keep-seams 1</c>, <c>--no-fixes 1</c>, <c>--no-restored 1</c> and <c>--import 1</c> fill it in and press Import, for scripts.
     /// </summary>
     private async Task<bool> ImportFirstAsync(string plugins, Dictionary<string, string> args, string? png)
     {
         var page = new ImportPage(plugins, Play);
-        var center = new CenterContainer();
-        center.SetAnchorsPreset(LayoutPreset.FullRect);
+        var center = new CenterContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
         center.AddChild(page);
+        // In a window that it doesn't fit in, it scrolls, so that Import can be reached.
+        var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        scroll.SetAnchorsPreset(LayoutPreset.FullRect);
+        scroll.AddChild(center);
         _main.Visible = false;
-        AddChild(center);
+        AddChild(scroll);
         var imported = new TaskCompletionSource();
         page.Imported += () => imported.TrySetResult();
         if (args.TryGetValue("rom", out var rom))
@@ -260,6 +263,8 @@ public partial class Editor : Control
             page.WeldSeams = false;
         if (args.GetValueOrDefault("no-fixes") == "1")
             page.BugfixMod = false;
+        if (args.GetValueOrDefault("no-restored") == "1")
+            page.RestoredMod = false;
         if (args.GetValueOrDefault("import") == "1")
             await page.ImportAsync();
         if (png is not null && !imported.Task.IsCompleted)
@@ -270,7 +275,7 @@ public partial class Editor : Control
             return false;
         }
         await imported.Task;
-        center.QueueFree();
+        scroll.QueueFree();
         _main.Visible = true;
         return true;
     }

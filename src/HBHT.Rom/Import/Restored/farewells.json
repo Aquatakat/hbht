@@ -1,0 +1,234 @@
+[
+  {
+    // Brenna, Rheda, Arturo, Sholeh, Keelin, Godric, Baird and Donovan each have a farewell for after Phelan's death (0x04FE). Five have a script object in 4/A01, gated on that scene's done
+    // flag, and three have none. None can play: the scene's end goes straight to the coronation's film, the credits and the title. Each is staged somewhere else, and the objects all reach over the
+    // same hall, so they're for playing one after another, which a cut-scene's end does by itself where trek is to start again at a named place within an object's reach (docs/systems/events.md).
+    // They're for after the coronation, which Brenna's speaks of as past. So: the film follows the scene as it did, its end names a place there where anyone has a farewell to say, and the
+    // credits follow whichever is the last. With no one to say one they follow the film.
+    // Those who come have travelled with Alaron, whether they're with him now or not, and live. The original asks that of Brenna alone. Where the other three are staged is the mod's choice: Godric's and
+    // Donovan's rooms have the marks of a stage laid out and nothing that uses them. Brenna has no flag for having left: 93 is that she once joined.
+    "fix": "The farewells after the last scene",
+    "finds": {
+      "aidyn:trigger/3": { "on": "script.ended", "subject": "aidyn:script/0x04FE", "if": null, "do": [{ "op": "cinematic.play", "cinematic": "aidyn:cinematic/3" }] },
+      "aidyn:trigger/8": { "on": "cinematic.ended", "subject": "aidyn:cinematic/3", "if": null, "do": [{ "op": "credits.roll", "final": true }] },
+      "aidyn:script/0x04FE": { "mode": "Cutscene", "done": "aidyn:flag/599" },
+      "aidyn:script/0x04FF": { "mode": "Cutscene", "done": "aidyn:flag/600" },
+      "aidyn:script/0x0502": { "mode": "Cutscene", "done": "aidyn:flag/603" },
+      "aidyn:script/0x0501": { "mode": "Cutscene", "done": "aidyn:flag/602" },
+      "aidyn:script/0x0508": { "mode": "Cutscene", "done": "aidyn:flag/609" },
+      "aidyn:script/0x0505": { "mode": "Cutscene", "done": "aidyn:flag/606" },
+      "aidyn:script/0x0503": { "mode": "Cutscene", "done": "aidyn:flag/604" },
+      "aidyn:script/0x0506": { "mode": "Cutscene", "done": "aidyn:flag/607" },
+      "aidyn:script/0x0507": { "mode": "Cutscene", "done": "aidyn:flag/608" },
+      "aidyn:flag/5202": { "formula": { "kind": "Logic", "operation": "Mask" } },
+      "aidyn:flag/5204": { "formula": { "kind": "Logic", "operation": "Mask" } },
+      "aidyn:flag/5203": { "formula": { "kind": "Logic", "operation": "Mask" } },
+      "aidyn:flag/5210": { "formula": { "kind": "Logic", "operation": "Mask" } },
+      "aidyn:flag/5207": { "formula": { "kind": "Logic", "operation": "Mask" } },
+      "aidyn:flag/5205": { "formula": { "kind": "Logic", "operation": "Mask" } },
+      "aidyn:flag/5208": { "formula": { "kind": "Logic", "operation": "Mask" } },
+      "aidyn:flag/5209": { "formula": { "kind": "Logic", "operation": "Mask" } },
+      "aidyn:chunk/4/A01": {
+        "objects": [
+          { "index": 11, "radius": 50, "tangible": true, "enabled": { "flag": "aidyn:flag/5202" }, "plays": "aidyn:script/0x04FF" },
+          { "index": 12, "radius": 50, "tangible": true, "enabled": { "flag": "aidyn:flag/5204" }, "plays": "aidyn:script/0x0502" },
+          { "index": 13, "radius": 50, "tangible": true, "enabled": { "flag": "aidyn:flag/5203" }, "plays": "aidyn:script/0x0501" },
+          { "index": 14, "radius": 50, "tangible": true, "enabled": { "flag": "aidyn:flag/5210" }, "plays": "aidyn:script/0x0508" },
+          { "index": 15, "radius": 50, "tangible": true, "enabled": { "flag": "aidyn:flag/5207" }, "plays": "aidyn:script/0x0505" }
+        ]
+      }
+    },
+    "records": [
+      { "id": "restored:flag/travelled_with_brenna", "label": "Brenna has travelled with Alaron", "formula": { "kind": "Logic", "operation": "Or", "operand": 0, "inputs": ["aidyn:flag/92", "aidyn:flag/93"] } },
+      { "id": "restored:flag/travelled_with_rheda", "label": "Rheda has travelled with Alaron", "formula": { "kind": "Logic", "operation": "Or", "operand": 0, "inputs": ["aidyn:flag/91", "aidyn:flag/687"] } },
+      { "id": "restored:flag/travelled_with_arturo", "label": "Arturo has travelled with Alaron", "formula": { "kind": "Logic", "operation": "Or", "operand": 0, "inputs": ["aidyn:flag/247", "aidyn:flag/689"] } },
+      { "id": "restored:flag/travelled_with_sholeh", "label": "Sholeh has travelled with Alaron", "formula": { "kind": "Logic", "operation": "Or", "operand": 0, "inputs": ["aidyn:flag/523", "aidyn:flag/694"] } },
+      { "id": "restored:flag/travelled_with_keelin", "label": "Keelin has travelled with Alaron", "formula": { "kind": "Logic", "operation": "Or", "operand": 0, "inputs": ["aidyn:flag/265", "aidyn:flag/688"] } },
+      { "id": "restored:flag/travelled_with_godric", "label": "Godric has travelled with Alaron", "formula": { "kind": "Logic", "operation": "Or", "operand": 0, "inputs": ["aidyn:flag/90", "aidyn:flag/686"] } },
+      { "id": "restored:flag/travelled_with_baird", "label": "Baird has travelled with Alaron", "formula": { "kind": "Logic", "operation": "Or", "operand": 0, "inputs": ["aidyn:flag/380", "aidyn:flag/690"] } },
+      { "id": "restored:flag/travelled_with_donovan", "label": "Donovan has travelled with Alaron", "formula": { "kind": "Logic", "operation": "Or", "operand": 0, "inputs": ["aidyn:flag/382", "aidyn:flag/691"] } },
+      { "id": "restored:flag/brenna_has_a_farewell", "label": "Brenna has travelled with Alaron, lives, and hasn't said farewell", "formula": { "kind": "Logic", "operation": "Mask", "operand": 1, "inputs": ["restored:flag/travelled_with_brenna", "aidyn:flag/613", "aidyn:flag/600"] } },
+      { "id": "restored:flag/rheda_has_a_farewell", "label": "Rheda has travelled with Alaron, lives, and hasn't said farewell", "formula": { "kind": "Logic", "operation": "Mask", "operand": 1, "inputs": ["restored:flag/travelled_with_rheda", "aidyn:flag/617", "aidyn:flag/603"] } },
+      { "id": "restored:flag/arturo_has_a_farewell", "label": "Arturo has travelled with Alaron, lives, and hasn't said farewell", "formula": { "kind": "Logic", "operation": "Mask", "operand": 1, "inputs": ["restored:flag/travelled_with_arturo", "aidyn:flag/614", "aidyn:flag/602"] } },
+      { "id": "restored:flag/sholeh_has_a_farewell", "label": "Sholeh has travelled with Alaron, lives, and hasn't said farewell", "formula": { "kind": "Logic", "operation": "Mask", "operand": 1, "inputs": ["restored:flag/travelled_with_sholeh", "aidyn:flag/622", "aidyn:flag/609"] } },
+      { "id": "restored:flag/keelin_has_a_farewell", "label": "Keelin has travelled with Alaron, lives, and hasn't said farewell", "formula": { "kind": "Logic", "operation": "Mask", "operand": 1, "inputs": ["restored:flag/travelled_with_keelin", "aidyn:flag/619", "aidyn:flag/606"] } },
+      { "id": "restored:flag/godric_has_a_farewell", "label": "Godric has travelled with Alaron, lives, and hasn't said farewell", "formula": { "kind": "Logic", "operation": "Mask", "operand": 1, "inputs": ["restored:flag/travelled_with_godric", "aidyn:flag/616", "aidyn:flag/604"] } },
+      { "id": "restored:flag/baird_has_a_farewell", "label": "Baird has travelled with Alaron, lives, and hasn't said farewell", "formula": { "kind": "Logic", "operation": "Mask", "operand": 1, "inputs": ["restored:flag/travelled_with_baird", "aidyn:flag/623", "aidyn:flag/607"] } },
+      { "id": "restored:flag/donovan_has_a_farewell", "label": "Donovan has travelled with Alaron, lives, and hasn't said farewell", "formula": { "kind": "Logic", "operation": "Mask", "operand": 1, "inputs": ["restored:flag/travelled_with_donovan", "aidyn:flag/620", "aidyn:flag/608"] } },
+      { "patch": "aidyn:flag/5202", "label": "After Phelan's death, Brenna has a farewell to say", "formula": { "kind": "Logic", "operation": "And", "operand": 0, "inputs": ["aidyn:flag/599", "restored:flag/brenna_has_a_farewell"] } },
+      { "patch": "aidyn:flag/5204", "label": "After Phelan's death, Rheda has a farewell to say", "formula": { "kind": "Logic", "operation": "And", "operand": 0, "inputs": ["aidyn:flag/599", "restored:flag/rheda_has_a_farewell"] } },
+      { "patch": "aidyn:flag/5203", "label": "After Phelan's death, Arturo has a farewell to say", "formula": { "kind": "Logic", "operation": "And", "operand": 0, "inputs": ["aidyn:flag/599", "restored:flag/arturo_has_a_farewell"] } },
+      { "patch": "aidyn:flag/5210", "label": "After Phelan's death, Sholeh has a farewell to say", "formula": { "kind": "Logic", "operation": "And", "operand": 0, "inputs": ["aidyn:flag/599", "restored:flag/sholeh_has_a_farewell"] } },
+      { "patch": "aidyn:flag/5207", "label": "After Phelan's death, Keelin has a farewell to say", "formula": { "kind": "Logic", "operation": "And", "operand": 0, "inputs": ["aidyn:flag/599", "restored:flag/keelin_has_a_farewell"] } },
+      { "patch": "aidyn:flag/5205", "label": "After Phelan's death, Godric has a farewell to say", "formula": { "kind": "Logic", "operation": "And", "operand": 0, "inputs": ["aidyn:flag/599", "restored:flag/godric_has_a_farewell"] } },
+      { "patch": "aidyn:flag/5208", "label": "After Phelan's death, Baird has a farewell to say", "formula": { "kind": "Logic", "operation": "And", "operand": 0, "inputs": ["aidyn:flag/599", "restored:flag/baird_has_a_farewell"] } },
+      { "patch": "aidyn:flag/5209", "label": "After Phelan's death, Donovan has a farewell to say", "formula": { "kind": "Logic", "operation": "And", "operand": 0, "inputs": ["aidyn:flag/599", "restored:flag/donovan_has_a_farewell"] } },
+      {
+        "patch": "aidyn:chunk/4/A01",
+        "objects": [
+          { "type": "script", "index": "restored:godrics_farewell", "position": [38.5, 0, 29.5], "radius": 50, "enabled": { "flag": "aidyn:flag/5205" }, "tangible": true, "plays": "aidyn:script/0x0503", "stage": "aidyn:chunk/4/O05", "marks": 0, "label": "Godric's farewell" },
+          { "type": "script", "index": "restored:bairds_farewell", "position": [38.5, 0, 29.5], "radius": 50, "enabled": { "flag": "aidyn:flag/5208" }, "tangible": true, "plays": "aidyn:script/0x0506", "stage": "aidyn:chunk/4/I01", "marks": 0, "label": "Baird's farewell" },
+          { "type": "script", "index": "restored:donovans_farewell", "position": [38.5, 0, 29.5], "radius": 50, "enabled": { "flag": "aidyn:flag/5209" }, "tangible": true, "plays": "aidyn:script/0x0507", "stage": "aidyn:chunk/4/E07", "marks": 0, "label": "Donovan's farewell" }
+        ]
+      },
+      {
+        "patch": "aidyn:trigger/8",
+        "if": [
+          { "op": "check.flag", "flag": "restored:flag/brenna_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/rheda_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/arturo_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/sholeh_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/keelin_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/godric_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/baird_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/donovan_has_a_farewell", "between": { "min": 0, "max": 0 } }
+        ]
+      },
+      // After each, the credits' trigger asks of the others by name. One flag for everyone would do for the game, but not for the bot: it takes a derived flag as it was before the scene, which
+      // is what changes that one.
+      // The credits' own trigger goes first and ends it there, so this is for where someone has one to say.
+      { "id": "restored:trigger/farewells", "on": "cinematic.ended", "subject": "aidyn:cinematic/3", "do": [{ "op": "trek.returnTo", "place": "aidyn:chunk/4/A01", "position": [64, 0.85, 14.4], "heading": [-1, 0] }] },
+      {
+        "id": "restored:trigger/after_brennas_farewell", "on": "script.ended", "subject": "aidyn:script/0x04FF",
+        "if": [
+          { "op": "check.flag", "flag": "restored:flag/rheda_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/arturo_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/sholeh_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/keelin_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/godric_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/baird_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/donovan_has_a_farewell", "between": { "min": 0, "max": 0 } }
+        ],
+        "do": [{ "op": "credits.roll", "final": true }]
+      },
+      {
+        "id": "restored:trigger/after_rhedas_farewell", "on": "script.ended", "subject": "aidyn:script/0x0502",
+        "if": [
+          { "op": "check.flag", "flag": "restored:flag/brenna_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/arturo_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/sholeh_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/keelin_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/godric_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/baird_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/donovan_has_a_farewell", "between": { "min": 0, "max": 0 } }
+        ],
+        "do": [{ "op": "credits.roll", "final": true }]
+      },
+      {
+        "id": "restored:trigger/after_arturos_farewell", "on": "script.ended", "subject": "aidyn:script/0x0501",
+        "if": [
+          { "op": "check.flag", "flag": "restored:flag/brenna_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/rheda_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/sholeh_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/keelin_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/godric_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/baird_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/donovan_has_a_farewell", "between": { "min": 0, "max": 0 } }
+        ],
+        "do": [{ "op": "credits.roll", "final": true }]
+      },
+      {
+        "id": "restored:trigger/after_sholehs_farewell", "on": "script.ended", "subject": "aidyn:script/0x0508",
+        "if": [
+          { "op": "check.flag", "flag": "restored:flag/brenna_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/rheda_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/arturo_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/keelin_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/godric_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/baird_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/donovan_has_a_farewell", "between": { "min": 0, "max": 0 } }
+        ],
+        "do": [{ "op": "credits.roll", "final": true }]
+      },
+      {
+        "id": "restored:trigger/after_keelins_farewell", "on": "script.ended", "subject": "aidyn:script/0x0505",
+        "if": [
+          { "op": "check.flag", "flag": "restored:flag/brenna_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/rheda_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/arturo_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/sholeh_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/godric_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/baird_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/donovan_has_a_farewell", "between": { "min": 0, "max": 0 } }
+        ],
+        "do": [{ "op": "credits.roll", "final": true }]
+      },
+      {
+        "id": "restored:trigger/after_godrics_farewell", "on": "script.ended", "subject": "aidyn:script/0x0503",
+        "if": [
+          { "op": "check.flag", "flag": "restored:flag/brenna_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/rheda_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/arturo_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/sholeh_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/keelin_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/baird_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/donovan_has_a_farewell", "between": { "min": 0, "max": 0 } }
+        ],
+        "do": [{ "op": "credits.roll", "final": true }]
+      },
+      {
+        "id": "restored:trigger/after_bairds_farewell", "on": "script.ended", "subject": "aidyn:script/0x0506",
+        "if": [
+          { "op": "check.flag", "flag": "restored:flag/brenna_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/rheda_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/arturo_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/sholeh_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/keelin_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/godric_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/donovan_has_a_farewell", "between": { "min": 0, "max": 0 } }
+        ],
+        "do": [{ "op": "credits.roll", "final": true }]
+      },
+      {
+        "id": "restored:trigger/after_donovans_farewell", "on": "script.ended", "subject": "aidyn:script/0x0507",
+        "if": [
+          { "op": "check.flag", "flag": "restored:flag/brenna_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/rheda_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/arturo_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/sholeh_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/keelin_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/godric_has_a_farewell", "between": { "min": 0, "max": 0 } },
+          { "op": "check.flag", "flag": "restored:flag/baird_has_a_farewell", "between": { "min": 0, "max": 0 } }
+        ],
+        "do": [{ "op": "credits.roll", "final": true }]
+      }
+    ]
+  },
+  {
+    "fix": "A word of Arturo's farewell",
+    "finds": { "aidyn:script/0x0501": { "nodes": [{ "index": 17, "text": { "$has": "you're feelings" } }] } },
+    "records": [{ "patch": "aidyn:script/0x0501", "nodes": [{ "index": 17, "text": { "$text": "aidyn:script/0x0501/17", "$swap": [["you're feelings", "your feelings"]] } }] }]
+  },
+  {
+    // Brenna's and Keelin's each have an answer of Alaron's that goes on to love. It's only offered to one who has had the scenes it follows from. Keelin's goes back to their talk alone (354), where
+    // she asks for a kiss and he says that there may be someone. Brenna's goes back to her teasing about the women he has met (329), and wants the night at the inn in Talewok (206) as well. So each
+    // scene has its menu again without that answer. Keelin's talks before and after only flirt, and Brenna's others are a friend's.
+    "fix": "Love is only spoken of where there was some",
+    "finds": {
+      "aidyn:script/0x04FF": { "nodes": [{ "index": 11, "links": [12] }, { "index": 12, "kind": "Menu", "links": [13, 22, 33] }] },
+      "aidyn:script/0x0505": { "nodes": [{ "index": 7, "links": [8] }, { "index": 8, "kind": "Menu", "links": [9, 18, 32] }] },
+      "aidyn:script/0x03E9": { "done": "aidyn:flag/206" },
+      "aidyn:script/0x0433": { "done": "aidyn:flag/329" },
+      "aidyn:script/0x0448": { "done": "aidyn:flag/354" }
+    },
+    "records": [
+      { "id": "restored:flag/brenna_was_close", "label": "Brenna and Alaron talked at Talewok's inn, and she teased him about the women he met", "formula": { "kind": "Logic", "operation": "And", "operand": 0, "inputs": ["aidyn:flag/206", "aidyn:flag/329"] } },
+      {
+        "patch": "aidyn:script/0x04FF",
+        "nodes": [
+          { "index": 11, "links": ["restored:was_close"] },
+          { "index": "restored:was_close", "kind": "If", "condition": { "op": "check.flag", "flag": "restored:flag/brenna_was_close" }, "links": [12, "restored:as_friends"] },
+          { "$node": "aidyn:script/0x04FF/12", "index": "restored:as_friends", "links": [13, 22] }
+        ]
+      },
+      {
+        "patch": "aidyn:script/0x0505",
+        "nodes": [
+          { "index": 7, "links": ["restored:was_close"] },
+          { "index": "restored:was_close", "kind": "If", "condition": { "op": "check.flag", "flag": "aidyn:flag/354" }, "links": [8, "restored:as_friends"] },
+          { "$node": "aidyn:script/0x0505/8", "index": "restored:as_friends", "links": [9, 18] }
+        ]
+      }
+    ]
+  }
+]

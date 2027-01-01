@@ -1,0 +1,26 @@
+[
+  {
+    // The script of a gardener who tends the Emperor's Garden is whole, and no one has it. She's among the plants by the palace, by day as the other townspeople are.
+    "fix": "The gardener is in the Emperor's Garden",
+    "finds": { "aidyn:script/0x04BF": { "entities": ["aidyn:entity/0x027E", "aidyn:entity/0x023F"] }, "aidyn:chunk/13/M10": { "mapSet": "aidyn:mapset/13" }, "aidyn:flag/5284": { "label": "Day" } },
+    "records": [
+      {
+        "patch": "aidyn:chunk/13/M10",
+        "objects": [
+          {
+            "type": "npc", "index": "restored:gardener", "position": [75.5, 4.85, 7], "radius": 1, "entity": "aidyn:entity/0x027E", "home": "aidyn:mapobject/13/M10/restored:gardener_west", "flags": "Walks",
+            "enabled": { "flag": "aidyn:flag/5284" }, "script": "aidyn:script/0x04BF"
+          },
+          {
+            "type": "wanderNode", "index": "restored:gardener_west", "position": [75.5, 4.85, 7], "wanderRadius": 1, "wait": 600, "flags": "Move",
+            "next": ["aidyn:mapobject/13/M10/restored:gardener_east", "aidyn:mapobject/13/M10/restored:gardener_west"]
+          },
+          {
+            "type": "wanderNode", "index": "restored:gardener_east", "position": [80.5, 4.85, 8.5], "wanderRadius": 1, "wait": 600, "flags": "Move",
+            "next": ["aidyn:mapobject/13/M10/restored:gardener_west", "aidyn:mapobject/13/M10/restored:gardener_east"]
+          }
+        ]
+      }
+    ]
+  }
+]

@@ -20,32 +20,32 @@
         // Ardra's, on the bed in the room before the shrines.
         "patch": "aidyn:chunk/12/G05",
         "objects": [
-          { "type": "script", "index": "fixes:ardras_letter", "position": [2.45, 0.84, 9.3], "radius": 2, "enabled": { "flag": "aidyn:flag/5330" }, "catchesEye": true, "plays": "aidyn:script/0x0489", "marks": 0, "label": "" },
-          { "type": "scene", "index": "fixes:ardras_letter_paper", "position": [2.45, 0.84, 9.3], "radius": 30, "visible": { "flag": "aidyn:flag/5330" }, "models": [{ "model": "aidyn:scene/0x0CCE", "drawDistance": 30 }], "rotation": [0, 0, 1.5708], "scale": [1.4, 1.4, 1.4], "tint": [0, 0, 0, 0] }
+          { "type": "script", "index": "restored:ardras_letter", "position": [2.45, 0.84, 9.3], "radius": 2, "enabled": { "flag": "aidyn:flag/5330" }, "catchesEye": true, "plays": "aidyn:script/0x0489", "marks": 0, "label": "" },
+          { "type": "scene", "index": "restored:ardras_letter_paper", "position": [2.45, 0.84, 9.3], "radius": 30, "visible": { "flag": "aidyn:flag/5330" }, "models": [{ "model": "aidyn:scene/0x0CCE", "drawDistance": 30 }], "rotation": [0, 0, 1.5708], "scale": [1.4, 1.4, 1.4], "tint": [0, 0, 0, 0] }
         ]
       },
       {
         // Yeraza's, on the alchemist's bench.
         "patch": "aidyn:chunk/12/E07",
         "objects": [
-          { "type": "script", "index": "fixes:yerazas_letter", "position": [7.8, 1.27, 10.9], "radius": 2, "enabled": { "flag": "aidyn:flag/5330" }, "catchesEye": true, "plays": "aidyn:script/0x048A", "marks": 0, "label": "" },
-          { "type": "scene", "index": "fixes:yerazas_letter_paper", "position": [7.8, 1.27, 10.9], "radius": 30, "visible": { "flag": "aidyn:flag/5330" }, "models": [{ "model": "aidyn:scene/0x0CCE", "drawDistance": 30 }], "rotation": [0, 0, 1.5708], "scale": [1.4, 1.4, 1.4], "tint": [0, 0, 0, 0] }
+          { "type": "script", "index": "restored:yerazas_letter", "position": [7.8, 1.27, 10.9], "radius": 2, "enabled": { "flag": "aidyn:flag/5330" }, "catchesEye": true, "plays": "aidyn:script/0x048A", "marks": 0, "label": "" },
+          { "type": "scene", "index": "restored:yerazas_letter_paper", "position": [7.8, 1.27, 10.9], "radius": 30, "visible": { "flag": "aidyn:flag/5330" }, "models": [{ "model": "aidyn:scene/0x0CCE", "drawDistance": 30 }], "rotation": [0, 0, 1.5708], "scale": [1.4, 1.4, 1.4], "tint": [0, 0, 0, 0] }
         ]
       },
       {
         // Cradawgh's, on the ledge under the bookshelves in the library.
         "patch": "aidyn:chunk/12/K03",
         "objects": [
-          { "type": "script", "index": "fixes:cradawghs_letter", "position": [4.4, 0.77, 2.85], "radius": 2, "enabled": { "flag": "aidyn:flag/5330" }, "catchesEye": true, "plays": "aidyn:script/0x0488", "marks": 0, "label": "" },
-          { "type": "scene", "index": "fixes:cradawghs_letter_paper", "position": [4.4, 0.77, 2.85], "radius": 30, "visible": { "flag": "aidyn:flag/5330" }, "models": [{ "model": "aidyn:scene/0x0CCE", "drawDistance": 30 }], "rotation": [0, 0, 1.5708], "scale": [1.4, 1.4, 1.4], "tint": [0, 0, 0, 0] }
+          { "type": "script", "index": "restored:cradawghs_letter", "position": [4.4, 0.77, 2.85], "radius": 2, "enabled": { "flag": "aidyn:flag/5330" }, "catchesEye": true, "plays": "aidyn:script/0x0488", "marks": 0, "label": "" },
+          { "type": "scene", "index": "restored:cradawghs_letter_paper", "position": [4.4, 0.77, 2.85], "radius": 30, "visible": { "flag": "aidyn:flag/5330" }, "models": [{ "model": "aidyn:scene/0x0CCE", "drawDistance": 30 }], "rotation": [0, 0, 1.5708], "scale": [1.4, 1.4, 1.4], "tint": [0, 0, 0, 0] }
         ]
       },
       {
         // Rabisat's, on the table in the room where he makes his dead.
         "patch": "aidyn:chunk/12/K05",
         "objects": [
-          { "type": "script", "index": "fixes:rabisats_letter", "position": [7.35, 1.41, 8.15], "radius": 2, "enabled": { "flag": "aidyn:flag/5330" }, "catchesEye": true, "plays": "aidyn:script/0x048B", "marks": 0, "label": "" },
-          { "type": "scene", "index": "fixes:rabisats_letter_paper", "position": [7.35, 1.41, 8.15], "radius": 30, "visible": { "flag": "aidyn:flag/5330" }, "models": [{ "model": "aidyn:scene/0x0CCE", "drawDistance": 30 }], "rotation": [0, 0, 1.5708], "scale": [1.4, 1.4, 1.4], "tint": [0, 0, 0, 0] }
+          { "type": "script", "index": "restored:rabisats_letter", "position": [7.35, 1.41, 8.15], "radius": 2, "enabled": { "flag": "aidyn:flag/5330" }, "catchesEye": true, "plays": "aidyn:script/0x048B", "marks": 0, "label": "" },
+          { "type": "scene", "index": "restored:rabisats_letter_paper", "position": [7.35, 1.41, 8.15], "radius": 30, "visible": { "flag": "aidyn:flag/5330" }, "models": [{ "model": "aidyn:scene/0x0CCE", "drawDistance": 30 }], "rotation": [0, 0, 1.5708], "scale": [1.4, 1.4, 1.4], "tint": [0, 0, 0, 0] }
         ]
       }
     ]
@@ -96,25 +96,25 @@
       "aidyn:chunk/0/A22": { "objects": [{ "index": 10, "plays": "aidyn:script/0x042A", "stage": "aidyn:chunk/0/A22", "marks": 0, "position": [84.03326, -31.767902, 90.87365] }] }
     },
     "records": [
-      { "id": "fixes:flag/brenna_talked_on_the_beach", "label": "Brenna talked on the beach at Cradawgh's Isle" },
+      { "id": "restored:flag/brenna_talked_on_the_beach", "label": "Brenna talked on the beach at Cradawgh's Isle" },
       {
         // Landed, and Brenna's there and alive, and the party hasn't gone inland (316) or fought at the pyre (319).
-        "id": "fixes:flag/brenna_on_the_beach", "label": "Just landed at Cradawgh's Isle with Brenna, who hasn't talked there yet",
+        "id": "restored:flag/brenna_on_the_beach", "label": "Just landed at Cradawgh's Isle with Brenna, who hasn't talked there yet",
         "formula": {
           "kind": "Logic", "operation": "Mask", "operand": 3,
-          "inputs": ["aidyn:flag/3214", "aidyn:flag/92", "aidyn:flag/613", "aidyn:flag/316", "aidyn:flag/319", "fixes:flag/brenna_talked_on_the_beach"]
+          "inputs": ["aidyn:flag/3214", "aidyn:flag/92", "aidyn:flag/613", "aidyn:flag/316", "aidyn:flag/319", "restored:flag/brenna_talked_on_the_beach"]
         }
       },
       {
         "patch": "aidyn:script/0x042B",
-        "done": "fixes:flag/brenna_talked_on_the_beach",
+        "done": "restored:flag/brenna_talked_on_the_beach",
         "nodes": [{ "index": 2, "links": [4] }, { "index": 5, "links": [9] }, { "index": 17, "links": [23] }]
       },
       {
         "patch": "aidyn:chunk/0/A22",
         "objects": [
           {
-            "type": "script", "index": "fixes:brenna_on_the_beach", "position": [84.03326, -31.767902, 90.87365], "radius": 20, "enabled": { "flag": "fixes:flag/brenna_on_the_beach" }, "tangible": true,
+            "type": "script", "index": "restored:brenna_on_the_beach", "position": [84.03326, -31.767902, 90.87365], "radius": 20, "enabled": { "flag": "restored:flag/brenna_on_the_beach" }, "tangible": true,
             "plays": "aidyn:script/0x042B", "stage": "aidyn:chunk/0/A22", "marks": 0, "label": ""
           }
         ]
@@ -148,43 +148,43 @@
       "aidyn:chunk/0/Q26": { "objects": [{ "index": 0, "plays": "aidyn:script/0x04A8", "stage": "aidyn:chunk/0/Q26", "marks": 0 }] }
     },
     "records": [
-      { "id": "fixes:flag/brenna_made_plans", "label": "Brenna talked in the desert of what she'll do after Ugarit" },
-      { "id": "fixes:flag/arturo_asked_about_souls", "label": "Arturo asked in the desert what becomes of souls" },
-      { "id": "fixes:flag/godric_borrowed_gold", "label": "Godric told Alaron in the desert what he borrowed from the palace" },
+      { "id": "restored:flag/brenna_made_plans", "label": "Brenna talked in the desert of what she'll do after Ugarit" },
+      { "id": "restored:flag/arturo_asked_about_souls", "label": "Arturo asked in the desert what becomes of souls" },
+      { "id": "restored:flag/godric_borrowed_gold", "label": "Godric told Alaron in the desert what he borrowed from the palace" },
       // The first talk has been had, both are there, and Ugarit hasn't been entered (492). Godric's is about seeing Zaratas, so it goes by not having met him (518).
       {
-        "id": "fixes:flag/brenna_has_plans", "label": "Brenna and Rheda near Ugarit, Brenna's plans not yet told",
+        "id": "restored:flag/brenna_has_plans", "label": "Brenna and Rheda near Ugarit, Brenna's plans not yet told",
         "formula": {
           "kind": "Logic", "operation": "Mask", "operand": 7,
-          "inputs": ["aidyn:flag/483", "aidyn:flag/91", "aidyn:flag/92", "aidyn:flag/492", "aidyn:flag/617", "aidyn:flag/613", "aidyn:flag/687", "fixes:flag/brenna_made_plans"]
+          "inputs": ["aidyn:flag/483", "aidyn:flag/91", "aidyn:flag/92", "aidyn:flag/492", "aidyn:flag/617", "aidyn:flag/613", "aidyn:flag/687", "restored:flag/brenna_made_plans"]
         }
       },
       {
-        "id": "fixes:flag/arturo_wonders", "label": "Abrecan and Arturo near Ugarit, Arturo's question about souls not yet asked",
+        "id": "restored:flag/arturo_wonders", "label": "Abrecan and Arturo near Ugarit, Arturo's question about souls not yet asked",
         "formula": {
           "kind": "Logic", "operation": "Mask", "operand": 7,
           "inputs": [
-            "aidyn:flag/484", "aidyn:flag/247", "aidyn:flag/89", "aidyn:flag/492", "aidyn:flag/614", "aidyn:flag/615", "aidyn:flag/685", "aidyn:flag/689", "fixes:flag/arturo_asked_about_souls"
+            "aidyn:flag/484", "aidyn:flag/247", "aidyn:flag/89", "aidyn:flag/492", "aidyn:flag/614", "aidyn:flag/615", "aidyn:flag/685", "aidyn:flag/689", "restored:flag/arturo_asked_about_souls"
           ]
         }
       },
       {
-        "id": "fixes:flag/godric_is_back", "label": "Godric met in the desert once, Zaratas not yet, his borrowing not yet told",
+        "id": "restored:flag/godric_is_back", "label": "Godric met in the desert once, Zaratas not yet, his borrowing not yet told",
         "formula": {
           "kind": "Logic", "operation": "Mask", "operand": 3,
-          "inputs": ["aidyn:flag/485", "aidyn:flag/90", "aidyn:flag/518", "aidyn:flag/616", "aidyn:flag/686", "fixes:flag/godric_borrowed_gold"]
+          "inputs": ["aidyn:flag/485", "aidyn:flag/90", "aidyn:flag/518", "aidyn:flag/616", "aidyn:flag/686", "restored:flag/godric_borrowed_gold"]
         }
       },
       {
         "patch": "aidyn:script/0x04A6",
         "nodes": [
-          { "index": 10, "condition": { "flag": "aidyn:flag/483" }, "links": [11, 48] }, { "index": 11, "effect": { "op": "flag.set", "flag": "fixes:flag/brenna_made_plans" } }
+          { "index": 10, "condition": { "flag": "aidyn:flag/483" }, "links": [11, 48] }, { "index": 11, "effect": { "op": "flag.set", "flag": "restored:flag/brenna_made_plans" } }
         ]
       },
       {
         "patch": "aidyn:script/0x04A7",
         "nodes": [
-          { "index": 10, "condition": { "flag": "aidyn:flag/484" }, "links": [11, 49] }, { "index": 11, "effect": { "op": "flag.set", "flag": "fixes:flag/arturo_asked_about_souls" } }
+          { "index": 10, "condition": { "flag": "aidyn:flag/484" }, "links": [11, 49] }, { "index": 11, "effect": { "op": "flag.set", "flag": "restored:flag/arturo_asked_about_souls" } }
         ]
       },
       {
@@ -192,18 +192,18 @@
         "patch": "aidyn:script/0x04A8",
         "nodes": [
           { "index": 12, "kind": "If", "condition": { "op": "check.flag", "flag": "aidyn:flag/485" }, "links": [15, 13] },
-          { "index": 15, "effect": { "op": "flag.set", "flag": "fixes:flag/godric_borrowed_gold" } }
+          { "index": 15, "effect": { "op": "flag.set", "flag": "restored:flag/godric_borrowed_gold" } }
         ]
       },
       {
         "patch": "aidyn:chunk/0/R27",
         "objects": [
           {
-            "type": "script", "index": "fixes:brennas_plans", "position": [90, 7, 55], "radius": 30, "enabled": { "flag": "fixes:flag/brenna_has_plans" }, "tangible": true,
+            "type": "script", "index": "restored:brennas_plans", "position": [90, 7, 55], "radius": 30, "enabled": { "flag": "restored:flag/brenna_has_plans" }, "tangible": true,
             "plays": "aidyn:script/0x04A6", "stage": "aidyn:chunk/0/P25", "marks": 128, "label": ""
           },
           {
-            "type": "script", "index": "fixes:arturos_question", "position": [90, 7, 55], "radius": 30, "enabled": { "flag": "fixes:flag/arturo_wonders" }, "tangible": true,
+            "type": "script", "index": "restored:arturos_question", "position": [90, 7, 55], "radius": 30, "enabled": { "flag": "restored:flag/arturo_wonders" }, "tangible": true,
             "plays": "aidyn:script/0x04A7", "stage": "aidyn:chunk/6/C05", "marks": 0, "label": ""
           }
         ]
@@ -212,7 +212,7 @@
         "patch": "aidyn:chunk/0/S27",
         "objects": [
           {
-            "type": "script", "index": "fixes:godric_again", "position": [12, 10.5, 79], "radius": 14, "enabled": { "flag": "fixes:flag/godric_is_back" }, "tangible": true,
+            "type": "script", "index": "restored:godric_again", "position": [12, 10.5, 79], "radius": 14, "enabled": { "flag": "restored:flag/godric_is_back" }, "tangible": true,
             "plays": "aidyn:script/0x04A8", "stage": "aidyn:chunk/0/Q26", "marks": 0, "label": ""
           }
         ]

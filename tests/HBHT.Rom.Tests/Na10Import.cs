@@ -68,7 +68,7 @@ public sealed class Na10Import : IDisposable
 
     public sealed class Loaded
     {
-        public Loaded() => _fixed = new(() => PluginSet.Load([Dir!, BugfixPlugin.DirectoryFor(Dir!)]));
+        public Loaded() => _fixed = new(() => PluginSet.Load([Dir!, .. ImporterMods.All.Select(id => ImporterMods.DirectoryFor(Dir!, id))]));
 
         public required string Dir { get; init; }
         public required PluginSet Set { get; init; }
@@ -97,7 +97,7 @@ public sealed class Na10Import : IDisposable
 
         private readonly Lazy<PluginSet> _fixed;
 
-        /// <summary>The import with the bugfix mod over it, as the importer left the two side by side and a player has them (docs/systems/bugfix-mod.md). <see cref="Set"/> is the original's content alone.</summary>
+        /// <summary>The import with the bug fixes and the restored content over it, as the importer left the three side by side and a player has them (docs/systems/bugfix-mod.md, docs/systems/restored-mod.md). <see cref="Set"/> is the original's content alone.</summary>
         public PluginSet Fixed => _fixed.Value;
 
         /// <summary>The import with these mods over it, in this order, each written to <paramref name="temp"/> by <see cref="TempPlugins.Mod"/>.</summary>

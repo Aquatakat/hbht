@@ -1,0 +1,89 @@
+[
+  {
+    // He has a greeting for someone who comes back (0x04D6, 54 to 56), by 532. That's only up until the party is put out of his room, where a tripwire clears it, so it's never heard. A flag that stays
+    // up has him say it, and in the first scene too, which plays from the start each time the party comes back without the sword.
+    "fix": "Lugash remembers Alaron",
+    "finds": {
+      "aidyn:script/0x04D1": { "nodes": [{ "index": 26, "links": [27] }, { "index": 27, "links": [28] }, { "index": 36, "links": [37] }, { "index": 37, "kind": "Line", "speaker": "aidyn:entity/0x0262", "effect": null, "links": [38] }] },
+      "aidyn:script/0x04D6": {
+        "nodes": [
+          { "index": 24, "kind": "If", "condition": { "op": "check.flag", "flag": "aidyn:flag/532" }, "links": [53, 25] },
+          { "index": 54, "speaker": "aidyn:entity/0x0262", "links": [55] }, { "index": 55, "speaker": "aidyn:entity/0x0262", "links": [56] }, { "index": 56, "speaker": "aidyn:entity/0x023F", "links": [57] }
+        ]
+      }
+    },
+    "records": [
+      { "id": "fixes:flag/met_lugash", "label": "Met Lugash" },
+      {
+        "patch": "aidyn:script/0x04D1",
+        "nodes": [
+          { "index": 26, "links": ["fixes:met"] },
+          { "index": "fixes:met", "kind": "If", "condition": { "op": "check.flag", "flag": "fixes:flag/met_lugash" }, "links": ["fixes:return", 27] },
+          { "$node": "aidyn:script/0x04D6/54", "index": "fixes:return", "links": ["fixes:persistence"] },
+          { "$node": "aidyn:script/0x04D6/55", "index": "fixes:persistence", "links": ["fixes:had_to"] },
+          { "$node": "aidyn:script/0x04D6/56", "index": "fixes:had_to", "links": ["fixes:turn"] },
+          { "index": "fixes:turn", "kind": "Line", "setup": [{ "op": "actor.face", "entity": "aidyn:entity/0x0262", "mark": 14 }], "links": [37] },
+          { "index": 37, "effect": { "op": "flag.set", "flag": "fixes:flag/met_lugash" } }
+        ]
+      },
+      { "patch": "aidyn:script/0x04D6", "nodes": [{ "index": 24, "condition": { "flag": "fixes:flag/met_lugash" } }] }
+    ]
+  },
+  {
+    // Dougal is at Terminor's inn only once Alaron has the Horn (551), so what he says on the way to it, and his begging to carry it, can't be heard. He's there from when Shamsuk is beaten (458), and
+    // stays after the Horn for who hasn't asked him. His end at Yeraza's door is about the Horn, so that waits for it. The journal's entry on that end was listed for any death of his, which could now
+    // come before there's a Horn, and goes by the scene at the door instead. That he's asked for to play the Horn is in BugfixMod, and waits until Zaratas has spoken of it.
+    "fix": "Dougal is at the inn once Shamsuk is beaten",
+    "finds": {
+      "aidyn:flag/5414": { "formula": { "operation": "Mask", "operand": 1, "inputs": ["aidyn:flag/551", "aidyn:flag/582", "aidyn:flag/574", "aidyn:flag/581"] } },
+      "aidyn:flag/5194": { "formula": { "operation": "Mask", "operand": 2, "inputs": ["aidyn:flag/581", "aidyn:flag/574", "aidyn:flag/582", "aidyn:flag/695"] } },
+      "aidyn:flag/582": { "journal": "aidyn:journal/70" },
+      "aidyn:flag/581": { "journal": null },
+      "aidyn:script/0x04EF": { "done": "aidyn:flag/581" }
+    },
+    "records": [
+      { "patch": "aidyn:flag/5414", "label": "Dougal waits at Terminor's gate after Shamsuk, not in the party", "formula": { "inputs": ["aidyn:flag/458", "aidyn:flag/582", "aidyn:flag/574", "aidyn:flag/581"] } },
+      {
+        "patch": "aidyn:flag/5194", "label": "Dougal is in the party and Alaron has the Horn, not yet found Yeraza's door in the cave between Erromon and Rooughah's cave",
+        "formula": { "operand": 18, "inputs": ["aidyn:flag/581", "aidyn:flag/574", "aidyn:flag/582", "aidyn:flag/695", "aidyn:flag/551"] }
+      }
+    ]
+  },
+  {
+    // Nothing starts Keelin's talk of meeting later at the inn (0x0405), which her greeting there answers (0x0410, by 248). She stands by the shops in Port Saiid, as she speaks of its merchants, once
+    // she's been seen on the bridge (245), which Alaron can bring up. She's there until he says he'll come, meets her at the inn (263), or has been to Terminor's gate (363), where she is after.
+    // Asked again before she has gone, she says where she'll be.
+    "fix": "Keelin asks to be met in Port Saiid",
+    "finds": {
+      "aidyn:script/0x0405": {
+        "nodes": [
+          { "index": 0, "kind": "Menu", "speaker": "aidyn:entity/0x0249", "links": [1, 4, 15] }, { "index": 12, "speaker": "aidyn:entity/0x0249", "links": [13] },
+          { "index": 13, "effect": { "op": "flag.set", "flag": "aidyn:flag/248" }, "links": [14] }, { "index": 14, "links": [3] }, { "index": 3, "effect": { "op": "script.end" } }
+        ]
+      },
+      "aidyn:script/0x0410": { "nodes": [{ "index": 41, "condition": { "op": "check.flag", "flag": "aidyn:flag/248" }, "links": [42, 44] }] },
+      "aidyn:flag/5077": { "formula": { "inputs": ["aidyn:flag/265", "aidyn:flag/250", "aidyn:flag/363"] } }
+    },
+    "records": [
+      {
+        "id": "fixes:flag/keelin_asks_to_be_met", "label": "Keelin is by the shops in Port Saiid: seen on the bridge, not yet promised, met at the inn or gone to Terminor",
+        "formula": { "kind": "Logic", "operation": "Mask", "operand": 1, "inputs": ["aidyn:flag/245", "aidyn:flag/248", "aidyn:flag/263", "aidyn:flag/265", "aidyn:flag/363"] }
+      },
+      {
+        "patch": "aidyn:chunk/0/C15",
+        "objects": [
+          { "type": "npc", "index": "fixes:keelin", "position": [77, -31.74, 33], "radius": 1, "entity": "aidyn:entity/0x0249", "home": "aidyn:mapobject/0/C15/fixes:keelin_stands", "flags": "Walks", "enabled": { "flag": "fixes:flag/keelin_asks_to_be_met" }, "script": "aidyn:script/0x0405" },
+          { "type": "wanderNode", "index": "fixes:keelin_stands", "position": [77, -31.74, 33], "wanderRadius": 1, "wait": 120, "flags": "Move", "next": ["aidyn:mapobject/0/C15/fixes:keelin_stands", "aidyn:mapobject/0/C15/fixes:keelin_stands"] }
+        ]
+      },
+      {
+        "patch": "aidyn:script/0x0405",
+        "nodes": [
+          { "index": 0, "kind": "If", "speaker": null, "text": null, "condition": { "op": "check.flag", "flag": "aidyn:flag/248" }, "links": ["fixes:promised", "fixes:asks"] },
+          { "$node": "aidyn:script/0x0405/0", "index": "fixes:asks" },
+          { "$node": "aidyn:script/0x0405/12", "index": "fixes:promised", "links": [14] }
+        ]
+      }
+    ]
+  }
+]

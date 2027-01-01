@@ -23,8 +23,8 @@ try
     return args switch
     {
         ["identify", var rom] => Identify(rom),
-        ["import", var rom, .. var rest] when OutOnly([.. rest.Where(a => a is not ("--keep-mushroom" or "--keep-seams" or "--no-fixes"))], out var dir) =>
-            Import(rom, dir, new ImportOptions(FixMushroom: !rest.Contains("--keep-mushroom"), WeldSeams: !rest.Contains("--keep-seams"), BugfixMod: !rest.Contains("--no-fixes"))),
+        ["import", var rom, .. var rest] when OutOnly([.. rest.Where(a => a is not ("--keep-mushroom" or "--keep-seams" or "--no-fixes" or "--no-restored"))], out var dir) =>
+            Import(rom, dir, new ImportOptions(FixMushroom: !rest.Contains("--keep-mushroom"), WeldSeams: !rest.Contains("--keep-seams"), BugfixMod: !rest.Contains("--no-fixes"), RestoredMod: !rest.Contains("--no-restored"))),
         ["borg", "summary", var rom] => BorgSummary(rom),
         ["borg", "dump", var rom, .. var rest] when OutOnly(rest, out var dir) => BorgDump(rom, dir),
         ["db", "dump", var rom, .. var rest] when OutOnly(rest, out var dir) => DbDump(rom, dir),
@@ -99,9 +99,11 @@ static int Import(string path, string? outDir, ImportOptions options)
     var seams = options.WeldSeams ? "" : ", with the seams between meshes unwelded";
     Console.WriteLine($"Imported {rom.VersionName} to {Path.GetFullPath(outDir)}{mushroom}{seams} in {watch.Elapsed.TotalSeconds:F0} s");
     if (options.BugfixMod)
-        Console.WriteLine($"The bugfix mod is beside it, in {BugfixPlugin.DirectoryFor(outDir)}");
+        Console.WriteLine($"The bugfix mod is beside it, in {ImporterMods.DirectoryFor(outDir, ImporterMods.Fixes)}");
+    if (options.RestoredMod)
+        Console.WriteLine($"The restored content is beside it, in {ImporterMods.DirectoryFor(outDir, ImporterMods.Restored)}");
     foreach (var fix in left)
-        Console.WriteLine($"Left out of it, as this ROM changes what it fixes: {fix}");
+        Console.WriteLine($"Left out, as this ROM changes what it goes by: {fix}");
     return 0;
 }
 

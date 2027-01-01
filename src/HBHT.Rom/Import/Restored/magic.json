@@ -1,0 +1,23 @@
+[
+  {
+    // The potion called "A" has no effect or description, and turns into a Healing Potion as it's picked up. Here it's kept, and does what its place among the potions was for.
+    "fix": "The Aspect Potion",
+    "finds": {
+      "aidyn:item/0x100B": { "name": "A", "becomes": "aidyn:item/0x1004", "effects": null, "description": null },
+      "aidyn:aspect/1": { "name": "Lunar" },
+      "aidyn:aspect/2": { "name": "Solar" }
+    },
+    "records": [
+      {
+        "patch": "aidyn:item/0x100B",
+        "name": "Aspect Potion",
+        "description": "Turns the drinker's aspect around for a day: Solar becomes Lunar, and Lunar becomes Solar. No one remembers how to make it.",
+        "becomes": null,
+        "effects": [{ "type": "aspect", "becomes": { "aidyn:aspect/1": "aidyn:aspect/2", "aidyn:aspect/2": "aidyn:aspect/1" }, "for": "Any" }],
+        // 24 hours of the game's clock.
+        "duration": { "flat": 5184000 },
+        "keptAfterBattle": true
+      }
+    ]
+  }
+]

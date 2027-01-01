@@ -40,16 +40,33 @@ public sealed class BugfixModTests(Na10Import fixture, ITestOutputHelper output)
     {
         using var temp = new TempPlugins();
         var early = temp.Mod("a_mod", """[{ "patch": "aidyn:combat/0", "text": { "aura": { "hitPoints": "{hitPoints} HP" } } }]""");
-        var order = PluginSet.LoadOrder([Plugin.Open(early), Plugin.Open(BugfixPlugin.DirectoryFor(fixture.Data.Dir))], [], new LostRecords());
-        Assert.Equal(["fixes", "a_mod"], order.Select(p => p.Manifest.Id));
+        var order = PluginSet.LoadOrder([Plugin.Open(early), .. ImporterMods.All.Reverse().Select(id => Plugin.Open(ImporterMods.DirectoryFor(fixture.Data.Dir, id)))], [], new LostRecords());
+        Assert.Equal(["fixes", "restored", "a_mod"], order.Select(p => p.Manifest.Id));
     }
 
-    /// <summary>A folder called fixes that the importer didn't write is someone's mod, and an import leaves it and the base plugin there as they are.</summary>
+    /// <summary>Either goes without the other: each loads clean over the base alone, and what one has is only its own.</summary>
     [Fact]
-    public void AModOfSomeonesInItsPlaceIsntTaken()
+    public void EachGoesWithoutTheOther()
+    {
+        foreach (var id in ImporterMods.All)
+        {
+            var set = PluginSet.Load([fixture.Data.Dir, ImporterMods.DirectoryFor(fixture.Data.Dir, id)]);
+            var report = set.Validate(unread: false);
+            Assert.True(report.IsClean, report.Describe());
+            var other = ImporterMods.All.Single(o => o != id);
+            Assert.All(ImporterMods.All, of => Assert.Equal(of == id, set.All<FlagRecord>().Any(f => f.Id.Namespace == of)));
+            Assert.DoesNotContain($"{other}:", string.Concat(Directory.GetFiles(ImporterMods.DirectoryFor(fixture.Data.Dir, id), "*.json", SearchOption.AllDirectories).Select(File.ReadAllText)), StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>A folder called fixes or restored that the importer didn't write is someone's mod, and an import leaves it and the base plugin there as they are.</summary>
+    [Theory]
+    [InlineData("fixes")]
+    [InlineData("restored")]
+    public void AModOfSomeonesInItsPlaceIsntTaken(string id)
     {
         using var temp = new TempPlugins();
-        var theirs = temp.Mod("fixes", "[]");
+        var theirs = temp.Mod(id, "[]");
         var thrown = Assert.Throws<InvalidDataException>(() => BaseImporter.Import(TestRoms.Get(RomVersionId.Na10), Path.Combine(temp.Root, BasePlugin.Folder)));
         Assert.Contains("didn't write", thrown.Message, StringComparison.Ordinal);
         Assert.True(File.Exists(Path.Combine(theirs, "records", "mod.json")));
@@ -156,7 +173,7 @@ public sealed class BugfixModTests(Na10Import fixture, ITestOutputHelper output)
                 { "index": 1, "kind": "Line", "speaker": "aidyn:entity/0x0239", "text": "For {subject}? Gladly.", "effect": { "op": "script.end" } } ] },
              { "patch": "fixes:script/make_room", "nodes": [{ "index": 0, "effect": { "scripts": { "$append": ["tam:script/ask_tam"] } } }] }]
             """));
-        var set = PluginSet.Load([fixture.Data.Dir, BugfixPlugin.DirectoryFor(fixture.Data.Dir), mod]);
+        var set = PluginSet.Load([fixture.Data.Dir, ImporterMods.DirectoryFor(fixture.Data.Dir, ImporterMods.Fixes), mod]);
         Assert.True(set.Validate(unread: false).IsClean, set.Validate(unread: false).Describe());
         Assert.Empty(set.Conflicts);
         var call = Assert.IsType<ScriptOp.ScriptCall>(set.Get<ScriptRecord>(MakeRoom).NodeAt(0)!.Effect);

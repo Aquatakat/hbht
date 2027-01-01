@@ -10,7 +10,7 @@ namespace HBHT.Rom.Import;
 internal sealed class DoesntFitException(string what) : Exception(what);
 
 /// <summary>
-/// The bugfix mod's fixes that are written as data (<c>Import/Fixes/*.json</c>, docs/systems/bugfix-mod.md#adding-a-fix). Each has a name, what it <c>finds</c>, which are parts of the game's
+/// The bug fixes and the restored content that are written as data (<c>Import/Fixes/*.json</c> and <c>Import/Restored/*.json</c>, docs/systems/bugfix-mod.md#adding-a-fix). Each has a name, what it <c>finds</c>, which are parts of the game's
 /// records as it expects them, and the <c>records</c> it adds to the mod: patches, and records of the mod's own. The game's own words aren't in them, as they're not ours to carry. Where a fix
 /// moves a line or changes a word, it says where the line is, and it's put in as the mod is made:
 /// <list type="bullet">
@@ -28,15 +28,16 @@ internal static class FixFile
 
     private static readonly JsonDocumentOptions Read = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
-    private const string Prefix = "HBHT.Rom.Import.Fixes.";
+    // By the mod's ID, as the project file names them.
+    private static string Prefix(string mod) => $"HBHT.Rom.Import.{mod}.";
 
-    /// <summary>The files there are, by name, such as <c>mushroom.json</c>.</summary>
-    public static IReadOnlyList<string> Names { get; } =
-        [.. typeof(FixFile).Assembly.GetManifestResourceNames().Where(n => n.StartsWith(Prefix, StringComparison.Ordinal)).Select(n => n[Prefix.Length..]).Order(StringComparer.Ordinal)];
+    /// <summary>The files there are for one of the <see cref="ImporterMods"/>, by name, such as <c>mushroom.json</c>.</summary>
+    public static IReadOnlyList<string> Names(string mod) =>
+        [.. typeof(FixFile).Assembly.GetManifestResourceNames().Where(n => n.StartsWith(Prefix(mod), StringComparison.Ordinal)).Select(n => n[Prefix(mod).Length..]).Order(StringComparer.Ordinal)];
 
-    public static IReadOnlyList<Fix> Of(string file)
+    public static IReadOnlyList<Fix> Of(string mod, string file)
     {
-        using var stream = typeof(FixFile).Assembly.GetManifestResourceStream(Prefix + file) ?? throw new ArgumentException($"There's no {file}.", nameof(file));
+        using var stream = typeof(FixFile).Assembly.GetManifestResourceStream(Prefix(mod) + file) ?? throw new ArgumentException($"There's no {file}.", nameof(file));
         return Parse(JsonNode.Parse(stream, documentOptions: Read)!.AsArray());
     }
 

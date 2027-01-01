@@ -225,7 +225,7 @@ public sealed partial class PluginSet
 
     /// <summary>
     /// Puts plugins in the order they load: each after its <see cref="PluginManifest.Dependencies"/> and, when the plugin is
-    /// present, its <see cref="PluginManifest.LoadAfter"/>, and otherwise the importer's first (<see cref="BugfixPlugin"/>) and then by ID, so the order doesn't depend on the folders'
+    /// present, its <see cref="PluginManifest.LoadAfter"/>, and otherwise the importer's first (<see cref="ImporterMods"/>) and then by ID, so the order doesn't depend on the folders'
     /// names. A dependency that isn't among the plugins is left for <c>Merge</c> to report (the base plugin, which loads before
     /// all of these, is one), and a <c>LoadAfter</c> that isn't is ignored. A cycle is a problem naming the plugins in it, and is
     /// broken at a plugin that only loads after another in it, if there's one, else at the first by ID.

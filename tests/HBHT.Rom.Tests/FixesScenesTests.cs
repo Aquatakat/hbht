@@ -4,12 +4,13 @@ using HBHT.Core.Headless;
 using HBHT.Core.MapObjects;
 using HBHT.Core.Movement;
 using HBHT.Core.Playthrough;
+using HBHT.Core.Scripts;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Rom.Tests;
 
-/// <summary>The bugfix mod's <c>scenes.json</c> (docs/systems/bugfix-mod.md#scenes-and-letters-that-never-came-up): finished scenes and letters that nothing in the original reaches, played where they now are.</summary>
+/// <summary>The restored content's <c>scenes.json</c> and <c>cameras.json</c> (docs/systems/restored-mod.md): finished scenes and letters that nothing in the original reaches, played where they now are.</summary>
 public sealed class FixesScenesTests(Na10Import fixture, ITestOutputHelper output)
 {
     private static readonly RecordId Brenna = Entity(0x0243), Niesen = Entity(0x024A), Rheda = Entity(0x024C), Arturo = Entity(0x0240), Abrecan = Entity(0x023E), Godric = Entity(0x0248);
@@ -107,6 +108,42 @@ public sealed class FixesScenesTests(Na10Import fixture, ITestOutputHelper outpu
         Assert.Empty(wire.Cells!.Except(charge.Cells!));
     }
 
+    /// <summary>
+    /// The visions are seen only while they're at it: whoever speaks is there, and those who have spoken have gone. Niesen, who's no vision, is there throughout. The camera looks at Cradawgh's face as he stoops.
+    /// </summary>
+    [Theory]
+    [InlineData(0x047A, new[] { 111, 113 })]
+    [InlineData(0x047C, new[] { 10, 15, 18, 22 })]
+    public void TheVisionsComeAndGoAndCradawghsFaceIsSeen(int script, int[] his)
+    {
+        var host = HeadlessHost.From(Game(Fixed, [Niesen]), HeadlessOptions.Default, null, opening: false);
+        Assert.Equal(HostRun.Done, host.RunUntilControl(10_000));
+        host.Session.Cue(Fixed.Get<ScriptRecord>(Script(script)), new ScriptStart(256), RecordId.Parse("aidyn:chunk/6/C03"));
+        RecordId[] visions = [Entity(0x0213), Entity(0x0228), Entity(0x022C), Entity(0x0230), Entity(0x0236)];
+        Dictionary<int, (List<RecordId> Seen, RecordId? Speaker, float Aim)> lines = [];
+        host.RunUntil(h =>
+        {
+            if (h.Session.Scene is { Runner.Page.Line: { Text.Length: > 0 } line } scene && scene.Runner.Script.Id == Script(script))
+            {
+                // As the line goes, so that what fades with it has.
+                var seen = scene.Actors.Where(a => a.Alpha > 0).Select(a => a.Entity).ToList();
+                lines[line.Node] = (seen, line.Speaker, scene.Camera.Aim.Y - scene.Stage.Origin.Y);
+            }
+            return lines.Count > 0 && h.PlayerHasControl;
+        }, 200_000);
+        Assert.Empty(host.Warnings);
+        Assert.All(his.Where(lines.ContainsKey), n => Assert.InRange(lines[n].Aim, 0.5f, 1.35f));
+        Assert.Contains(his, lines.ContainsKey);
+        if (script != 0x047A)
+            return;
+        Assert.All(lines.Values, l => Assert.Contains(l.Speaker!.Value, l.Seen));
+        Assert.All(lines.Values, l => Assert.Contains(Niesen, l.Seen));
+        Assert.All(lines.Values, l => Assert.True(l.Seen.Count(visions.Contains) <= 2));
+        // Shamsuk and Cradawgh are there together, and no one else is with another.
+        Assert.DoesNotContain(lines.Where(l => l.Key > 155), l => l.Value.Seen.Contains(Entity(0x0213)));
+        Assert.DoesNotContain(Entity(0x022C), lines[118].Seen);
+    }
+
     // ---- The letters ----------------------------------------------------------------------------------------------------------
 
     /// <summary>Each letter is read from ground the player walks to, by a party with a good Loremaster, as Niesen is, and it's what A uses there rather than a door or a chest.</summary>
@@ -118,7 +155,7 @@ public sealed class FixesScenesTests(Na10Import fixture, ITestOutputHelper outpu
     public void ShamsuksLettersCanBeRead(string room, string name, int script)
     {
         var chunk = Fixed.Get<ChunkRecord>(RecordId.Parse($"aidyn:chunk/12/{room}"));
-        var id = RecordId.Parse($"aidyn:mapobject/12/{room}/fixes:{name}");
+        var id = RecordId.Parse($"aidyn:mapobject/12/{room}/restored:{name}");
         var letter = Assert.IsType<ScriptObject>(chunk.Object(id));
         var paper = Assert.IsType<SceneObject>(chunk.Object(RecordId.Parse($"{id}_paper")));
         Assert.Equal((Script(script), letter.Position, false), (letter.Plays, paper.Position, paper.Blocks));

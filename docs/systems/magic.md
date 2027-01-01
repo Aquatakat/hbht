@@ -42,7 +42,7 @@ Sorted by what the code does with it (`Entity.AddEffect` `0x800702F0`, `Combatan
 | `skill` | Stealth (55, +6L); the Clarity, Charisma and Stealth potions (+3) | a skill's modified level, which does nothing to one the character can't learn |
 | `protection` | Air Shield (3), Spirit Shield (35), Starlight Shield (48), 2L | the sheet's protection byte; Spirit and Starlight Shield take off L as they end |
 | `ward` | vs. Elemental, Naming, Necromancy, Star (38–41), 6L | added to the resist roll against that school (`0x80061F3C`, the first such record by slot) |
-| `aspect` | none of 1.0's, the port's own: the [bugfix mod](bugfix-mod.md#the-aspect-potion)'s Aspect Potion | each aspect it names is another while it lasts (`Character.Aspect`), for everything that goes by it: fighting, casting, morale, gear and the icon. Gear put on meanwhile stays on |
+| `aspect` | none of 1.0's, the port's own: the [restored content](restored-mod.md#the-aspect-potion)'s Aspect Potion | each aspect it names is another while it lasts (`Character.Aspect`), for everything that goes by it: fighting, casting, morale, gear and the icon. Gear put on meanwhile stays on |
 | `damage` | Dragon Flames (6, Fire), Earth Smite (7, Earth), Fireball (8, Fire, L), Lightning (9, Water), Crushing Death (28), Whitefire (58), Wind at an opponent (11, Air) | (margin + the damage byte, or L for Fireball) d6, times the resistances that meet it |
 | `damagePerRound` | Immolation (0), Acid Bolt (24) 1d6; Web of Starlight (57) 2d6 | each round, if no more than the target's hit points |
 | `poison` | Poison (36) | each round, L >> 1 of Endurance's current value, no more than it has, not if hit points are below it |

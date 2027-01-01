@@ -8,7 +8,7 @@ namespace HBHT.Editor;
 
 /// <summary>
 /// The import page (docs/systems/editor.md#the-import-page): the ROM to import, what an edited one changes, the player's choices about the Roog Cave's mushroom,
-/// the bugfix mod and the cracks between meshes (<see cref="ImportOptions"/>), and the importer run off the main thread with its steps shown. The editor shows it in place of the
+/// the bugfix mod, the restored content and the cracks between meshes (<see cref="ImportOptions"/>), and the importer run off the main thread with its steps shown. The editor shows it in place of the
 /// record browser when there's no current import, and in a window from the browser's Import ROM…. As the game's first run, it ends
 /// with Play, which starts the game in the same window; otherwise with <see cref="Imported"/>.
 /// </summary>
@@ -24,6 +24,8 @@ public partial class ImportPage : VBoxContainer
     private readonly CheckBox _cracks = new() { Text = "Leave the seams" };
     private readonly CheckBox _mend = new() { Text = "Fix the game's bugs (recommended)" };
     private readonly CheckBox _asItWas = new() { Text = "Leave the bugs in" };
+    private readonly CheckBox _restore = new() { Text = "Restore the cut content (recommended)" };
+    private readonly CheckBox _leaveCut = new() { Text = "Leave it out" };
     private readonly Button _import = new() { Text = "Import", CustomMinimumSize = new Vector2(120, 0) };
     private readonly Button _play = new() { Text = "Play", CustomMinimumSize = new Vector2(120, 0), Visible = false };
     private readonly Label _status = Wrapped("");
@@ -98,6 +100,11 @@ public partial class ImportPage : VBoxContainer
         options.AddChild(rule);
         _mend.ButtonGroup = _asItWas.ButtonGroup = new ButtonGroup();
         Choice(options, _mend, _asItWas, "Adds a mod that fixes mistakes in the original's story, such as a companion who can never be found again once they leave the party.");
+        rule = new HSeparator();
+        rule.AddThemeConstantOverride("separation", 36);
+        options.AddChild(rule);
+        _restore.ButtonGroup = _leaveCut.ButtonGroup = new ButtonGroup();
+        Choice(options, _restore, _leaveCut, "Adds a mod with finished scenes that are in the original but never play, such as your companions' goodbyes at the end.");
         AddChild(Boxed(options, new Color(0, 0, 0, 0.16f), new Color(1, 1, 1, 0.07f)));
         Gap(24);
 
@@ -131,6 +138,7 @@ public partial class ImportPage : VBoxContainer
         FixMushroom = last.FixMushroom;
         WeldSeams = last.WeldSeams;
         BugfixMod = last.BugfixMod;
+        RestoredMod = last.RestoredMod;
 
         _browse.Pressed += () =>
         {
@@ -179,6 +187,13 @@ public partial class ImportPage : VBoxContainer
         set => (value ? _mend : _asItWas).ButtonPressed = true;
     }
 
+    /// <summary>Whether the restored content is made (<c>--no-restored</c>).</summary>
+    public bool RestoredMod
+    {
+        get => _restore.ButtonPressed;
+        set => (value ? _restore : _leaveCut).ButtonPressed = true;
+    }
+
     /// <summary>
     /// What Import does (and <c>--import 1</c>): checks the importer takes the ROM, says what an edited one changes, and runs the
     /// importer into the plugins folder off the main thread, showing its steps, then remembers the ROM for next time. What's wrong is
@@ -189,7 +204,7 @@ public partial class ImportPage : VBoxContainer
         if (Busy)
             return;
         var path = RomPath;
-        var options = new ImportOptions(FixMushroom, WeldSeams, BugfixMod);
+        var options = new ImportOptions(FixMushroom, WeldSeams, BugfixMod, RestoredMod);
         SetBusy(true);
         Say("Reading the ROM…");
         _checks++;
@@ -200,7 +215,7 @@ public partial class ImportPage : VBoxContainer
             var progress = new Progress<string>(step => Say($"Importing: {step}…"));
             var directory = Path.Combine(_pluginsDirectory, BasePlugin.Folder);
             foreach (var fix in await Task.Run(() => BaseImporter.Import(rom, directory, progress, options)))
-                GD.Print($"Left out of the bugfix mod, as this ROM changes what it fixes: {fix}");
+                GD.Print($"Left out, as this ROM changes what it goes by: {fix}");
         }
         catch (Exception e)
         {
@@ -278,7 +293,7 @@ public partial class ImportPage : VBoxContainer
     {
         Busy = busy;
         _rom.Editable = !busy;
-        _browse.Disabled = _fix.Disabled = _keep.Disabled = _weld.Disabled = _cracks.Disabled = _import.Disabled = busy;
+        _browse.Disabled = _fix.Disabled = _keep.Disabled = _weld.Disabled = _cracks.Disabled = _mend.Disabled = _asItWas.Disabled = _restore.Disabled = _leaveCut.Disabled = _import.Disabled = busy;
     }
 
     private void Say(string text, bool problem = false)
@@ -301,8 +316,11 @@ public partial class ImportPage : VBoxContainer
     /// <summary>A choice of two, with what it means beneath, set in under the buttons' text.</summary>
     private static void Choice(VBoxContainer into, CheckBox yes, CheckBox no, string about)
     {
-        into.AddChild(yes);
-        into.AddChild(no);
+        var either = new HBoxContainer();
+        either.AddThemeConstantOverride("separation", 28);
+        either.AddChild(yes);
+        either.AddChild(no);
+        into.AddChild(either);
         var text = Wrapped(about);
         text.AddThemeColorOverride("font_color", Dim);
         text.AddThemeFontSizeOverride("font_size", 16);

@@ -16,6 +16,7 @@ The Roog Cave's mushroom, which blocks the way through, was once moved by the im
 - **Where the engine already keeps the game going, that's enough.** A content bug the runner or the rules turn into something playable, such as a scene that ends early, stays as the ROM has it.
 - **A change to how imported assets are drawn can be an import option instead**, where it's made the same way from every ROM, changes nothing of the rules, and a mod couldn't carry it without shipping the ROM's own geometry. Welding the seams between meshes is the one so far (`ImportOptions.WeldSeams`, on by default, [rendering](../systems/rendering.md#seams-between-meshes)).
 - **Content fixes go in a bugfix mod**, as patches to the base plugin's records, each the user's choice. The importer writes it beside the base plugin, on by default ([bugfix-mod](../systems/bugfix-mod.md)): a fix can move the game's own lines about, and those come from the player's ROM and can't be in the repository. One the user has chosen and isn't made yet is listed in the [roadmap](../roadmap.md#next).
+- **Cut content that's brought back is a second mod**, made and written in the same way ([restored-mod](../systems/restored-mod.md)). What the game promises a player and doesn't deliver is a bug, and is fixed in the first.
 
 ## Consequences
 
