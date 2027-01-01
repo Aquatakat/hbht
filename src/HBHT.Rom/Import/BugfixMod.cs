@@ -105,7 +105,8 @@ internal static class BugfixMod
     /// <param name="Flag">What tells those asked who they're asked for.</param>
     /// <param name="Before">The line before <see cref="Scene.From"/>, after which it goes up.</param>
     /// <param name="Again">Whether the scene asks again until someone goes, with the flag still up. Put up and down each time round, it would have the bot plan every time round apart.</param>
-    private sealed record Tells(string Flag, int Before, bool Again);
+    /// <param name="Once">The flag that has to be set as well, where those words speak of something the party learns of with it.</param>
+    private sealed record Tells(string Flag, int Before, bool Again, int? Once = null);
 
     private static readonly int[] Around = [9, 5, 11];
 
@@ -120,7 +121,7 @@ internal static class BugfixMod
         new(0x045E, 0x0241, 3, 25, Around, 15, 71, 72, 88, 160),
         new(0x045F, 0x0246, 3, 25, Around, 15, 68, 69, 85, 157),
         new(0x0472, 0x024A, 9, 33, [7, 3, 11], null, 53, 54, 63, 139, new(ForNiesen, 52, Again: true)),
-        new(0x04EA, 0x0247, 3, 23, Around, 15, 47, 48, 43, 115, new(ForDougal, 46, Again: false)),
+        new(0x04EA, 0x0247, 3, 23, Around, 15, 47, 48, 43, 115, new(ForDougal, 46, Again: false, Once: MetZaratas)),
         new(0x0518, 0x024C, 3, 25, Around, 15, 40, 41, 57, 128),
         new(0x0527, 0x023E, 3, 25, Around, 15, 34, 35, 51, 128),
         new(0x0529, 0x0248, 3, 25, Around, 15, 34, 35, 51, 128),
@@ -156,7 +157,7 @@ internal static class BugfixMod
         new("keelin", 0x0249, new(0x0382, 124, Until: 132), new(0x04EA, 94), new(0x0472, 54)),
     ];
 
-    private const int ShamsukBeaten = 458;
+    private const int ShamsukBeaten = 458, MetZaratas = 518;
 
     // Becan says he'll be at his shop, where he never is again. He waits at the inn (Becan below). Godric is told to stay in Terminor, and waits in Talewok.
     private static readonly (int Script, int Node, string Says, string Instead)[] Goodbyes =
@@ -325,7 +326,9 @@ internal static class BugfixMod
                 throw new DoesntFitException($"{where} node {tells.Before} isn't the line before node {scene.From}");
             JsonObject Flags(string name, string op, JsonNode to) =>
                 new() { ["index"] = New(name), ["kind"] = "Line", ["effect"] = new JsonObject { ["op"] = op, ["flag"] = tells.Flag }, ["links"] = new JsonArray(to) };
-            patch.Add(new JsonObject { ["index"] = tells.Before, ["links"] = new JsonArray(New("tell")) });
+            patch.Add(new JsonObject { ["index"] = tells.Before, ["links"] = new JsonArray(New(tells.Once is null ? "tell" : "knows")) });
+            if (tells.Once is { } once)
+                patch.Add(new JsonObject { ["index"] = New("knows"), ["kind"] = "If", ["condition"] = new JsonObject { ["op"] = "check.flag", ["flag"] = Flag(once) }, ["links"] = new JsonArray(New("tell"), scene.From) });
             patch.Add(Flags("tell", "flag.set", scene.From));
             foreach (var node in Asking(joins, New("went"), tells.Again ? scene.Nobody : New("stayed")))
                 patch.Add(node);

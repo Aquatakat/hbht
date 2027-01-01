@@ -154,6 +154,23 @@ Who joins, who's there and what's said of them, in `companions.json`.
 - **Where they'll wait.** Arturo says the bridge near Port Saiid until Terminor is reached, in the words that Godric's scene had for it. Godric, left behind by Niesen's scene, is told to wait in Talewok, where he does. Both are in the scripts that [ask for room](#making-room-in-a-full-party).
 - **Godric in Port Saiid** (`0x041D`) has a menu that only a Godric in the party came to, and he's never that there. He comes to it after his poem, past the lines about the party's journey. Two of its choices ended the talk, and go on to the sailors instead, as he always spoke of them.
 
+### Farewells and other lost scenes
+
+In `farewells.json`, but for what the party says of the Horn, which is in `BugfixMod`.
+
+- **The farewells.** Brenna, Rheda, Arturo, Sholeh, Keelin, Godric, Baird and Donovan each have one for after Phelan's death (`0x04FE`, flag 599). In 1.0 the coronation's film and the credits follow that scene at once, so none plays, and the last three have no script object. In the mod they play between the scene and the film.
+  - **Who comes** has travelled with Alaron, in the party now or not, and is alive (`fixes:flag/brenna_has_a_farewell` and so on). The original asks that only of Brenna, and only of who's in the party now.
+  - **One after another, with no trek between.** Each has a stage of its own, in Brenna's room, by the throne and so on, and the original's five objects lie within a step of each other in `4/A01`, each with a radius of 50. So they were made to follow each other, not to be found in the castle. `fixes:trigger/farewells` has trek start again there, and a cut-scene's end then goes on to the first object there that's open (`GameSession.Chained`, the original's own way from one scene to the next).
+  - **The film always follows.** The scene's own trigger (`aidyn:trigger/3`) plays it only when no one has a farewell. After each farewell there's a trigger that does the same, by one flag for all of them, `fixes:flag/someone_has_a_farewell`. Were one of the scenes not to start, trek would come back among the objects, and walking on would play the next.
+  - **Godric's is staged in Gechina's tower room (`4/O05`), Donovan's in the armoury (`4/E07`) and Baird's by the throne (`4/I01`)**, the mod's choice. The first two have a stage's marks that nothing else uses. Outside the castle, where Keelin's is, Baird's head is out of the picture.
+  - A word of Arturo's is put right. A mod's own farewell is a script object there, its flag added to that one with `$append`, and a trigger like the others.
+- **Lugash remembers Alaron**, by `fixes:flag/met_lugash`. In 1.0 he goes by flag 532, which a tripwire clears as the party is put out of his room, so he greets a party that comes back as strangers. He has his greeting for them in both his scenes now (`0x04D1`, `0x04D6`).
+- **Having run from him, the party talks of Lodin's sword** (`0x04D0`), which nothing started. It plays once, if Baird is there, who begins it, and if they don't have the sword. Abrecan and Godric are in it if they're in the party. Without Abrecan, it's Baird who names Maxxen.
+- **Dougal is at Terminor's inn from when Shamsuk is beaten**, and not only once the party has the Horn, so what he says on the way to it can be heard. He's still there after it, for whoever hasn't asked him.
+  - Yeraza's door, where he turns on Alaron over the Horn, waits until there is one.
+  - The party speaks of someone to play the Horn, as it's asked to make room for him, only once Zaratas has told of it (518). Until then it says what it says for anyone.
+- **Keelin asks to be met**, by the shops in Port Saiid (`0/C15`). Nothing started that talk (`0x0405`), which her greeting at the inn answers. She's there from when she's seen on the bridge (245) until Alaron says he'll come, has met her at the inn, or has been to Terminor's gate (363), where she can be found after. Asked again before she has gone, she says where she'll be.
+
 ### Words
 
 - Sense Aura's "Total Hitpoints" is "Total Hit Points", as everywhere else ([combat-actions](combat-actions.md#spells-potions-and-skills-in-a-turn)).
