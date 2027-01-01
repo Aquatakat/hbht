@@ -10,7 +10,8 @@
 <meta property="og:image" content="https://aquatakat.github.io/hbht/media/social.jpg">
 <meta property="og:url" content="https://aquatakat.github.io/hbht/">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="logo.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icon.png" type="image/png" sizes="48x48">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
@@ -76,7 +77,7 @@
   /* ---------- Hero ---------- */
   .hero { padding: 64px 0 72px; background: linear-gradient(180deg, var(--forest) 0%, #121d18 55%, var(--bark) 100%); }
   .hero .wordmark { display: flex; align-items: center; gap: 22px; }
-  .hero .wordmark img { width: 104px; height: 104px; filter: drop-shadow(0 4px 10px rgba(0,0,0,.5)); }
+  .hero .wordmark img { height: 104px; aspect-ratio: 699 / 318; filter: drop-shadow(0 4px 10px rgba(0,0,0,.5)); }
   .hero h1 { font-size: 52px; margin: 0; }
   .hero .subtitle { margin: 4px 0 0; font-size: 20px; color: var(--muted); }
   .hero .tagline { margin: 36px 0 0; font-size: 22px; max-width: 720px; }
@@ -87,6 +88,7 @@
   .hero .clip { margin-top: 40px; }
   .btn { display: inline-flex; align-items: center; gap: 8px; padding: 13px 24px; border-radius: 6px; font-weight: 700;
          font-size: 18px; text-decoration: none; transition: transform .1s, background .15s; }
+  .btn[hidden] { display: none; }
   .btn:hover { transform: translateY(-1px); }
   .btn.primary { background: var(--moss); color: var(--moss-ink); }
   .btn.primary:hover { background: #d4c35a; color: var(--moss-ink); }
@@ -184,8 +186,8 @@
     section { padding: 64px 0; }
     nav.top .links a:not(.gh) { display: none; }
     .hero { padding-top: 40px; }
-    .hero .wordmark { gap: 14px; }
-    .hero .wordmark img { width: 68px; height: 68px; }
+    .hero .wordmark { flex-direction: column; align-items: flex-start; gap: 18px; }
+    .hero .wordmark img { height: 84px; }
     .hero h1 { font-size: 34px; }
     .hero .subtitle { font-size: 17px; }
     .hero .tagline { font-size: 19px; margin-top: 28px; }
@@ -199,7 +201,7 @@
 
 <nav class="top">
   <div class="wrap">
-    <a class="brand" href="#"><img src="logo.png" alt="">HBHT</a>
+    <a class="brand" href="#"><img src="icon.svg" alt="">HBHT</a>
     <div class="links">
       <a href="#features">Enhancements</a>
       <a href="#accuracy">Accuracy</a>
@@ -214,7 +216,7 @@
 <header class="hero">
   <div class="wrap">
     <div class="wordmark">
-      <img src="logo.png" alt="HBHT logo">
+      <img src="logo.svg" alt="HBHT logo">
       <div>
         <h1>Hoo Boy, Here's Trouble</h1>
         <p class="subtitle">An Aidyn Chronicles engine reimplementation for PC</p>
@@ -225,6 +227,7 @@
 
     <div class="cta">
       <a class="btn primary" id="download" href="https://github.com/Aquatakat/hbht/releases/latest">Download the latest release</a>
+      <a class="btn primary" id="download-portable" href="https://github.com/Aquatakat/hbht/releases/latest" hidden>Download portable</a>
       <a class="btn secondary" href="https://github.com/Aquatakat/hbht">View on GitHub</a>
     </div>
     <p class="cta-notes"><span id="download-note">Windows and Linux.</span><br>A US Aidyn Chronicles ROM is required (modded versions like Action Edition and Aidyn Plus work too).<br>
@@ -419,7 +422,7 @@
 <!-- 8. Footer -->
 <footer>
   <div class="wrap">
-    <span class="brand"><img src="logo.png" alt="">Hoo Boy, Here's Trouble</span>
+    <span class="brand"><img src="icon.svg" alt="">Hoo Boy, Here's Trouble</span>
     <span class="right">
       <a href="https://github.com/Aquatakat/hbht/blob/main/LICENSE">MIT license</a>
       <a href="https://github.com/Aquatakat/hbht">GitHub</a>
@@ -429,28 +432,39 @@
 </footer>
 
 <script>
-  // The download button: the right package for the visitor's system, from the latest release.
+  // The download buttons: the visitor's system's packages, from the latest release. Windows has two, side by side and alike.
   (async () => {
     const btn = document.getElementById('download');
+    const portable = document.getElementById('download-portable');
     const note = document.getElementById('download-note');
     const ua = navigator.userAgent;
     const os = /Windows/i.test(ua) ? 'windows' : (/Linux/i.test(ua) && !/Android/i.test(ua)) ? 'linux' : null;
     if (!os) { note.textContent = 'For Windows and Linux.'; return; }
+    if (os === 'windows') {
+      btn.textContent = 'Download installer';
+      portable.hidden = false;
+    }
     try {
       const r = await fetch('https://api.github.com/repos/Aquatakat/hbht/releases/latest');
       if (!r.ok) return;
       const rel = await r.json();
-      const want = os === 'windows' ? /-windows\.msi$/ : /-linux-x86_64\.tar\.gz$/;
-      const asset = rel.assets.find(a => want.test(a.name));
-      if (!asset) return;
       const name = rel.name || rel.tag_name;                    // e.g. "HBHT beta 4"
-      const version = name.replace(/^HBHT\s*/i, '');
-      btn.href = asset.browser_download_url;
-      btn.textContent = `Download ${version} for ${os === 'windows' ? 'Windows' : 'Linux'}`;
-      const mb = (asset.size / 1048576).toFixed(0);
-      note.textContent = os === 'windows' ? `Installer, ${mb} MB. A portable zip and Linux are under all downloads.`
-                                          : `Tarball, ${mb} MB.`;
-    } catch { /* keep the link to the releases page */ }
+      const find = end => rel.assets.find(a => a.name.endsWith(end));
+      const mb = asset => `${(asset.size / 1048576).toFixed(0)} MB`;
+      if (os === 'windows') {
+        const msi = find('-windows.msi'), zip = find('-windows-portable.zip');
+        if (!msi || !zip) return;
+        btn.href = msi.browser_download_url;
+        portable.href = zip.browser_download_url;
+        note.textContent = `${name} for Windows: a ${mb(msi)} installer, or a ${mb(zip)} zip that keeps everything in one folder. Linux is under all downloads.`;
+      } else {
+        const tar = find('-linux-x86_64.tar.gz');
+        if (!tar) return;
+        btn.href = tar.browser_download_url;
+        btn.textContent = `Download ${name.replace(/^HBHT\s*/i, '')} for Linux`;
+        note.textContent = `Tarball, ${mb(tar)}.`;
+      }
+    } catch { /* keep the links to the releases page */ }
   })();
 
   // Loops play while they're on screen, and not at all for visitors who ask for reduced motion.
