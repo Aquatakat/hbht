@@ -160,7 +160,7 @@ public sealed class CutSceneActor
     private HeadStand? Stand => Rig?.Stand(_posed.State, _posed.Clock);
 
     /// <summary>Where whoever looks at it looks: its eyes, as its animation has them.</summary>
-    internal Vector3 Face => Stand is { } stand ? Vector3.Transform(stand.Eyes, Placed) : Head;
+    internal Vector3 Face => (_posed.State < 0 ? Rig?.AtFirst : Stand) is { } stand ? Vector3.Transform(stand.Eyes, Placed) : Head;
 
     /// <summary>Where its scene is drawn: its size, the way it faces, and its feet.</summary>
     private Matrix4x4 Placed => Matrix4x4.CreateScale(Body.Scale) * Matrix4x4.CreateRotationY(MathF.Atan2(Body.Heading.X, Body.Heading.Y))

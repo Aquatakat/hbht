@@ -15,8 +15,8 @@ public static partial class OpWords
     private static readonly FrozenDictionary<string, (string Name, string Goes)> Ops = new Dictionary<string, (string, string)>
     {
         ["camera.cutTo"] = ("Cut the camera to", "[ mark {mark}][ {entity}'s eyes]"),
-        ["camera.lookAt"] = ("Look the camera at", "[ mark {mark}][ {entity}][ and {and}]"),
-        ["camera.turnTo"] = ("Turn the camera to", "[ mark {mark}][ {entity}][ and {and}][, over {ticks} ticks]"),
+        ["camera.lookAt"] = ("Look the camera at", "[ mark {mark}][ {entity}][ and {and}][, {face}]"),
+        ["camera.turnTo"] = ("Turn the camera to", "[ mark {mark}][ {entity}][ and {and}][, {face}][, over {ticks} ticks]"),
         ["camera.moveTo"] = ("Move the camera to", "[ mark {mark}][ {entity}'s eyes][, over {ticks} ticks]"),
         ["camera.follow"] = ("Follow with the camera", "[: {entity}]"),
         ["camera.goRound"] = ("Take the camera round", "[ mark {mark}][ {entity}][ and {and}][, by {degrees}°][, over {ticks} ticks]"),

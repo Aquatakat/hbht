@@ -258,6 +258,9 @@ public partial record ScriptOp
         /// <summary>A second actor, for the middle of the two. In a cut-scene alone. Where it's a place that no one has, it's the first by themself.</summary>
         [RefersTo(RecordTypes.Entity, RecordTypes.Who)]
         public RecordId? And { get; init; }
+
+        /// <summary>At the actor's face as their animation has it just then, rather than at the height their body is said to have, which is over the head of one who stoops. In a cut-scene alone.</summary>
+        public bool Face { get; init; }
     }
 
     /// <summary>The camera turns at once to look at the mark or the actor (6 and 7).</summary>
@@ -951,7 +954,7 @@ public partial record ScriptOp
         protected override OpUse Places() => OpUse.Trigger;
     }
 
-    /// <summary>The credits roll; the ending's can't be skipped, end with "The End", and end the game. Takes over.</summary>
+    /// <summary>The credits roll; the ending's end with "The End", and end the game. Takes over.</summary>
     /// <param name="Final">They're the ending's.</param>
     public sealed record CreditsRoll(bool Final = false) : ScriptOp
     {

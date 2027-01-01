@@ -142,6 +142,9 @@ public sealed class HeadRig
         Vector3 Eye(int which) => which < _eyes.Length ? At(_eyes[which], state, clock).Translation : default;
     }
 
+    /// <summary>How it stands as it comes in, before anything has posed it.</summary>
+    public HeadStand? AtFirst => Stand(_actor.InitialState, 1);
+
     /// <summary>The way for it to look at a place in its scene's space, as far as it goes. The tilt is as the animation has it.</summary>
     public HeadTurn Toward(HeadStand stand, Vector3 place)
     {

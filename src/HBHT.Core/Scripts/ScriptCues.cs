@@ -45,7 +45,8 @@ public enum CameraShot
 /// <param name="Ticks">How long the move takes: 1 for cuts, otherwise the op's or the latest <see cref="ScriptOp.CameraTime"/>.</param>
 /// <param name="Steady">A turn at a steady speed rather than eased.</param>
 /// <param name="And">Another actor, for a turn or a look at the middle of the two.</param>
-public sealed record CameraCue(CameraShot Shot, int? Mark, RecordId? Actor, int Ticks, bool Steady = false, RecordId? And = null) : ScriptCue;
+/// <param name="Face">A turn or a look at their faces as their animations have them (<see cref="ScriptOp.CameraAim.Face"/>).</param>
+public sealed record CameraCue(CameraShot Shot, int? Mark, RecordId? Actor, int Ticks, bool Steady = false, RecordId? And = null, bool Face = false) : ScriptCue;
 
 /// <summary>The camera goes round a mark of the stage, an actor, or the middle of two (<see cref="ScriptOp.CameraGoRound"/>).</summary>
 public sealed record GoRoundCue(int? Mark, RecordId? Actor, RecordId? And, float Degrees, int Ticks, float? Distance, float? Height, bool Steady, bool Loops) : ScriptCue;

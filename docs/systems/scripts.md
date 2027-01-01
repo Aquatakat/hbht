@@ -25,8 +25,8 @@ The set of ops is the `JsonDerivedType` list on `ScriptOp` (`ScriptOps.cs`), wit
 | Op | Parameters | Where | 1.0's command |
 | --- | --- | --- | --- |
 | `camera.cutTo` | `mark` or `entity` | setup | 4 CameraCutTo, 5 CameraCutToActor (a point of view: hides the actor) |
-| `camera.lookAt` | `mark` or `entity` (`and`?) | setup | 6 CameraOn, 7 CameraOnActor |
-| `camera.turnTo` | `mark` or `entity` (`and`?), `ticks`?, `steady`? | setup | 10 CameraPanTo and 9 CameraAngleToActor (eased); 8 CameraAngleTo and 11 CameraPanToActor (`steady`) |
+| `camera.lookAt` | `mark` or `entity` (`and`?, `face`?) | setup | 6 CameraOn, 7 CameraOnActor |
+| `camera.turnTo` | `mark` or `entity` (`and`?, `face`?), `ticks`?, `steady`? | setup | 10 CameraPanTo and 9 CameraAngleToActor (eased); 8 CameraAngleTo and 11 CameraPanToActor (`steady`) |
 | `camera.moveTo` | `mark` or `entity`, `ticks`? | setup | 12 CameraSineTo, 13 CameraSineToActor |
 | `camera.follow` | `entity` | setup | 14 CameraTrackOn (the speaker; no base script uses it) |
 | `camera.goRound` | `mark` or `entity` (`and`?), `degrees`, `ticks`?, `distance`?, `height`?, `steady`?, `loops`? | setup | none: [the port's](#going-round) |
@@ -241,6 +241,10 @@ A mistake ends in a message, never a hang. A track's fault ends that track alone
 - **It goes through what's in its way**, as every scripted move does.
 
 `and` is a second person for `camera.lookAt` and `camera.turnTo` too. Where one of the two is a [place](#places-in-the-party) no one has, it's the other alone.
+
+### At a face
+
+1.0 aims at an actor by the height their record gives their body, a little under its top, which is right for most who stand up straight. Cradawgh stoops, and it's well over his head. With `face`, `camera.lookAt` and `camera.turnTo` aim at where their eyes are as their animation has them (`CutSceneActor.Face`, which `actor.look` goes by too), and with `and` at the middle of the two faces. It's taken as the line is come to, so the camera doesn't bob with them. Someone with no head that can be told is aimed at by their height. It's for cut-scenes, as `and` is, and nothing of the base has it.
 
 ## Its boundary
 

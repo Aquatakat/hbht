@@ -897,10 +897,10 @@ public sealed class ScriptRunner
                     _host.Cue(new CameraCue(CameraShot.CutTo, Mark(cut.Mark), cut.Entity, 1));
                     break;
                 case ScriptOp.CameraLookAt look:
-                    _host.Cue(new CameraCue(CameraShot.LookAt, Mark(look.Mark), look.Entity, 1, And: look.And));
+                    _host.Cue(new CameraCue(CameraShot.LookAt, Mark(look.Mark), look.Entity, 1, And: look.And, Face: look.Face));
                     break;
                 case ScriptOp.CameraTurnTo turn:
-                    _host.Cue(new CameraCue(CameraShot.TurnTo, Mark(turn.Mark), turn.Entity, turn.Ticks ?? _cameraTime, turn.Steady, turn.And));
+                    _host.Cue(new CameraCue(CameraShot.TurnTo, Mark(turn.Mark), turn.Entity, turn.Ticks ?? _cameraTime, turn.Steady, turn.And, turn.Face));
                     break;
                 case ScriptOp.CameraMoveTo move:
                     _host.Cue(new CameraCue(CameraShot.MoveTo, Mark(move.Mark), move.Entity, move.Ticks ?? _cameraTime));

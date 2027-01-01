@@ -100,6 +100,7 @@ public sealed class ScriptTrackRecordTests : IDisposable
     [InlineData("""{ "op": "actor.look", "entity": "hbht:who/leader", "tilt": 3, "eyesOnly": true }""", "Eyes don't tilt")]
     [InlineData("""{ "op": "actor.express", "entity": "hbht:who/leader", "expression": "hbht:expression/smile", "strength": 1.5 }""", "from 0 to 1")]
     [InlineData("""{ "op": "actor.express", "entity": "hbht:who/leader", "ticks": -1 }""", "0 ticks or more")]
+    [InlineData("""{ "op": "camera.lookAt", "mark": 3, "face": true }""", "needs an entity")]
     public void AnOpThatDoesntSayEnoughIsRefused(string op, string says) =>
         Assert.Contains(Problems(Script($"{Line("0", "Hi.", op, End)}, {Line("5", effect: Wait)}"), Script(Line("0", "Hm.", effect: End), "Conversation", "talk")),
             p => p.StartsWith("scene nodes[0].setup[0]", StringComparison.Ordinal) && p.Contains(says, StringComparison.Ordinal));

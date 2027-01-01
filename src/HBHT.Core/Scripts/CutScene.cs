@@ -548,7 +548,11 @@ public sealed class CutScene
         body.SnapNextFace = true;
         body.GiveUpTicks = GiveUpTicks;
         body.Bounds = Stage.Bounds;
-        _actors.Add(new CutSceneActor(entity, look, body) { Number = _actors.Count });
+        var actor = new CutSceneActor(entity, look, body) { Number = _actors.Count };
+        // Told now, so that how they stand is known by the time a shot is of their face.
+        if (Runner.Script.Nodes.Any(n => n.Setup?.Any(o => o is ScriptOp.CameraAim { Face: true }) == true))
+            actor.RigIn(_game.Plugins);
+        _actors.Add(actor);
     }
 
     /// <summary>
@@ -586,12 +590,20 @@ public sealed class CutScene
                 return;
             if (cue.Shot == CameraShot.CutTo)
                 subject.Hidden = true;
-            focus = cue.Shot == CameraShot.Follow ? subject.Body.Sphere.Position : subject.Eyes;
+            focus = cue.Shot == CameraShot.Follow ? subject.Body.Sphere.Position : FocusOf(subject);
             if (cue.And is { } and && Speaker(and, $"have the camera ({cue.Shot})") is { } other)
-                focus = (focus + other.Eyes) / 2;
+                focus = (focus + FocusOf(other)) / 2;
         }
         if (!Cameras.Start(flags, point, focus, cue.Ticks, cue.Track))
             Problem($"starts an eighth camera move, where the original crashes (\"No Free Cameras!\").");
+
+        Vector3 FocusOf(CutSceneActor actor)
+        {
+            if (!cue.Face)
+                return actor.Eyes;
+            actor.RigIn(_game.Plugins);
+            return actor.Face;
+        }
     }
 
     /// <summary>

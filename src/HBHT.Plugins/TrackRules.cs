@@ -42,6 +42,8 @@ internal static class TrackRules
                 yield return $"Only a cut-scene has side tracks: a {RecordRules.Named(script.Mode)} plays with the world going on round it and has no stage. One that a cut-scene runs is played over the cut-scene's tracks.";
             else if (op is ScriptOp.CameraGoRound or ScriptOp.CameraAim { And: not null })
                 yield return $"Only a cut-scene's camera can {(op is ScriptOp.CameraGoRound ? "go round something" : "be aimed at two")}: a {RecordRules.Named(script.Mode)}'s is the game's own.";
+            else if (op is ScriptOp.CameraAim { Face: true })
+                yield return $"Only a cut-scene's camera can be aimed at a face: a {RecordRules.Named(script.Mode)}'s is the game's own.";
             else if (op is ScriptOp.ActorFade)
                 yield return $"Only a cut-scene can fade someone: a {RecordRules.Named(script.Mode)} brings no one in, and whoever's about is the world's.";
             else if (op is ScriptOp.ActorLook)
@@ -62,6 +64,9 @@ internal static class TrackRules
                 break;
             case ScriptOp.CameraAim { And: not null, Entity: null }:
                 yield return "It's the middle of two actors that the camera can be aimed at, so with an and it needs an entity.";
+                break;
+            case ScriptOp.CameraAim { Face: true, Entity: null }:
+                yield return "It's an actor's face that the camera can be aimed at, so with a face it needs an entity.";
                 break;
             case ScriptOp.ActorFade { Ticks: < 0 }:
                 yield return "A fade takes 0 ticks or more.";
