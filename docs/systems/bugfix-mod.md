@@ -121,6 +121,37 @@ In `talks.json`, with what shows each in a comment. `FixesTalksTests` plays them
 - **The journal** has the voyage begin (297) as the ship sails, where it had the storm (302), which the landing still adds, and has Cradawgh's Isle reached (309) as the ship anchors there.
 - **Only the book about Yorwood** counts as having read of the raid. Closing the one on the Jundar wars did too.
 
+### Companions
+
+Who joins, who's there and what's said of them, in `companions.json`.
+
+**Who joins**
+
+- **Abrecan** (`0x03A9`), asked to come and then told that Gabrion is to be said goodbye to first, agreed, didn't join, and had the goodbye marked as said. He joins, and the goodbye is still to be had.
+- **Sholeh** (`0x04C4`) at Ugarit's inn said she'd join and didn't, once she had given advice. She joins. And she's no longer in the desert while she's in the party (5432).
+- **Becan without Abrecan**, under Shamsuk's Tower. A tripwire (`12/G17/2`) stands in for the scene by Oisin's portal (`0x0493`) in a party that can't have it, but did nothing with Becan there, and the scene wants Abrecan too. So the way on to Oriana's never opened. The tripwire goes off unless both are there.
+
+**Who's there**
+
+- **Brenna outside the castle** (`0x03AD`) has a half for when she's in the party already, with her axe and armor, and its gate wanted her not to be. It plays for that too, until Erromon has been entered. The Brenna who stands there keeps the original's gate.
+- **Gabrion's goodbye** (5366) wanted his first talk to have been had, which goes once the party is gathered, so gathering it first left the kitchen empty. It only wants the party gathered.
+- **The first scene with Lugash** (`0x04D1`) went round its tests of who's there, and brought on Dougal, Sholeh, Baird and Donovan whoever was. Each is tested for.
+- **The Shadow** went from everywhere after Zaratas as Alaron took its hand (5248), though the fight can be fled. It waits until they've merged.
+- **Farris and the Staff.** The scene where it's destroyed (`0x04E3`) wanted him in the party, which he has always left by then. It goes by his having kept the Staff (462) and by Alaron having Lodin's Sword (548), which he holds in it. After it, none of the scenes where Farris has the Staff plays (5143, 5146, 5170, 5181, 5182, 5186).
+- **A dead Farris** isn't in those either, where 5143, 5181 and 5186 didn't ask. The scenes in Oisin on the way to Shamsuk don't ask still, as the story goes through them. He's on Port Saiid's dock only until he's met in the tower.
+- **The scenes by Oisin's portal** that speak of the tower as done (5139, 5140, 5141) went by having walked up to it. They go by having been through it (2133), as the scene they lead to does.
+- **Godric and Rheda's camp** before Talewok (5061) doesn't come once Talewok has been entered.
+
+**What's said**
+
+- **Scenes that were cut short** go on: everyone answers before the dragon, where Sholeh's vow ended it (`0x04E9`), and Becan tells of Lonely Mountain at the camp (`0x049C`).
+- **Lines that went to the wrong one**: Alaron's hard words to Yeraza are said without Brenna too (`0x04ED`), his yes to Niesen is taken as one with Brenna and Rheda there (`0x045A`), and Amann asks who he is before he answers it (`0x0426`).
+- **A dead Rheda.** Niesen in Talewok is told that she died, and then has no message for her (`0x0401`, with two lines of the mod's). By the bog, Alaron doesn't say that she's at work on the cure (`0x0460`). Where she's alive but not there, both are as they were.
+- **Sholeh is quoted** in the plans for the Barrow only once she has been talked to (`0x04C3`).
+- **The journal's Dougal** died for the Horn however he died. That entry (70) goes by the scene at Yeraza's door too (581), which is only played with him there.
+- **Where they'll wait.** Arturo says the bridge near Port Saiid until Terminor is reached, in the words that Godric's scene had for it. Godric, left behind by Niesen's scene, is told to wait in Talewok, where he does. Both are in the scripts that [ask for room](#making-room-in-a-full-party).
+- **Godric in Port Saiid** (`0x041D`) has a menu that only a Godric in the party came to, and he's never that there. He comes to it after his poem, past the lines about the party's journey. Two of its choices ended the talk, and go on to the sailors instead, as he always spoke of them.
+
 ### Words
 
 - Sense Aura's "Total Hitpoints" is "Total Hit Points", as everywhere else ([combat-actions](combat-actions.md#spells-potions-and-skills-in-a-turn)).

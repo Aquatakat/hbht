@@ -1,0 +1,351 @@
+[
+  {
+    // Brenna comes after Alaron outside the castle, and the scene has a half for when she's with him already, with her axe and armor. Its gate wants her not to be. It opens for that half too,
+    // on the first way out, before Erromon. The Brenna who stands there keeps the old gate, so there's never a second one.
+    "fix": "Brenna's scene outside the castle plays when she's in the party",
+    "finds": {
+      "aidyn:flag/5359": { "formula": { "operation": "Mask", "operand": 1, "inputs": ["aidyn:flag/5004", "aidyn:flag/92", "aidyn:flag/93"] } },
+      "aidyn:chunk/0/M06": { "objects": [{ "index": 4, "plays": "aidyn:script/0x03AD", "enabled": { "flag": "aidyn:flag/5359" } }] },
+      "aidyn:script/0x03AD": { "done": "aidyn:flag/93", "nodes": [{ "index": 4, "condition": { "op": "check.flag", "flag": "aidyn:flag/92" }, "links": [47, 5] }] }
+    },
+    "records": [
+      {
+        "id": "fixes:flag/brenna_came_along",
+        "label": "Brenna is in the party and alive, hasn't talked outside Gwernia, and it's before Erromon",
+        "formula": { "kind": "Logic", "operation": "Mask", "operand": 1, "inputs": ["aidyn:flag/92", "aidyn:flag/93", "aidyn:flag/613", "aidyn:flag/122"] }
+      },
+      {
+        "id": "fixes:flag/brenna_outside_gwernia",
+        "label": "Brenna has something to say outside Gwernia, whether or not she's in the party",
+        "formula": { "kind": "Logic", "operation": "Or", "operand": 0, "inputs": ["aidyn:flag/5359", "fixes:flag/brenna_came_along"] }
+      },
+      { "patch": "aidyn:chunk/0/M06", "objects": [{ "index": 4, "enabled": { "flag": "fixes:flag/brenna_outside_gwernia" } }] }
+    ]
+  },
+  {
+    // Gabrion's goodbye wanted his first talk to have been had, and that one goes once the party is gathered. Gather it first, and there was no Gabrion at all.
+    "fix": "Gabrion says goodbye to a party gathered before he was seen",
+    "finds": { "aidyn:flag/5366": { "formula": { "operation": "Mask", "operand": 3, "inputs": ["aidyn:flag/5004", "aidyn:flag/32", "aidyn:flag/98", "aidyn:flag/122"] } } },
+    "records": [
+      {
+        "patch": "aidyn:flag/5366",
+        "label": "At least two of Abrecan, Godric and Rheda are in the party, before the last look at Gwernia",
+        "formula": { "operand": 1, "inputs": ["aidyn:flag/5004", "aidyn:flag/98", "aidyn:flag/122"] }
+      }
+    ]
+  },
+  {
+    // Abrecan agrees to come, and is told that Gabrion is to be said goodbye to first. That marked the goodbye as said, and didn't have Abrecan join. He joins, as at the other answers.
+    "fix": "Abrecan joins when Alaron means to see Gabrion first",
+    "finds": {
+      "aidyn:script/0x03A9": {
+        "nodes": [
+          { "index": 36, "effect": { "op": "flag.set", "flag": "aidyn:flag/89" } },
+          { "index": 40, "effect": { "op": "flag.set", "flag": "aidyn:flag/83" }, "links": [41] }
+        ]
+      }
+    },
+    "records": [
+      { "patch": "aidyn:script/0x03A9", "nodes": [{ "index": 40, "effect": { "op": "party.addMember", "flag": null, "entity": "aidyn:entity/0x023E" }, "links": [36] }] }
+    ]
+  },
+  {
+    // Once Sholeh has given advice at Ugarit's inn, she says she'll join, is thanked for it, and doesn't. She joins.
+    "fix": "Sholeh joins at Ugarit after her advice",
+    "finds": {
+      "aidyn:script/0x04C4": {
+        "nodes": [
+          { "index": 12, "effect": { "op": "script.end" }, "links": null },
+          { "index": 37, "effect": { "op": "flag.set", "flag": "aidyn:flag/523" } }
+        ]
+      }
+    },
+    "records": [
+      { "patch": "aidyn:script/0x04C4", "nodes": [{ "index": 12, "effect": { "op": "party.addMember", "entity": "aidyn:entity/0x024D" }, "links": [37] }] }
+    ]
+  },
+  {
+    // Sholeh stood in the desert again, with an offer to join, while she was in the party.
+    "fix": "Sholeh isn't in the desert and the party at once",
+    "finds": { "aidyn:flag/5432": { "formula": { "operation": "Mask", "operand": 1, "inputs": ["aidyn:flag/490", "aidyn:flag/622", "aidyn:flag/492"] } } },
+    "records": [
+      {
+        "patch": "aidyn:flag/5432",
+        "label": "Defeated Sholeh in the desert, and she's neither dead, in the party nor arrived in Ugarit",
+        "formula": { "inputs": ["aidyn:flag/490", "aidyn:flag/622", "aidyn:flag/492", "aidyn:flag/523"] }
+      }
+    ]
+  },
+  {
+    // Alaron quotes her in the plans for the Barrow, whether or not they've ever spoken. He does once they have.
+    "fix": "Alaron quotes Sholeh only once he knows her",
+    "finds": {
+      "aidyn:script/0x04C3": { "nodes": [{ "index": 79, "links": [80] }, { "index": 80, "text": { "$has": "Sholeh" }, "links": [81] }, { "index": 81, "effect": { "op": "flag.set", "flag": "aidyn:flag/520" } }] }
+    },
+    "records": [
+      {
+        "id": "fixes:flag/knows_sholeh",
+        "label": "Talked to Sholeh, in the desert or in Ugarit",
+        "formula": { "kind": "Logic", "operation": "Or", "operand": 0, "inputs": ["aidyn:flag/491", "aidyn:flag/522", "aidyn:flag/523"] }
+      },
+      {
+        "patch": "aidyn:script/0x04C3",
+        "nodes": [
+          { "index": 79, "links": ["fixes:knows_her"] },
+          { "index": "fixes:knows_her", "kind": "If", "condition": { "op": "check.flag", "flag": "fixes:flag/knows_sholeh" }, "links": [80, 81] }
+        ]
+      }
+    ]
+  },
+  {
+    // On the way to the dragon, Sholeh's vow ended the scene, so no one else said a word. It goes on to them.
+    "fix": "Everyone speaks before the dragon",
+    "finds": { "aidyn:script/0x04E9": { "nodes": [{ "index": 51, "effect": { "op": "script.end" }, "links": [52] }] } },
+    "records": [{ "patch": "aidyn:script/0x04E9", "nodes": [{ "index": 51, "effect": null }] }]
+  },
+  {
+    // The first scene with Lugash went round its tests of who's there, and brought on Dougal, Sholeh, Baird and Donovan whoever was. Each is tested for.
+    "fix": "Only those who are there face Lugash",
+    "finds": {
+      "aidyn:script/0x04D1": {
+        "nodes": [
+          { "index": 5, "links": [8] }, { "index": 6, "links": [8] }, { "index": 7, "condition": { "op": "check.member", "entity": "aidyn:entity/0x0247" }, "links": [8, 10] },
+          { "index": 9, "links": [12] }, { "index": 10, "links": [12] }, { "index": 11, "condition": { "op": "check.member", "entity": "aidyn:entity/0x024D" }, "links": [12, 14] },
+          { "index": 13, "links": [16] }, { "index": 14, "links": [16] }, { "index": 15, "condition": { "op": "check.member", "entity": "aidyn:entity/0x0241" }, "links": [16, 18] },
+          { "index": 17, "links": [20] }, { "index": 18, "links": [20] }, { "index": 19, "condition": { "op": "check.member", "entity": "aidyn:entity/0x0246" }, "links": [20, 22] }
+        ]
+      }
+    },
+    "records": [
+      {
+        "patch": "aidyn:script/0x04D1",
+        "nodes": [
+          { "index": 5, "links": [7] }, { "index": 6, "links": [7] }, { "index": 9, "links": [11] }, { "index": 10, "links": [11] },
+          { "index": 13, "links": [15] }, { "index": 14, "links": [15] }, { "index": 17, "links": [19] }, { "index": 18, "links": [19] }
+        ]
+      }
+    ]
+  },
+  {
+    // To take the Shadow's hand was enough for every Shadow there to go for good, though the fight can be fled. They go once it has merged with him.
+    "fix": "The Shadow waits until the merge is done",
+    "finds": { "aidyn:flag/5248": { "formula": { "operation": "Mask", "operand": 2, "inputs": ["aidyn:flag/563", "aidyn:flag/560", "aidyn:flag/566"] } } },
+    "records": [{ "patch": "aidyn:flag/5248", "formula": { "operand": 1, "inputs": ["aidyn:flag/560", "aidyn:flag/566"] } }]
+  },
+  {
+    // Without Brenna the scene at the seal left out Alaron's hard words with her lines, and Yeraza answered what he hadn't said. It leaves out hers and the one that answers her.
+    "fix": "Yeraza is threatened before she answers it",
+    "finds": { "aidyn:script/0x04ED": { "nodes": [{ "index": 12, "condition": { "op": "check.member", "entity": "aidyn:entity/0x0243" }, "links": [13, 23] }, { "index": 20, "links": [21] }, { "index": 22, "links": [23] }] } },
+    "records": [{ "patch": "aidyn:script/0x04ED", "nodes": [{ "index": 12, "links": [13, 20] }] }]
+  },
+  {
+    // At the camp with Godric and Becan, the question about Becan's old battle ended the scene before he could tell of it. It goes on.
+    "fix": "Becan tells of Lonely Mountain",
+    "finds": { "aidyn:script/0x049C": { "nodes": [{ "index": 82, "effect": { "op": "script.end" }, "links": [83] }] } },
+    "records": [{ "patch": "aidyn:script/0x049C", "nodes": [{ "index": 82, "effect": null }] }]
+  },
+  {
+    // With Brenna and Rheda there, Alaron's yes to Niesen led nowhere, and the talk went back to her question. It goes on as his other answers do.
+    "fix": "Niesen hears Alaron's answer",
+    "finds": { "aidyn:script/0x045A": { "nodes": [{ "index": 106, "links": [126] }, { "index": 124, "links": null }] } },
+    "records": [{ "patch": "aidyn:script/0x045A", "nodes": [{ "index": 124, "links": [126] }] }]
+  },
+  {
+    // The journal said that Dougal had died for the Horn however he died. The scene at Yeraza's door, which is done only if he was there to try for it, is asked for as well.
+    "fix": "The journal has Dougal die for the Horn only if he did",
+    "finds": {
+      "aidyn:flag/582": { "journal": "aidyn:journal/70" },
+      "aidyn:flag/5194": { "formula": { "operation": "Mask", "operand": 2, "inputs": ["aidyn:flag/581", "aidyn:flag/574", "aidyn:flag/582", "aidyn:flag/695"] } },
+      "aidyn:script/0x04EF": { "done": "aidyn:flag/581", "nodes": [{ "index": 65, "effect": { "op": "flag.set", "flag": "aidyn:flag/582" } }] }
+    },
+    "records": [
+      { "patch": "aidyn:flag/582", "journal": null },
+      {
+        "id": "fixes:flag/dougal_died_for_the_horn",
+        "label": "Dougal died trying to steal the Horn",
+        "formula": { "kind": "Logic", "operation": "And", "operand": 0, "inputs": ["aidyn:flag/581", "aidyn:flag/582"] },
+        "journal": "aidyn:journal/70"
+      }
+    ]
+  },
+  {
+    // In the storm, Alaron said he didn't know what the captain meant, and the captain hadn't asked. His question was on a way through the scene that the voyage can't take.
+    "fix": "Amann asks who Alaron is",
+    "finds": { "aidyn:script/0x0426": { "nodes": [{ "index": 122, "links": [125] }, { "index": 123, "links": [125] }, { "index": 124, "links": [125] }] } },
+    "records": [{ "patch": "aidyn:script/0x0426", "nodes": [{ "index": 122, "links": [124] }, { "index": 123, "links": [124] }] }]
+  },
+  {
+    // Godric and Rheda plan their first visit to the Wizard's School by the fire, which could still come once Talewok had been seen.
+    "fix": "Godric and Rheda look forward to Talewok before it, not after",
+    "finds": { "aidyn:flag/5061": { "formula": { "operation": "Mask", "operand": 35, "inputs": ["aidyn:flag/91", "aidyn:flag/90", "aidyn:flag/617", "aidyn:flag/616", "aidyn:flag/199", "aidyn:flag/194", "aidyn:flag/687"] } } },
+    "records": [
+      {
+        "patch": "aidyn:flag/5061",
+        "label": "Godric and Rheda are in the party, not yet camped together or been to Talewok",
+        "formula": { "inputs": ["aidyn:flag/91", "aidyn:flag/90", "aidyn:flag/617", "aidyn:flag/616", "aidyn:flag/199", "aidyn:flag/194", "aidyn:flag/687", "aidyn:flag/204"] }
+      }
+    ]
+  },
+  {
+    // In Talewok Niesen asks after Rheda, and was told that she's with the party though she was dead, as the dead keep the flag for having joined. Alaron says what happened, and the two places
+    // after it that speak of her as alive are gone round: what he'd say of her search for a cure, and a message to her.
+    "fix": "Niesen is told that Rheda is dead",
+    "finds": {
+      "aidyn:script/0x0401": {
+        "nodes": [
+          { "index": 5, "links": [6] }, { "index": 6, "condition": { "op": "check.flag", "flag": "aidyn:flag/91" }, "links": [44, 7] }, { "index": 9, "links": [10] },
+          { "index": 10, "kind": "Menu", "links": [11, 16, 31] }, { "index": 16, "text": { "$has": "Rheda" } }, { "index": 39, "links": [40] }, { "index": 40, "links": [41] }
+        ]
+      }
+    },
+    "records": [
+      {
+        "patch": "aidyn:script/0x0401",
+        "nodes": [
+          { "index": 5, "links": ["fixes:rheda_died"] },
+          { "index": "fixes:rheda_died", "kind": "If", "condition": { "op": "check.flag", "flag": "aidyn:flag/617" }, "links": ["fixes:tells", 6] },
+          { "index": "fixes:tells", "kind": "Line", "speaker": "aidyn:entity/0x023F", "text": "She was with my group. She died on the road.", "links": ["fixes:hears"] },
+          { "index": "fixes:hears", "kind": "Line", "speaker": "aidyn:entity/0x024A", "text": "Then my word comes too late. She was a friend. My name is Niesen...", "links": [9] },
+          { "index": 9, "links": ["fixes:cure"] },
+          { "index": "fixes:cure", "kind": "If", "condition": { "op": "check.flag", "flag": "aidyn:flag/617" }, "links": ["fixes:curse", 10] },
+          { "$node": "aidyn:script/0x0401/10", "index": "fixes:curse", "links": [11, 31] },
+          { "index": 39, "links": ["fixes:message"] },
+          { "index": "fixes:message", "kind": "If", "condition": { "op": "check.flag", "flag": "aidyn:flag/617" }, "links": ["fixes:leaves", 40] },
+          { "$node": "aidyn:script/0x0401/40", "index": "fixes:leaves", "text": { "$text": "aidyn:script/0x0401/40", "$swap": [["If you see Rheda, tell her I", "I"]] } }
+        ]
+      }
+    ]
+  },
+  {
+    // By the bog Alaron tells Niesen that Rheda is working on a cure, even if she's dead. Then he doesn't, and Niesen goes on by herself. One who's alive may be at it wherever she is.
+    "fix": "A dead Rheda isn't working on the cure",
+    "finds": { "aidyn:script/0x0460": { "nodes": [{ "index": 23, "links": [24] }, { "index": 24, "text": { "$has": "Rheda" }, "links": [25] }, { "index": 25, "links": null }] } },
+    "records": [
+      {
+        "patch": "aidyn:script/0x0460",
+        "nodes": [
+          { "index": 23, "links": ["fixes:rheda_died"] },
+          { "index": "fixes:rheda_died", "kind": "If", "condition": { "op": "check.flag", "flag": "aidyn:flag/617" }, "links": ["fixes:dying", 24] },
+          { "$node": "aidyn:script/0x0460/25", "index": "fixes:dying", "text": { "$text": "aidyn:script/0x0460/25", "$swap": [["Without much success. ", ""]] } }
+        ]
+      }
+    ]
+  },
+  {
+    // The party goes on to Oriana's house by a teleporter that three scenes, or a tripwire under the tower for each that the party can't have, have to open. Becan's scene wants Abrecan too, and
+    // its tripwire did nothing with Becan there, so with him and no Abrecan it never opened. The tripwire goes off unless both are there.
+    "fix": "Becan without Abrecan is enough to go on from the tower",
+    "finds": {
+      "aidyn:flag/5141": { "formula": { "inputs": ["aidyn:flag/453", "aidyn:flag/438", "aidyn:flag/458", "aidyn:flag/375", "aidyn:flag/618", "aidyn:flag/697", "aidyn:flag/89", "aidyn:flag/615", "aidyn:flag/685"] } },
+      "aidyn:chunk/12/G17": { "objects": [{ "index": 2, "enabled": { "flag": "aidyn:flag/5519", "inverted": true }, "does": { "type": "setFlag", "flag": "aidyn:flag/453" } }] }
+    },
+    "records": [
+      {
+        "id": "fixes:flag/becan_and_abrecan",
+        "label": "Becan and Abrecan are both in the party, alive and not left",
+        "formula": {
+          "kind": "Logic", "operation": "Mask", "operand": 9,
+          "inputs": ["aidyn:flag/375", "aidyn:flag/618", "aidyn:flag/697", "aidyn:flag/89", "aidyn:flag/615", "aidyn:flag/685"]
+        }
+      },
+      { "patch": "aidyn:chunk/12/G17", "objects": [{ "index": 2, "enabled": { "flag": "fixes:flag/becan_and_abrecan" } }] }
+    ]
+  },
+  {
+    // The three scenes by Oisin's portal that speak of the tower as done went by having walked up to it. They go by having been through it, as the one they lead to does.
+    "fix": "The tower is spoken of once it has been gone through",
+    "finds": {
+      "aidyn:flag/5139": { "formula": { "operand": 2, "inputs": ["aidyn:flag/451", "aidyn:flag/438", "aidyn:flag/458"] } },
+      "aidyn:flag/5140": { "formula": { "operand": 10, "inputs": ["aidyn:flag/452", "aidyn:flag/438", "aidyn:flag/458", "aidyn:flag/91", "aidyn:flag/617", "aidyn:flag/687"] } },
+      "aidyn:flag/5141": { "formula": { "operand": 74, "inputs": ["aidyn:flag/453", "aidyn:flag/438", "aidyn:flag/458", "aidyn:flag/375", "aidyn:flag/618", "aidyn:flag/697", "aidyn:flag/89", "aidyn:flag/615", "aidyn:flag/685"] } },
+      "aidyn:flag/5142": { "formula": { "operand": 4, "inputs": ["aidyn:flag/457", "aidyn:flag/458", "aidyn:flag/2133"] } }
+    },
+    "records": [
+      {
+        "patch": "aidyn:flag/5139",
+        "label": "Went through Shamsuk's Tower, Shamsuk undefeated, Farris's warning not given",
+        "formula": { "inputs": ["aidyn:flag/451", "aidyn:flag/2133", "aidyn:flag/458"] }
+      },
+      {
+        "patch": "aidyn:flag/5140",
+        "label": "Went through Shamsuk's Tower with Rheda in the party, not yet hurried to Oriana's",
+        "formula": { "inputs": ["aidyn:flag/452", "aidyn:flag/2133", "aidyn:flag/458", "aidyn:flag/91", "aidyn:flag/617", "aidyn:flag/687"] }
+      },
+      {
+        "patch": "aidyn:flag/5141",
+        "label": "Went through Shamsuk's Tower with Becan and Abrecan in the party, Oriana's house unvisited",
+        "formula": { "inputs": ["aidyn:flag/453", "aidyn:flag/2133", "aidyn:flag/458", "aidyn:flag/375", "aidyn:flag/618", "aidyn:flag/697", "aidyn:flag/89", "aidyn:flag/615", "aidyn:flag/685"] }
+      }
+    ]
+  },
+  {
+    // The scene that destroys Farris's Staff wanted him in the party, which he has left by then. It goes by his having kept the Staff (462), and by Alaron having Lodin's Sword (548), which he
+    // holds in it. Every scene where Farris has the Staff is over once it's gone, and all of those outside Oisin want him alive.
+    "fix": "Farris is confronted, and the Staff destroyed",
+    "finds": {
+      "aidyn:flag/5187": { "formula": { "operation": "Mask", "operand": 2, "inputs": ["aidyn:flag/565", "aidyn:flag/455", "aidyn:flag/450"] } },
+      "aidyn:flag/5143": { "formula": { "operation": "Mask", "operand": 6, "inputs": ["aidyn:flag/461", "aidyn:flag/458", "aidyn:flag/460"] } },
+      "aidyn:flag/5146": { "formula": { "operation": "Mask", "operand": 4, "inputs": ["aidyn:flag/464", "aidyn:flag/450", "aidyn:flag/458"] } },
+      "aidyn:flag/5170": { "formula": { "operation": "Mask", "operand": 2, "inputs": ["aidyn:flag/526", "aidyn:flag/458", "aidyn:flag/450", "aidyn:flag/529", "aidyn:flag/530"] } },
+      "aidyn:flag/5181": { "formula": { "operation": "Mask", "operand": 1, "inputs": ["aidyn:flag/538", "aidyn:flag/559", "aidyn:flag/554"] } },
+      "aidyn:flag/5182": { "formula": { "operation": "Mask", "operand": 1, "inputs": ["aidyn:flag/554", "aidyn:flag/450", "aidyn:flag/559", "aidyn:flag/555"] } },
+      "aidyn:flag/5186": { "formula": { "operation": "Mask", "operand": 2, "inputs": ["aidyn:flag/564", "aidyn:flag/458"] } },
+      "aidyn:script/0x0496": { "done": "aidyn:flag/462" },
+      "aidyn:script/0x04E3": { "done": "aidyn:flag/565" }
+    },
+    "records": [
+      {
+        "patch": "aidyn:flag/5187",
+        "label": "Farris is alive with Shamsuk's Staff and Alaron has Lodin's Sword, not yet confronted",
+        "formula": { "operand": 10, "inputs": ["aidyn:flag/565", "aidyn:flag/462", "aidyn:flag/450", "aidyn:flag/548"] }
+      },
+      {
+        "patch": "aidyn:flag/5143",
+        "label": "Defeated Shamsuk and returned to his tower, Farris alive with the Staff and not yet asked in desert",
+        "formula": { "inputs": ["aidyn:flag/461", "aidyn:flag/458", "aidyn:flag/460", "aidyn:flag/450", "aidyn:flag/565"] }
+      },
+      { "patch": "aidyn:flag/5146", "formula": { "inputs": ["aidyn:flag/464", "aidyn:flag/450", "aidyn:flag/458", "aidyn:flag/565"] } },
+      { "patch": "aidyn:flag/5170", "formula": { "inputs": ["aidyn:flag/526", "aidyn:flag/458", "aidyn:flag/450", "aidyn:flag/529", "aidyn:flag/530", "aidyn:flag/565"] } },
+      {
+        "patch": "aidyn:flag/5181",
+        "label": "Talked to a frightened Jundar, not yet back at the gate or seen Farris, who's alive with the Staff",
+        "formula": { "inputs": ["aidyn:flag/538", "aidyn:flag/559", "aidyn:flag/554", "aidyn:flag/450", "aidyn:flag/565"] }
+      },
+      { "patch": "aidyn:flag/5182", "formula": { "inputs": ["aidyn:flag/554", "aidyn:flag/450", "aidyn:flag/559", "aidyn:flag/555", "aidyn:flag/565"] } },
+      {
+        "patch": "aidyn:flag/5186",
+        "label": "Defeated Shamsuk, Farris alive with the Staff and not yet scolded his zombies",
+        "formula": { "inputs": ["aidyn:flag/564", "aidyn:flag/458", "aidyn:flag/450", "aidyn:flag/565"] }
+      }
+    ]
+  },
+  {
+    // Farris stood on Port Saiid's dock for the rest of the game, in the party or dead. He's gone from there once he's met in the tower.
+    "fix": "Farris leaves the dock",
+    "finds": { "aidyn:chunk/0/C15": { "objects": [{ "index": 36, "entity": "aidyn:entity/0x0299", "enabled": { "flag": "aidyn:flag/266" } }] } },
+    "records": [
+      {
+        "id": "fixes:flag/farris_on_the_dock",
+        "label": "Met Farris on the Port Saiid dock, and not yet in Shamsuk's Tower",
+        "formula": { "kind": "Logic", "operation": "Mask", "operand": 1, "inputs": ["aidyn:flag/266", "aidyn:flag/449"] }
+      },
+      { "patch": "aidyn:chunk/0/C15", "objects": [{ "index": 36, "enabled": { "flag": "fixes:flag/farris_on_the_dock" } }] }
+    ]
+  },
+  {
+    // Godric's talk in Port Saiid has a menu for when he's in the party, and there he never is. He comes to it from his poem, past the lines about a journey made together. Two of its choices
+    // ended the talk, where everyone had heard of the sailors: they go on to that.
+    "fix": "Godric says more in Port Saiid",
+    "finds": {
+      "aidyn:script/0x041D": {
+        "nodes": [
+          { "index": 12, "links": [34] }, { "index": 16, "links": [17] }, { "index": 17, "kind": "Menu", "links": [18, 24, 31] },
+          { "index": 21, "links": [22] }, { "index": 28, "links": [29] }, { "index": 33, "links": [34] }
+        ]
+      }
+    },
+    "records": [
+      { "patch": "aidyn:script/0x041D", "nodes": [{ "index": 12, "links": [16] }, { "index": 21, "links": [34] }, { "index": 28, "links": [34] }] }
+    ]
+  }
+]

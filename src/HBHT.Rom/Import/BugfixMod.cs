@@ -139,7 +139,8 @@ internal static class BugfixMod
     /// <param name="Before">What they say instead until Shamsuk is beaten.</param>
     private sealed record Member(string Name, int Entity, Part Usual, Part? Dougal = null, Part? Niesen = null, bool Silent = false, Part? Before = null);
 
-    // In the order the scenes ask. Ten have the same words, which are taken from Keelin's.
+    // In the order the scenes ask. Ten have the same words, which are taken from Keelin's. Arturo's are Godric's scene's, the one that has him wait by Port Saiid's bridge, where he is until
+    // Terminor is reached, and not at the inn there.
     private static readonly Member[] Members =
     [
         new("brenna", 0x0243, new(0x0382, 47), new(0x04EA, 48), Silent: true),
@@ -148,7 +149,7 @@ internal static class BugfixMod
         new("baird", 0x0241, new(0x0382, 66), new(0x04EA, 51)),
         new("sholeh", 0x024D, new(0x0382, 74), new(0x04EA, 66)),
         new("rheda", 0x024C, new(0x0382, 84), new(0x04EA, 58), Silent: true, Before: new(0x0382, 52)),
-        new("arturo", 0x0240, new(0x0382, 92), new(0x04EA, 87), new(0x0472, 125)),
+        new("arturo", 0x0240, new(0x0529, 80), new(0x04EA, 87), new(0x0472, 125)),
         new("abrecan", 0x023E, new(0x0382, 100), new(0x04EA, 108), new(0x0472, 102)),
         new("becan", 0x0242, new(0x0382, 108), new(0x04EA, 80), new(0x0472, 68)),
         new("godric", 0x0248, new(0x0382, 116), new(0x04EA, 101), new(0x0472, 83)),
@@ -157,12 +158,13 @@ internal static class BugfixMod
 
     private const int ShamsukBeaten = 458;
 
-    // Becan says he'll be at his shop, where he never is again. He waits at the inn (Becan below).
+    // Becan says he'll be at his shop, where he never is again. He waits at the inn (Becan below). Godric is told to stay in Terminor, and waits in Talewok.
     private static readonly (int Script, int Node, string Says, string Instead)[] Goodbyes =
     [
         (0x0382, 110, "back in my shop in Erromon", "at the Ogre in Terminor"),
         (0x04EA, 82, "back in my shop", "at the Ogre in Terminor"),
         (0x0472, 73, "in Erromon", "at the Ogre"),
+        (0x0472, 90, "stay in Terminor?", "wait in Talewok."),
     ];
 
     private static JsonArray Recruiting(PluginSet game)
