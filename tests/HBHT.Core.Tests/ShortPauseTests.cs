@@ -35,11 +35,12 @@ public class ShortPauseTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
     [InlineData(ShortPauseOver.Battle)]
     [InlineData(ShortPauseOver.CutScene)]
     [InlineData(ShortPauseOver.Cinematic)]
+    [InlineData(ShortPauseOver.Credits)]
     public void ItsRowsAreWhatCanBeDoneThereWithNoRenderer(ShortPauseOver over)
     {
         var (pause, _) = Make(over);
         var menu = pause.Menu;
-        Assert.Equal(over == ShortPauseOver.Cinematic ? [SystemItem.Skip, SystemItem.Options, SystemItem.Quit] : [SystemItem.Options, SystemItem.Quit],
+        Assert.Equal(over is ShortPauseOver.Cinematic or ShortPauseOver.Credits ? [SystemItem.Skip, SystemItem.Options, SystemItem.Quit] : [SystemItem.Options, SystemItem.Quit],
             menu.Items.Rows);
         Assert.Equal(0, menu.Items.Cursor);
         Assert.Equal((SystemPlace.ShortPause, false), (menu.Where, menu.Title));

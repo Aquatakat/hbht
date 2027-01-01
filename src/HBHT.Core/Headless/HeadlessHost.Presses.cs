@@ -39,10 +39,8 @@ public sealed partial class HeadlessHost
                 Press(MenuAction.Back);
                 return still;
             case GameMode.Credits when session.Credits is { } credits:
-                if (!credits.Ending && Options.SkipCredits)
-                    Press(MenuAction.Accept);
-                else if (credits.Ending)
-                    Hurry(credits.Roll);
+                if (Options.SkipCredits && !credits.Roll.Ended)
+                    Press(MenuAction.Back);
                 return still;
             case GameMode.Menu:
                 PressMenu(session.Menu);
@@ -75,16 +73,6 @@ public sealed partial class HeadlessHost
             default:
                 _page = null;
                 return still;
-        }
-    }
-
-    /// <summary>The ending's credits, which can't be skipped, roll on <see cref="HeadlessOptions.CreditsPace"/> ticks a tick; the session's own tick is the last.</summary>
-    private void Hurry(CreditsRoll roll)
-    {
-        for (var i = 1; i < Options.CreditsPace && !roll.Ended; i++)
-        {
-            Recording?.Event(new HBHT.Core.Recording.TapeEvent(HBHT.Core.Recording.TapeEventKind.Unreplayable, "the credits hurried"));
-            roll.Step();
         }
     }
 

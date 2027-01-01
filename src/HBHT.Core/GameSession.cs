@@ -511,8 +511,11 @@ public sealed partial class GameSession
                     OpenShortPause(ShortPauseOver.Cinematic);
                 return PressOutcome.Taken;
             case GameMode.Credits:
-                if (action is MenuAction.Accept or MenuAction.Back or MenuAction.Start)
-                    Credits!.Roll.Skip();
+                // The menu's go at A, B or Start, as 1.0's do. The ending's, which 1.0 has no way out of, take a cinematic's presses, so that an A too many doesn't end them.
+                if (Credits!.Roll.Ending ? action == MenuAction.Back : action is MenuAction.Accept or MenuAction.Back or MenuAction.Start)
+                    Credits.Roll.Skip();
+                else if (Credits.Roll.Ending && action == MenuAction.Start)
+                    OpenShortPause(ShortPauseOver.Credits);
                 return PressOutcome.Taken;
             case GameMode.Menu:
                 return Menu.Press(action, keyboard) ? PressOutcome.Taken : PressOutcome.Ignored;
@@ -1131,7 +1134,7 @@ public sealed partial class GameSession
     }
 
     /// <summary>
-    /// The short pause has closed: what it held goes on from the tick it was up on, its sounds with it; Skip skips the cinematic, and
+    /// The short pause has closed: what it held goes on from the tick it was up on, its sounds with it; Skip skips the cinematic or the credits, and
     /// Quit Game's answer leaves the game or goes to the title, as the pause menu's does.
     /// </summary>
     private void CloseShortPause(PauseExit exit)
@@ -1142,6 +1145,7 @@ public sealed partial class GameSession
         {
             case PauseExitCode.Skip:
                 Cinematic?.Player.Skip();
+                Credits?.Roll.Skip();
                 break;
             case PauseExitCode.Quit:
                 Send(new Transition.Quit());
@@ -1417,8 +1421,18 @@ public sealed partial class GameSession
         var cinematic = player.Cinematic;
         Send(new Transition.EndCinematic(cinematic));
         Game.Flags.TrySet(cinematic.Done, true);
-        if (!fromTheatre && Fire(GameEvents.CinematicEnded, cinematic.Id))
-            return;
+        if (!fromTheatre)
+        {
+            var placed = false;
+            if (Fire(GameEvents.CinematicEnded, cinematic.Id, () => placed = true))
+                return;
+            // A trigger that had trek come back somewhere goes on to a scene there as a cut-scene's end does, with no trek between: the port's, for the restored farewells.
+            if (placed && !Zone.WorldLoaded && Chained() is { } next)
+            {
+                StartCutScene(next);
+                return;
+            }
+        }
         var freed = !Zone.WorldLoaded;
         Trek.Resume();
         if (freed)
@@ -1429,7 +1443,7 @@ public sealed partial class GameSession
 
     /// <summary>
     /// Rolls the credits (<c>Credits.Start</c>) over the world held still, on a screen as tall as the UI's: the ending's,
-    /// which can't be skipped and end the game, or the menu's, after which the menu reopens.
+    /// which end the game, or the menu's, after which the menu reopens.
     /// </summary>
     private void PlayCredits(CreditsRecord credits, bool ending, bool fromMenu)
     {
@@ -1499,12 +1513,16 @@ public sealed partial class GameSession
 
     /// <summary>
     /// Fires an event on the triggers (<see cref="Triggers.Fire"/>), their sounds played, and carries out an op that takes over from trek.
-    /// True if one did, so what would come next at the event's place, trek coming back, doesn't. Trek's world may have gone,
+    /// <paramref name="placed"/> hears of a place named for trek to come back at. True if one did, so what would come next at the event's place, trek coming back, doesn't. Trek's world may have gone,
     /// as under a cut-scene; what takes over builds it again after.
     /// </summary>
-    private bool Fire(string name, RecordId? subject) =>
+    private bool Fire(string name, RecordId? subject, Action? placed = null) =>
         Triggers.Fire(Game, name, subject, _host.Warn, _relay,
-            returnTo: GameEvents.ReturnToTrek.Contains(name) ? r => Trek.Keep(r.Place, r.Position, r.Heading) : null) is { } effect
+            returnTo: GameEvents.ReturnToTrek.Contains(name) ? r =>
+            {
+                Trek.Keep(r.Place, r.Position, r.Heading);
+                placed?.Invoke();
+            } : null) is { } effect
         && TakeOver(effect, name);
 
     /// <summary>

@@ -134,7 +134,7 @@ public abstract record Transition
 
     /// <summary>
     /// The credits play over trek held still (game mode 0x13); the session steps them (<see cref="GameSession.Credits"/>).
-    /// The ending's (<paramref name="Ending"/>) can't be skipped, end with "The End", and end the game
+    /// The ending's (<paramref name="Ending"/>) end with "The End", and end the game
     /// (<see cref="GameOver"/> follows them).
     /// </summary>
     public sealed record PlayCredits(bool Ending = false) : Transition;

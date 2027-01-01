@@ -13,6 +13,9 @@ public enum ShortPauseOver
     /// <summary>A cinematic: Skip, Options and Quit Game.</summary>
     Cinematic,
 
+    /// <summary>The ending's credits: Skip, Options and Quit Game.</summary>
+    Credits,
+
     /// <summary>A cut-scene: Options and Quit Game.</summary>
     CutScene,
 
@@ -22,7 +25,7 @@ public enum ShortPauseOver
 
 /// <summary>
 /// The short pause, the port's (the user's choice): Start where the full pause menu has nothing to offer, in a battle drawn off the
-/// player's turn, in a cinematic and in a cut-scene, brings up the title's menu (<see cref="SystemMenu"/> drawn as the title's, on its
+/// player's turn, in a cinematic, the ending's credits and a cut-scene, brings up the title's menu (<see cref="SystemMenu"/> drawn as the title's, on its
 /// feathered black box under the "Menu" title art) with only what can be done there, over the world darkened as the pause menu darkens
 /// it (<see cref="WorldTint"/>), with no scroll. While it's up the session steps
 /// nothing under it (<see cref="GameSession.ShortPause"/>). A chooses; B and Start close it on the list, and B steps back from a page
@@ -46,8 +49,8 @@ public sealed class ShortPause
         Menu.FadeIn();
     }
 
-    /// <summary>Its rows over each: Skip only over a cinematic, its cursor starting there, so Start then A still skips.</summary>
-    public static IReadOnlyList<SystemItem> Rows(ShortPauseOver over) => over == ShortPauseOver.Cinematic
+    /// <summary>Its rows over each: Skip only over a cinematic and the ending's credits, its cursor starting there, so Start then A still skips.</summary>
+    public static IReadOnlyList<SystemItem> Rows(ShortPauseOver over) => over is ShortPauseOver.Cinematic or ShortPauseOver.Credits
         ? [SystemItem.Skip, SystemItem.Options, SystemItem.Quit]
         : [SystemItem.Options, SystemItem.Quit];
 

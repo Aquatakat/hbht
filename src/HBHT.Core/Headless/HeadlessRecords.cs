@@ -7,20 +7,17 @@ namespace HBHT.Core.Headless;
 
 /// <summary>
 /// How the host plays: the session's settings, and what it hurries since nobody's watching. The original's settings by default, with
-/// cinematics skipped as B skips them, the credits the menu rolls ended as A ends them, and the ending's, which can't be, rolled
-/// <see cref="CreditsPace"/> times as fast.
+/// cinematics and credits skipped as B skips them.
 /// </summary>
 /// <param name="Settings">What every tick plays by (<see cref="GameSession.Tick"/>).</param>
 /// <param name="SkipCinematics">Whether a cinematic is skipped with B as it starts; its done flag and what follows it are the same.</param>
-/// <param name="SkipCredits">Whether credits that can be skipped are, with A.</param>
-/// <param name="CreditsPace">How many ticks of the ending's credits, which can't be skipped, play in each of the session's ticks.</param>
+/// <param name="SkipCredits">Whether the credits are skipped, with B.</param>
 /// <param name="SavesFolder">Where the pause menu's save and load screens list saves: the data folder's if none.</param>
 /// <param name="LeavesMenus">Whether a mod's menu that comes up is closed with Start.</param>
 public sealed record HeadlessOptions(
     SessionSettings? Settings = null,
     bool SkipCinematics = true,
     bool SkipCredits = true,
-    int CreditsPace = 8,
     string? SavesFolder = null,
     bool LeavesMenus = true)
 {

@@ -79,8 +79,9 @@ public sealed class PartyMenusTests(Na10Import fixture)
             var aspect = shown.Rules.AspectIcon(shown.Aspect);
             Image(aspect, 22, 70);
             Image(shown.Rules.SchoolIcon(shown.School), 22 + (aspect is { } icon ? set.ImageSize(icon).Width + 2 : 0), 70);
-            if (shown.Hp * 80 / shown.MaxHp > 0)
-                Marks.Add(new(MenuImages.HealthBar.ToString(), 220, 27, 80, 10, null));
+            // 1.0 stretches it to 80 × 10, over an empty one painted 77 × 8 (docs/systems/pause-menu.md).
+            if (shown.Hp * 77 / shown.MaxHp > 0)
+                Marks.Add(new(MenuImages.HealthBar.ToString(), 220, 27, 77, 8, null));
             Text($"{shown.Hp}", 223, 41, Red, isMain: true);
             Text($"{shown.MaxHp}", 255, 41, Red, isMain: true);
             Text($"{shown.Level}", 223, 55, Red, isMain: true);
@@ -551,7 +552,7 @@ public sealed class PartyMenusTests(Na10Import fixture)
         }
     }
 
-    /// <summary>The bar is as long as 1.0's, whole pixels of 80, whatever is left.</summary>
+    /// <summary>The bar is whole pixels of the 77 that are painted for it, as 1.0's is of its 80, whatever is left.</summary>
     [Fact]
     public void TheBarIsCutToTheShareLeft()
     {
@@ -562,7 +563,7 @@ public sealed class PartyMenusTests(Na10Import fixture)
         {
             var (hp, most) = (menu.Shown!.Hp, menu.Shown.MaxHp);
             var piece = run.Pieces.Index().FirstOrDefault(p => p.Item.Image == MenuImages.HealthBar);
-            Assert.Equal((int)((float)hp / most * 80), piece.Item is null || run.DrawnOf(piece.Index).Clip is not { } clip ? 0 : (int)MathF.Round(clip.Right - 220));
+            Assert.Equal((int)((float)hp / most * 77), piece.Item is null || run.DrawnOf(piece.Index).Clip is not { } clip ? 0 : (int)MathF.Round(clip.Right - 220));
             if (hp == 0)
                 break;
             menu.Shown.TakeDamage(1);

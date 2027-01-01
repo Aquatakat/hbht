@@ -75,7 +75,7 @@ public sealed class CreditsRoll
     private bool _endShown;
 
     /// <param name="screenHeight">The screen's height, 240 on the console's.</param>
-    /// <param name="ending">Whether the ending started them, so they can't be skipped and end with "The End".</param>
+    /// <param name="ending">Whether the ending started them, so they end with "The End".</param>
     public CreditsRoll(CreditsRecord credits, int screenHeight, bool ending = false)
     {
         _screenHeight = screenHeight;
@@ -119,12 +119,8 @@ public sealed class CreditsRoll
         }
     }
 
-    /// <summary>A, B or Start: the credits end at once, but the ending's.</summary>
-    public void Skip()
-    {
-        if (!Ending)
-            _state = State.Ended;
-    }
+    /// <summary>The credits end at once. 1.0 has no way out of the ending's, and the port does, the user's choice.</summary>
+    public void Skip() => _state = State.Ended;
 
     /// <summary>One tick.</summary>
     public void Step()

@@ -72,8 +72,8 @@ public sealed class GameAudio : ISoundOutput
     /// </summary>
     public SessionSettings Settings { get; set; } = SessionSettings.Original;
 
-    /// <summary>The sound effects' volume, 0 to 1 (<c>VolSFX</c>), or 0 while <see cref="Muted"/>.</summary>
-    public float SoundVolume => Muted ? 0 : (float)Settings.SoundVolume / Core.Settings.MaxVolume;
+    /// <summary>The sound effects' volume, 0 to 1 (<c>VolSFX</c>), or 0 while <see cref="Muted"/>, but for the short pause's own over the credits, which sound while it holds the rest.</summary>
+    public float SoundVolume => Muted && !Holding ? 0 : (float)Settings.SoundVolume / Core.Settings.MaxVolume;
 
     /// <summary>The music's volume, 0 to 1 (<c>VolBGM</c>), or 0 while <see cref="Muted"/>.</summary>
     public float MusicVolume => Muted ? 0 : (float)Settings.MusicVolume / Core.Settings.MaxVolume;

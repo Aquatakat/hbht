@@ -88,7 +88,7 @@ public class CreditsRollTests
     }
 
     [Fact]
-    public void ABOrStartEndsThemButNotTheEndings()
+    public void TheyCanBeSkippedTheEndingsToo()
     {
         var roll = new CreditsRoll(Credits, Screen);
         StepUntil(roll, r => r.Lines.Any());
@@ -99,7 +99,7 @@ public class CreditsRollTests
         var ending = new CreditsRoll(Credits, Screen, ending: true);
         StepUntil(ending, r => r.Lines.Any());
         ending.Skip();
-        Assert.False(ending.Ended);
+        Assert.True(ending.Ended);
     }
 
     [Fact]

@@ -2,6 +2,7 @@ using System.Globalization;
 using HBHT.Core;
 using HBHT.Core.Cameras;
 using HBHT.Core.Combat;
+using HBHT.Core.Headless;
 using HBHT.Core.Scripts;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
@@ -248,6 +249,41 @@ public sealed partial class GameSessionTests
             Tick(session);
         Assert.Equal(GameMode.Trek, session.Mode);
         Assert.Empty(host.Transitions.OfType<Transition.Quit>());
+    }
+
+    /// <summary>The ending's credits take a cinematic's presses, which 1.0's don't: Start holds them, their music with them, the menu heard over them, and its Skip or B ends the game. A does nothing.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheEndingsCreditsCanBePausedAndSkipped(bool fromPause)
+    {
+        var host = HeadlessHost.NewGame(Data.Set, HeadlessOptions.Default with { SkipCredits = false });
+        Assert.Equal(HostRun.Done, host.RunUntilControl(10_000));
+        var session = host.Session;
+        session.Cue(Data.Set.Get<ScriptRecord>(RecordId.Parse("aidyn:script/0x04FE")), new ScriptStart(128), RecordId.Parse("aidyn:chunk/4/A01"));
+        Assert.Equal(HostRun.Done, host.RunUntil(h => h.Session.Credits?.Roll.Lines.Any() == true, 100_000));
+        var roll = session.Credits!.Roll;
+        Assert.Equal(PressOutcome.Taken, session.Press(MenuAction.Accept));
+        Assert.Equal((GameMode.Credits, false), (session.Mode, roll.Ended));
+        if (fromPause)
+        {
+            session.Press(MenuAction.Start);
+            Assert.Equal((GameMode.ShortPause, ShortPauseOver.Credits), (session.Mode, session.ShortPause!.Over));
+            var was = roll.Lines.ToList();
+            for (var i = 0; i < 40; i++)
+                Assert.Equal(SessionStep.ShortPaused, Tick(session));
+            Assert.Equal(was, roll.Lines);
+            Assert.True(session.Zone.Audio is { Holding: true, Muted: true, SoundVolume: > 0, MusicVolume: 0 });
+            session.Press(MenuAction.Accept);
+            Leave(session);
+        }
+        else
+        {
+            session.Press(MenuAction.Back);
+        }
+        Assert.Equal(HostRun.Ended, host.RunUntil(_ => false, 100));
+        Assert.Equal(HostEnd.GameOver, host.End);
+        Assert.False(session.Zone.Audio.Muted);
     }
 
     [Fact]

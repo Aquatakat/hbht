@@ -93,7 +93,7 @@ public sealed partial class HeadlessHost : ITrekHost, IPauseMenuHost, ICombatHos
                 // The runtime shows the player's body and puts its camera on trek's (ShowTrek): drawing alone.
                 break;
             case Transition.PlayCredits or Transition.EndCredits:
-                // The credits' layer and music (PlayCredits, EndCredits): the session steps them, and the host skips or hurries them as it ticks.
+                // The credits' layer and music (PlayCredits, EndCredits): the session steps them, and the host skips them as it ticks.
                 break;
             case Transition.PlayCinematic or Transition.EndCinematic:
                 // The cinematic's layer, its music stopped and started (PlayCinematic, EndCinematic): the session steps it, and the host

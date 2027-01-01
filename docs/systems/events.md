@@ -23,7 +23,7 @@ ADR 0008's layer 2: *on an event, if its conditions hold, do its ops*. The core 
 | `trek.returnTo` | Trek comes back at `place`, a chunk, at `position` in it, facing `heading` across the ground, rather than where it would. Only on the events after which trek comes back: `battle.ended`, `script.ended` and `cinematic.ended`; elsewhere it's passed over with a warning, and `Triggers.Problems` reports it | |
 | `cinematic.play` | The `cinematic` plays over everything; trek comes back after it unless its own end leads elsewhere | Yes |
 | `script.start` | The cut-scene a script object (`scriptObject`, an `aidyn:mapobject/…`) starts plays at once, on its stage from its marks, with no trek before it | Yes |
-| `credits.roll` | The credits roll; with `final`, they can't be skipped, end with "The End", and end the game | Yes |
+| `credits.roll` | The credits roll; with `final`, they end with "The End", and end the game | Yes |
 | `game.over` | The game is over: it goes back to the title, its intro cards first ([ui](ui.md#coming-back-to-it)) | Yes |
 | `message.show` | Its `text`, where the event was fired: over the training or barter window, as the window's help on the parchment, which A, B or Start closes; in trek, in the message box. On an event fired where nothing can be shown (`game.started`, `script.ended`, `cinematic.ended`) it's passed over with a warning | |
 | `menu.open`, `menu.close`, `menu.set` | Brings up [a menu of a mod's own](menus.md#a-menu-of-a-mods-own), once trek next has nothing up, closes the one that's up, or gives it a value | |
@@ -166,7 +166,7 @@ A refused op is reported as a problem of the plugin that wrote it, and firing pa
 | | `aura.overwhelming` the Shadow | `check.item` the Horn in 0–0 | `battle.interrupt` held, as above | The same, without the Horn |
 | the last | `battle.ending` | `check.outcome` `Interrupted`, `check.enemy` the Shadow from 1, `check.item` the Horn | `lua`: `merge` in `aidyn:shadow-merge.lua`, reading the Shadow and writing Alaron and flag 566 ([lua](lua.md#the-base-plugin)) | `Combat.MergeShadow` (`0x800675C0`), from state 17's first frame |
 
-Every kind of the endings table takes over from trek, so a cinematic after a cut-scene starts straight from its end, with no trek built and none drawn. After Roog's, trek is built again where the player stood and fades in, as after any cut-scene; Alaron's True Name also comes back whenever his sheet is built while 590, that cinematic's done flag, is set ([characters](characters.md)).
+Every kind of the endings table takes over from trek, so a cinematic after a cut-scene starts straight from its end, with no trek built and none drawn. After Roog's, trek is built again where the player stood and fades in, as after any cut-scene, unless a trigger on its end named another place (`trek.returnTo`): then what happens there goes on from the film as it does from a cut-scene, which is how [the farewells](restored-mod.md#the-farewells) follow the ending's (`GameSession.Chained`). Alaron's True Name also comes back whenever his sheet is built while 590, that cinematic's done flag, is set ([characters](characters.md)).
 
 The importer numbers them in the order they were added, the later after the earlier, so the numbers a plugin patches stay.
 
