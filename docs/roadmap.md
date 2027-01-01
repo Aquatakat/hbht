@@ -17,7 +17,7 @@ The larger tasks, in order. Sizes, where one was given, are relative: S, M, L.
 | Task | Size |
 | --- | --- |
 | **The rest of the editor:** the World tab and the journal over the editor's game, as the Party tab is, which it shows only with [made-up values](systems/editor.md#a-menus-page), and using doors, tripwires and teleporters from their map object pages. Then the [smaller items](#the-editor) | |
-| **More of the bugfix mod:** the content fixes the user chooses ([bugfix-mod](systems/bugfix-mod.md)). The importer writes it, and it has the recruiting scenes' shared script, Becan at Terminor's inn, and Sense Aura's words. Still to settle: the end of Shamsuk's Tower can be done out of order, which keeps Farris, who's only meant to be along for a while, in the party; and Fyrsil, who offers training, has no sheet to train from. Sonnets are reading through the game's story data for the rest, which the user then chooses from | L |
+| **More of the bugfix mod:** the content fixes the user chooses ([bugfix-mod](systems/bugfix-mod.md)). What the hunt through the game's story data found, and the user chose, is in. Left: what playing its restored scenes finds ([user checks](user-checks.md)), and two chests of the Darkling Bog that share their flags, which the user is to say are one chest or two | S |
 | **The cheats' toggles and `!version`,** which need engine options first ([hardcoded content](hardcoded-content.md#cheats)) | S |
 | **The wording audit,** [below](#wording-audit). For later | |
 | **Kinds of weather as records,** so that a mod can add one with its own look ([hardcoded content](hardcoded-content.md#whats-left)). For later, the user's call | M |
