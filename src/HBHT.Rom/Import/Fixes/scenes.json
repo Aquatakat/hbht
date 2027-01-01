@@ -1,0 +1,222 @@
+[
+  // ---- Shamsuk's Tower ------------------------------------------------------------------------------------------------------------
+  {
+    // Four of the seven letters to Shamsuk (0x0488 to 0x048B) are in no room. Each is now in one of the tower's rooms, read as the three in G03 are and by as good a Loremaster.
+    // Those lie before a shrine with nothing to see of them. These have a sheet of paper, as they're among furniture.
+    "fix": "Shamsuk's other letters are in his tower",
+    "finds": {
+      "aidyn:chunk/12/G03": { "objects": [{ "index": 3, "type": "script", "plays": "aidyn:script/0x048C", "enabled": { "flag": "aidyn:flag/5330" }, "catchesEye": true }] },
+      "aidyn:script/0x0488": { "mode": "Backdrop", "done": "aidyn:flag/439" },
+      "aidyn:script/0x0489": { "mode": "Backdrop", "done": "aidyn:flag/440" },
+      "aidyn:script/0x048A": { "mode": "Backdrop", "done": "aidyn:flag/441" },
+      "aidyn:script/0x048B": { "mode": "Backdrop", "done": "aidyn:flag/442" },
+      "aidyn:chunk/12/G05": { "scene": "aidyn:scene/0x1963" },
+      "aidyn:chunk/12/E07": { "scene": "aidyn:scene/0x1955" },
+      "aidyn:chunk/12/K03": { "scene": "aidyn:scene/0x16A6" },
+      "aidyn:chunk/12/K05": { "scene": "aidyn:scene/0x198C" }
+    },
+    "records": [
+      {
+        // Ardra's, on the bed in the room before the shrines.
+        "patch": "aidyn:chunk/12/G05",
+        "objects": [
+          { "type": "script", "index": "fixes:ardras_letter", "position": [2.45, 0.84, 9.3], "radius": 2, "enabled": { "flag": "aidyn:flag/5330" }, "catchesEye": true, "plays": "aidyn:script/0x0489", "marks": 0, "label": "" },
+          { "type": "scene", "index": "fixes:ardras_letter_paper", "position": [2.45, 0.84, 9.3], "radius": 30, "visible": { "flag": "aidyn:flag/5330" }, "models": [{ "model": "aidyn:scene/0x0CCE", "drawDistance": 30 }], "rotation": [0, 0, 1.5708], "scale": [1.4, 1.4, 1.4], "tint": [0, 0, 0, 0] }
+        ]
+      },
+      {
+        // Yeraza's, on the alchemist's bench.
+        "patch": "aidyn:chunk/12/E07",
+        "objects": [
+          { "type": "script", "index": "fixes:yerazas_letter", "position": [7.8, 1.27, 10.9], "radius": 2, "enabled": { "flag": "aidyn:flag/5330" }, "catchesEye": true, "plays": "aidyn:script/0x048A", "marks": 0, "label": "" },
+          { "type": "scene", "index": "fixes:yerazas_letter_paper", "position": [7.8, 1.27, 10.9], "radius": 30, "visible": { "flag": "aidyn:flag/5330" }, "models": [{ "model": "aidyn:scene/0x0CCE", "drawDistance": 30 }], "rotation": [0, 0, 1.5708], "scale": [1.4, 1.4, 1.4], "tint": [0, 0, 0, 0] }
+        ]
+      },
+      {
+        // Cradawgh's, on the ledge under the bookshelves in the library.
+        "patch": "aidyn:chunk/12/K03",
+        "objects": [
+          { "type": "script", "index": "fixes:cradawghs_letter", "position": [4.4, 0.77, 2.85], "radius": 2, "enabled": { "flag": "aidyn:flag/5330" }, "catchesEye": true, "plays": "aidyn:script/0x0488", "marks": 0, "label": "" },
+          { "type": "scene", "index": "fixes:cradawghs_letter_paper", "position": [4.4, 0.77, 2.85], "radius": 30, "visible": { "flag": "aidyn:flag/5330" }, "models": [{ "model": "aidyn:scene/0x0CCE", "drawDistance": 30 }], "rotation": [0, 0, 1.5708], "scale": [1.4, 1.4, 1.4], "tint": [0, 0, 0, 0] }
+        ]
+      },
+      {
+        // Rabisat's, on the table in the room where he makes his dead.
+        "patch": "aidyn:chunk/12/K05",
+        "objects": [
+          { "type": "script", "index": "fixes:rabisats_letter", "position": [7.35, 1.41, 8.15], "radius": 2, "enabled": { "flag": "aidyn:flag/5330" }, "catchesEye": true, "plays": "aidyn:script/0x048B", "marks": 0, "label": "" },
+          { "type": "scene", "index": "fixes:rabisats_letter_paper", "position": [7.35, 1.41, 8.15], "radius": 30, "visible": { "flag": "aidyn:flag/5330" }, "models": [{ "model": "aidyn:scene/0x0CCE", "drawDistance": 30 }], "rotation": [0, 0, 1.5708], "scale": [1.4, 1.4, 1.4], "tint": [0, 0, 0, 0] }
+        ]
+      }
+    ]
+  },
+  {
+    // The tripwire that marks the tower as reached (438) is as wide as the scenes there, and goes off first, so none of them plays. It's now at the door alone, inside the smallest of them.
+    "fix": "Niesen's scenes at Shamsuk's Tower play",
+    "finds": {
+      "aidyn:chunk/0/P17": {
+        "objects": [
+          { "index": 3, "type": "tripwire", "radius": 25, "used": { "flag": "aidyn:flag/438" } },
+          { "index": 4, "type": "teleporter", "position": [84.26096, -32.5326, 45.36072], "cells": [215, 216, 236, 237, 238, 239, 258, 259, 260, 261, 281, 282] },
+          { "index": 7, "plays": "aidyn:script/0x0487", "position": [78.32318, -32.41391, 49.37941], "radius": 10 },
+          { "index": 8, "plays": "aidyn:script/0x047A", "radius": 25 }
+        ]
+      }
+    },
+    "records": [
+      {
+        "patch": "aidyn:chunk/0/P17",
+        "objects": [{ "index": 3, "position": [84.26096, -32.5326, 45.36072], "radius": 2.5, "cells": [215, 216, 236, 237, 238, 239, 258, 259, 260, 261, 281, 282] }]
+      }
+    ]
+  },
+  {
+    // Cradawgh's spirit comes only once Niesen has panicked (422), and his scene ends at once if he has. The test's two ways are the wrong way round.
+    "fix": "Cradawgh's spirit speaks in the bog",
+    "finds": {
+      "aidyn:script/0x047B": { "nodes": [{ "index": 6, "condition": { "op": "check.flag", "flag": "aidyn:flag/422" }, "links": [7, 8] }, { "index": 7, "effect": { "op": "script.end" } }] },
+      "aidyn:chunk/0/P17": { "objects": [{ "index": 10, "plays": "aidyn:script/0x047B", "enabled": { "flag": "aidyn:flag/5134" } }] }
+    },
+    "records": [{ "patch": "aidyn:script/0x047B", "nodes": [{ "index": 6, "links": [8, 7] }] }]
+  },
+
+  // ---- Cradawgh's Isle ------------------------------------------------------------------------------------------------------------
+  {
+    // Nothing starts Brenna's talk on the beach (0x042B). It was an earlier landing, and Amann says in it what he says in the one that plays (0x042A). Now it follows that one, without him.
+    // The landing sets 309, its done flag, so it has one of its own.
+    "fix": "Brenna talks on the beach at Cradawgh's Isle",
+    "finds": {
+      "aidyn:script/0x042B": {
+        "done": "aidyn:flag/309",
+        "nodes": [
+          { "index": 2, "links": [3] }, { "index": 3, "links": [4] }, { "index": 5, "links": [6] }, { "index": 9, "links": [10, 18] }, { "index": 17, "links": [19] }, { "index": 23, "links": [24] }
+        ]
+      },
+      "aidyn:script/0x042A": { "done": "aidyn:flag/3214" },
+      "aidyn:chunk/0/A22": { "objects": [{ "index": 10, "plays": "aidyn:script/0x042A", "stage": "aidyn:chunk/0/A22", "marks": 0, "position": [84.03326, -31.767902, 90.87365] }] }
+    },
+    "records": [
+      { "id": "fixes:flag/brenna_talked_on_the_beach", "label": "Brenna talked on the beach at Cradawgh's Isle" },
+      {
+        // Landed, and Brenna's there and alive, and the party hasn't gone inland (316) or fought at the pyre (319).
+        "id": "fixes:flag/brenna_on_the_beach", "label": "Just landed at Cradawgh's Isle with Brenna, who hasn't talked there yet",
+        "formula": {
+          "kind": "Logic", "operation": "Mask", "operand": 3,
+          "inputs": ["aidyn:flag/3214", "aidyn:flag/92", "aidyn:flag/613", "aidyn:flag/316", "aidyn:flag/319", "fixes:flag/brenna_talked_on_the_beach"]
+        }
+      },
+      {
+        "patch": "aidyn:script/0x042B",
+        "done": "fixes:flag/brenna_talked_on_the_beach",
+        "nodes": [{ "index": 2, "links": [4] }, { "index": 5, "links": [9] }, { "index": 17, "links": [23] }]
+      },
+      {
+        "patch": "aidyn:chunk/0/A22",
+        "objects": [
+          {
+            "type": "script", "index": "fixes:brenna_on_the_beach", "position": [84.03326, -31.767902, 90.87365], "radius": 20, "enabled": { "flag": "fixes:flag/brenna_on_the_beach" }, "tangible": true,
+            "plays": "aidyn:script/0x042B", "stage": "aidyn:chunk/0/A22", "marks": 0, "label": ""
+          }
+        ]
+      }
+    ]
+  },
+
+  // ---- The desert -----------------------------------------------------------------------------------------------------------------
+  {
+    // Three desert scenes have two talks each: one for having faced the gate's riddle (478), one for not. No one gets there without, so the second never plays. They say nothing twice,
+    // and both kinds are from before Ugarit. So the first plays where it did, and the other further on, near the city, once the first has been.
+    "fix": "The desert's other talks are had before Ugarit",
+    "finds": {
+      "aidyn:script/0x04A6": {
+        "done": "aidyn:flag/483",
+        "nodes": [{ "index": 10, "condition": { "op": "check.flag", "flag": "aidyn:flag/478" }, "links": [48, 11] }, { "index": 11, "links": [12], "effect": null }]
+      },
+      "aidyn:script/0x04A7": {
+        "done": "aidyn:flag/484",
+        "nodes": [{ "index": 10, "condition": { "op": "check.flag", "flag": "aidyn:flag/478" }, "links": [49, 11] }, { "index": 11, "links": [12], "effect": null }]
+      },
+      "aidyn:script/0x04A8": {
+        "done": "aidyn:flag/485",
+        "nodes": [
+          { "index": 12, "kind": "Line", "text": "", "effect": null, "links": [13] }, { "index": 14, "condition": { "op": "check.flag", "flag": "aidyn:flag/478" }, "links": [65, 15] },
+          { "index": 15, "links": [16], "effect": null }
+        ]
+      },
+      "aidyn:chunk/0/P25": { "objects": [{ "index": 1, "plays": "aidyn:script/0x04A6", "stage": "aidyn:chunk/0/P25", "marks": 128 }] },
+      "aidyn:chunk/0/P26": { "objects": [{ "index": 1, "plays": "aidyn:script/0x04A7", "stage": "aidyn:chunk/6/C05", "marks": 0 }] },
+      "aidyn:chunk/0/Q26": { "objects": [{ "index": 0, "plays": "aidyn:script/0x04A8", "stage": "aidyn:chunk/0/Q26", "marks": 0 }] }
+    },
+    "records": [
+      { "id": "fixes:flag/brenna_made_plans", "label": "Brenna talked in the desert of what she'll do after Ugarit" },
+      { "id": "fixes:flag/arturo_asked_about_souls", "label": "Arturo asked in the desert what becomes of souls" },
+      { "id": "fixes:flag/godric_borrowed_gold", "label": "Godric told Alaron in the desert what he borrowed from the palace" },
+      // The first talk has been had, both are there, and Ugarit hasn't been entered (492). Godric's is about seeing Zaratas, so it goes by not having met him (518).
+      {
+        "id": "fixes:flag/brenna_has_plans", "label": "Brenna and Rheda near Ugarit, Brenna's plans not yet told",
+        "formula": {
+          "kind": "Logic", "operation": "Mask", "operand": 7,
+          "inputs": ["aidyn:flag/483", "aidyn:flag/91", "aidyn:flag/92", "aidyn:flag/492", "aidyn:flag/617", "aidyn:flag/613", "aidyn:flag/687", "fixes:flag/brenna_made_plans"]
+        }
+      },
+      {
+        "id": "fixes:flag/arturo_wonders", "label": "Abrecan and Arturo near Ugarit, Arturo's question about souls not yet asked",
+        "formula": {
+          "kind": "Logic", "operation": "Mask", "operand": 7,
+          "inputs": [
+            "aidyn:flag/484", "aidyn:flag/247", "aidyn:flag/89", "aidyn:flag/492", "aidyn:flag/614", "aidyn:flag/615", "aidyn:flag/685", "aidyn:flag/689", "fixes:flag/arturo_asked_about_souls"
+          ]
+        }
+      },
+      {
+        "id": "fixes:flag/godric_is_back", "label": "Godric met in the desert once, Zaratas not yet, his borrowing not yet told",
+        "formula": {
+          "kind": "Logic", "operation": "Mask", "operand": 3,
+          "inputs": ["aidyn:flag/485", "aidyn:flag/90", "aidyn:flag/518", "aidyn:flag/616", "aidyn:flag/686", "fixes:flag/godric_borrowed_gold"]
+        }
+      },
+      {
+        "patch": "aidyn:script/0x04A6",
+        "nodes": [
+          { "index": 10, "condition": { "flag": "aidyn:flag/483" }, "links": [11, 48] }, { "index": 11, "effect": { "op": "flag.set", "flag": "fixes:flag/brenna_made_plans" } }
+        ]
+      },
+      {
+        "patch": "aidyn:script/0x04A7",
+        "nodes": [
+          { "index": 10, "condition": { "flag": "aidyn:flag/484" }, "links": [11, 49] }, { "index": 11, "effect": { "op": "flag.set", "flag": "fixes:flag/arturo_asked_about_souls" } }
+        ]
+      },
+      {
+        // The second time he goes past the greeting.
+        "patch": "aidyn:script/0x04A8",
+        "nodes": [
+          { "index": 12, "kind": "If", "condition": { "op": "check.flag", "flag": "aidyn:flag/485" }, "links": [15, 13] },
+          { "index": 15, "effect": { "op": "flag.set", "flag": "fixes:flag/godric_borrowed_gold" } }
+        ]
+      },
+      {
+        "patch": "aidyn:chunk/0/R27",
+        "objects": [
+          {
+            "type": "script", "index": "fixes:brennas_plans", "position": [90, 7, 55], "radius": 30, "enabled": { "flag": "fixes:flag/brenna_has_plans" }, "tangible": true,
+            "plays": "aidyn:script/0x04A6", "stage": "aidyn:chunk/0/P25", "marks": 128, "label": ""
+          },
+          {
+            "type": "script", "index": "fixes:arturos_question", "position": [90, 7, 55], "radius": 30, "enabled": { "flag": "fixes:flag/arturo_wonders" }, "tangible": true,
+            "plays": "aidyn:script/0x04A7", "stage": "aidyn:chunk/6/C05", "marks": 0, "label": ""
+          }
+        ]
+      },
+      {
+        "patch": "aidyn:chunk/0/S27",
+        "objects": [
+          {
+            "type": "script", "index": "fixes:godric_again", "position": [12, 10.5, 79], "radius": 14, "enabled": { "flag": "fixes:flag/godric_is_back" }, "tangible": true,
+            "plays": "aidyn:script/0x04A8", "stage": "aidyn:chunk/0/Q26", "marks": 0, "label": ""
+          }
+        ]
+      }
+    ]
+  }
+]
