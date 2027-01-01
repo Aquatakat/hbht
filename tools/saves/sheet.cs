@@ -43,6 +43,9 @@ int Stat(string name) => Array.FindIndex(statNames, s => s.StartsWith(name, Stri
     ? i : throw new ArgumentException($"What stat is {name}?");
 int Skill(string name) => Array.FindIndex(skillNames, s => s.Equals(name, StringComparison.OrdinalIgnoreCase)) is var i and >= 0
     ? i : throw new ArgumentException($"What skill is {name}?");
+RecordId StatId(int stat) => RecordId.Parse($"aidyn:stat/{stat}");
+// The 12 skills, then the weapon classes, with the shield last of them.
+RecordId SkillId(int skill) => RecordId.Parse(skill < 12 ? $"aidyn:skill/{skill}" : $"aidyn:weaponskill/{skill - 12}");
 IEnumerable<(string Key, int Value)> Pairs(string list) => list.Split(',').Select(p => p.Split('=')).Select(p => (p[0].Trim(), Int(p[1])));
 
 SpellRecord Spell(string name) =>
@@ -94,51 +97,48 @@ for (var i = 2; i < args.Length; i++)
                 throw new ArgumentException($"{who} isn't in the party: {string.Join(", ", members.Select(m => Entity(m).Name))}.");
             break;
         case "--stats" or "--current":
-            var trained = Member().Trained.ToArray();
-            var current = Member().Current.ToArray();
+            var trained = Member().Trained.ToDictionary();
+            var current = Member().Current.ToDictionary();
             foreach (var (key, value) in Pairs(args[i + 1]))
             {
                 var s = Stat(key);
                 if (value < 0 || value > statMost[s])
                     throw new ArgumentException($"{statNames[s]} {value}: the pak holds 0 to {statMost[s]}.");
                 if (args[i] == "--stats")
-                    trained[s] = current[s] = value;
-                else if (value > trained[s])
-                    throw new ArgumentException($"{statNames[s]} {value} is past the trained {trained[s]}.");
+                    trained[StatId(s)] = current[StatId(s)] = value;
+                else if (value > trained[StatId(s)])
+                    throw new ArgumentException($"{statNames[s]} {value} is past the trained {trained[StatId(s)]}.");
                 else
-                    current[s] = value;
+                    current[StatId(s)] = value;
             }
             i++;
-            Set(Member() with { Trained = SaveStats.From(trained), Current = SaveStats.From(current) });
+            Set(Member() with { Trained = trained, Current = current });
             break;
         case "--skills":
-            var levels = SkillSlots.ToArray(Member().Skills, Member().WeaponSkills, Member().ShieldSkill);
-            var learnable = SkillSlots.ToArray(Entity(Member()).CharacterSheet);
+            // A save leaves out the skills a member can't learn.
+            var levels = Member().Skills.ToDictionary();
             foreach (var (key, value) in Pairs(args[++i]))
             {
                 var k = Skill(key);
                 if (k is >= 12 and < 23 && !savedWeaponSkills.Contains(skillNames[k]))
                     throw new ArgumentException($"{skillNames[k]} isn't a party member's: the pak doesn't hold it.");
-                if (learnable[k] is null)
+                if (!levels.ContainsKey(SkillId(k)))
                     throw new ArgumentException($"{Entity(Member()).Name} can't learn {skillNames[k]}.");
                 if (value is < 0 or > SkillMost)
                     throw new ArgumentException($"{skillNames[k]} {value}: the pak holds 0 to {SkillMost}.");
-                levels[k] = value;
+                levels[SkillId(k)] = value;
             }
-            var (skills, weapons, shield) = SkillSlots.Split(levels);
-            Set(Member() with { Skills = skills, WeaponSkills = weapons, ShieldSkill = shield });
+            Set(Member() with { Skills = levels });
             break;
         case "--spells":
             var book = Member().Spells.ToList();
             var entity = Entity(Member());
-            var alaron = index == 0;
             foreach (var (key, value) in Pairs(args[++i]))
             {
                 var spell = Spell(key);
-                // SaveParty::LoadSpellsFromSchool and LoadAlaron: unschooled, the school's (Star for Chaos), and Alaron's three.
+                // SaveParty::LoadSpellsFromSchool and LoadAlaron: unschooled, and those its school keeps.
                 var school = entity.CharacterSheet.School;
-                var keeps = spell.School == Schools.Unschooled || spell.School == (school == Schools.Chaos ? Schools.Star : school)
-                    || alaron && (spell.School == Schools.Elemental || spell.School == Schools.Naming || spell.School == Schools.Necromancy);
+                var keeps = spell.School == CharacterRules.Unschooled || (plugins.TryGet<SchoolRecord>(school)?.Spellbook ?? [school]).Contains(spell.School);
                 if (!keeps)
                     throw new ArgumentException($"{entity.Name} ({school}) can't keep {spell.Name} ({spell.School}): the original's load drops it.");
                 if (value is < 1 or > SpellMost)
@@ -188,13 +188,12 @@ var clock = save.Time % GameClock.Day;
 Console.WriteLine($"Day {save.Time / GameClock.Day}, {clock / GameClock.Hour:00}:{clock % GameClock.Hour * 60 / GameClock.Hour:00}; gold {save.Party.Gold}");
 foreach (var (m, n) in game.Party.Members.Select((m, n) => (m, n)))
 {
-    var stats = string.Join(" ", Enum.GetValues<Stat>().Select(s => $"{s.ToString()[..3]} {m.Stats.Current(s)}/{m.Stats.Modified(s)}"));
+    var stats = string.Join(" ", Enumerable.Range(0, statNames.Length).Select(s => $"{statNames[s][..3]} {members[n].Current[StatId(s)]}/{members[n].Trained[StatId(s)]}"));
     Console.WriteLine($"{(edited.Contains(n) ? "*" : " ")} {m.Name}: {stats}");
     if (!edited.Contains(n))
         continue;
     var saved = members[n];
-    var levels = SkillSlots.ToArray(saved.Skills, saved.WeaponSkills, saved.ShieldSkill);
-    Console.WriteLine($"    skills: {string.Join(", ", levels.Select((l, k) => (l, k)).Where(p => p.l > 0).Select(p => $"{skillNames[p.k]} {p.l}"))}");
+    Console.WriteLine($"    skills: {string.Join(", ", skillNames.Select((_, k) => (l: saved.Skills.GetValueOrDefault(SkillId(k)), k)).Where(p => p.l > 0).Select(p => $"{skillNames[p.k]} {p.l}"))}");
     Console.WriteLine($"    spells: {string.Join(", ", saved.Spells.Select(k => $"{plugins.Get<SpellRecord>(k.Spell).Name} {k.Level}"))}");
     var wearing = new[] { saved.Weapon, saved.Armor, saved.Shield }.Concat(saved.Gear).OfType<SaveItem>().Select(w => w.Item.ToString());
     Console.WriteLine($"    wearing: {string.Join(", ", wearing)}");

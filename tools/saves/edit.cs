@@ -12,6 +12,7 @@ using HBHT.Plugins.Saves;
 // Edits a save for a user check:
 //   dotnet run tools/saves/edit.cs -- <in.json> <out.json> [--label <text>] [--at <mapset> <chunk> <x> <z> [<y>]] [--face <x> <z>]
 //                         [--set <n,...>] [--clear <n,...>] [--give <item ID> <n>]
+// A flag is its number, or a mod's by its ID (fixes:flag/met_lugash).
 // --at stands the player on the floor under (x, y, z) of the chunk (y defaults to high above, sweeping down to the first floor),
 // facing the point --face gives (in the same chunk), or as he faced. --give adds n of an item (aidyn:item/0x1000) to its stack,
 // or a new stack after the others.
@@ -19,6 +20,7 @@ var (input, output) = (args[0], args[1]);
 var plugins = PluginSet.LoadInstalled(DataPaths.Plugins);
 var save = SaveFile.Read(input);
 const float Radius = 0.5f;
+RecordId Flag(string s) => s.Contains(':') ? RecordId.Parse(s) : RecordId.Decimal(RecordTypes.Flag, int.Parse(s, CultureInfo.InvariantCulture));
 float F(string s) => float.Parse(s, CultureInfo.InvariantCulture);
 var flags = save.Flags.ToHashSet();
 (int MapSet, string Chunk, Vector3 Local, bool HasY)? at = null;
@@ -35,8 +37,8 @@ for (var i = 2; i < args.Length; i++)
             at = (set, chunk, new Vector3(x, hasY ? F(args[++i]) : 500, z), hasY);
             break;
         case "--face": face = new Vector2(F(args[++i]), F(args[++i])); break;
-        case "--set": foreach (var n in args[++i].Split(',')) flags.Add(RecordId.Decimal(RecordTypes.Flag, int.Parse(n, CultureInfo.InvariantCulture))); break;
-        case "--clear": foreach (var n in args[++i].Split(',')) flags.Remove(RecordId.Decimal(RecordTypes.Flag, int.Parse(n, CultureInfo.InvariantCulture))); break;
+        case "--set": foreach (var n in args[++i].Split(',')) flags.Add(Flag(n)); break;
+        case "--clear": foreach (var n in args[++i].Split(',')) flags.Remove(Flag(n)); break;
         case "--give":
             var (item, count) = (RecordId.Parse(args[i + 1]), int.Parse(args[i + 2], CultureInfo.InvariantCulture));
             i += 2;
@@ -49,7 +51,7 @@ for (var i = 2; i < args.Length; i++)
         default: throw new ArgumentException($"What's {args[i]}?");
     }
 }
-save = save with { Flags = [.. flags.OrderBy(f => int.Parse(f.Key, CultureInfo.InvariantCulture))] };
+save = save with { Flags = [.. flags.OrderBy(f => int.TryParse(f.Key, out var n) ? n : int.MaxValue).ThenBy(f => f.ToString(), StringComparer.Ordinal)] };
 
 if (at is { } a)
 {
