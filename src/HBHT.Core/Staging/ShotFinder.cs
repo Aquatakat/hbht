@@ -18,6 +18,9 @@ public sealed record StagePerson(int Actor, RecordId Entity, Vector3 Eyes, Vecto
 
     internal Vector3 Feet => Centre - new Vector3(0, Radius, 0);
 
+    /// <summary>The middle of their head, which a camera that goes round them keeps to (<see cref="Scripts.CutSceneActor.Head"/>).</summary>
+    internal Vector3 Middle => Eyes - new Vector3(Heading.X, 0, Heading.Y) * Scripts.CutSceneActor.EyeForward;
+
     internal ShotSubject Head => new(Eyes, 0.24f * Size);
 }
 
@@ -50,7 +53,11 @@ public enum ShotAngle
 /// <summary>A shot that fits a line.</summary>
 /// <param name="Over">Over whose shoulder it is, by their place in the film.</param>
 /// <param name="IsCrossing">Whether it's over the 180° line, where one holds.</param>
-public sealed record FoundShot(ShotSize Size, ShotAngle Angle, Vector3 Eye, ShotAim Aim, int? Over = null, bool IsCrossing = false);
+public sealed record FoundShot(ShotSize Size, ShotAngle Angle, Vector3 Eye, ShotAim Aim, int? Over = null, bool IsCrossing = false)
+{
+    /// <summary>How it moves, or null for one that's still. <see cref="Eye"/> is then where it's nearest, or halfway.</summary>
+    public ShotMotion? Motion { get; init; }
+}
 
 /// <summary>
 /// Finds the shots that a line could have (docs/systems/editor.md#the-shots-a-line-could-have): close-ups, shots over a shoulder, and ones with everyone in them, each tried against the stage, so that
@@ -100,7 +107,8 @@ public sealed class ShotFinder(IReadOnlyList<StagePerson> people, CollisionWorld
     /// <param name="focus">Whom it's about, of those.</param>
     /// <param name="sides">The 180° line that holds, or null for none.</param>
     /// <param name="crosses">Whether shots over that are offered too, after those that aren't.</param>
-    public IReadOnlyList<FoundShot> Find(IReadOnlyCollection<int> framed, IReadOnlyCollection<int> focus, ShotSides? sides = null, bool crosses = false)
+    /// <param name="move">What they're to do, for <paramref name="ticks"/>. Each then fits all the way.</param>
+    public IReadOnlyList<FoundShot> Find(IReadOnlyCollection<int> framed, IReadOnlyCollection<int> focus, ShotSides? sides = null, bool crosses = false, ShotMove move = ShotMove.Still, int ticks = 480)
     {
         var all = people.Where(p => framed.Contains(p.Actor)).ToList();
         var about = all.Where(p => focus.Contains(p.Actor)).ToList();
@@ -110,8 +118,14 @@ public sealed class ShotFinder(IReadOnlyList<StagePerson> people, CollisionWorld
         IEnumerable<Try> tries = about is [var one] ? Alone(one).Concat(all.Where(p => p != one).SelectMany(p => OverShoulder(one, p))) : [];
         if (all.Count > 1)
             tries = tries.Concat(Together(all, about));
+        if (move != ShotMove.Still)
+        {
+            // What the camera keeps to is the heads of those it's aimed at, as the game has it, and a spot is itself.
+            tries = tries.SelectMany(t => ShotMotion.Of(move, t.View, t.Shot.Aim.Who is null ? t.Shot.Aim.At : about.Aggregate(Vector3.Zero, (sum, p) => sum + p.Middle) / about.Count, ticks)
+                .Select((m, n) => t with { Shot = t.Shot with { Motion = m }, Cost = t.Cost + n * 0.01f }));
+        }
         if (sides is { } line)
-            tries = tries.Select(t => line.IsCrossedBy(t.Shot.Eye) ? t with { Shot = t.Shot with { IsCrossing = true } } : t);
+            tries = tries.Select(t => Views(t).Any(v => line.IsCrossedBy(v.Eye)) ? t with { Shot = t.Shot with { IsCrossing = true } } : t);
         return
         [
             .. tries.GroupBy(t => t.Shot.Size).OrderBy(g => g.Key)
@@ -165,7 +179,7 @@ public sealed class ShotFinder(IReadOnlyList<StagePerson> people, CollisionWorld
     private static IEnumerable<Try> Alone(StagePerson who)
     {
         var aim = AimAt(who);
-        foreach (var (size, distance) in new[] { (ShotSize.Close, 1.2f), (ShotSize.Medium, 2.2f), (ShotSize.Full, 5) })
+        foreach (var (size, distance) in new[] { (ShotSize.Close, 1.25f), (ShotSize.Medium, 2.2f), (ShotSize.Full, 5) })
         foreach (var pitch in new[] { 3f, 20, -14 })
         foreach (var round in new[] { 30f, -30, 55, -55, 5, 85, -85 })
         {
@@ -234,9 +248,18 @@ public sealed class ShotFinder(IReadOnlyList<StagePerson> people, CollisionWorld
 
     // ---- Whether it fits ------------------------------------------------------------------------------------------------------
 
-    private bool Fits(Try shot, IReadOnlyList<StagePerson> without)
+    /// <summary>What a shot looks like on its way: once for one that's still.</summary>
+    private static IEnumerable<Shot> Views(Try shot)
     {
-        var (eye, view) = (shot.View.Eye, shot.View);
+        const int Parts = 6;
+        return shot.Shot.Motion is not { } motion ? [shot.View] : Enumerable.Range(0, Parts + 1).Select(i => motion.At(motion.Ticks * (float)i / Parts)).Select(v => Shot.Of(v.Eye, v.Aim));
+    }
+
+    private bool Fits(Try shot, IReadOnlyList<StagePerson> without) => Views(shot).All(v => Fits(shot, v, without));
+
+    private bool Fits(Try shot, Shot view, IReadOnlyList<StagePerson> without)
+    {
+        var eye = view.Eye;
         foreach (var p in people)
         {
             if (FromAxis(p, eye) < Math.Max(p.Radius, 0.3f * p.Size) + 0.15f)
@@ -252,7 +275,7 @@ public sealed class ShotFinder(IReadOnlyList<StagePerson> people, CollisionWorld
             return false;
         foreach (var (i, who) in shot.Shows.Index())
         {
-            if (!ShotFraming.Holds(view, who.Head with { Radius = who.Head.Radius * 0.9f }, _lens) || IsBlocked(eye, who.Eyes, i == 0 ? Tuning.EyeRadius : 0.05f)
+            if (!ShotFraming.Holds(view, who.Head with { Radius = who.Head.Radius * 0.8f }, _lens) || IsBlocked(eye, who.Eyes, i == 0 ? Tuning.EyeRadius : 0.05f)
                 || people.Any(p => p != who && Hides(p, eye, who.Eyes, p.Actor == shot.Shot.Over ? 0.5f : 1)))
                 return false;
         }

@@ -265,6 +265,9 @@ public sealed class StageEdits
             throw new ModEditException(why);
         if (shared == SharedMark.Ask && ShotOthers(plan, aim) is { } others)
             throw new ModEditException(others);
+        // A moving shot's side track would have the camera from it at once.
+        if (ScriptEdits.CameraTracks(_form.Graph, plan.Line).Count > 0)
+            return SetShot(plan, eye, aim);
         var marks = new Marks(this);
         var place = marks.Put(UseOf(plan.Line, plan.PlaceAt, MarkUse.Camera), MarkUse.Camera, eye, shared);
         int? spot = null;
@@ -286,24 +289,30 @@ public sealed class StageEdits
 
     /// <summary>
     /// Has a line show a shot and keep to it, as one step: a cut, aimed, in place of whatever the line did with the camera. Whatever else uses its marks keeps them as they are. How long later moves take
-    /// by default is theirs, and stays.
+    /// by default is theirs, and stays. A shot that moves does so on a side track of its own (<see cref="ScriptEdits.AddCameraTrack"/>), as the player can't read on while the script's own camera moves.
     /// </summary>
-    public StageDone SetShot(ShotPlan plan, Vector3 eye, ShotAim aim)
+    /// <param name="motion">How it moves, or null for one that's still.</param>
+    public StageDone SetShot(ShotPlan plan, Vector3 eye, ShotAim aim, ShotMotion? motion = null)
     {
         if (WhyNot is { } why)
             throw new ModEditException(why);
         var line = _form.Graph[plan.Line] ?? throw new ModEditException("There's no such line.");
         var ops = line.Json["setup"] as JsonArray ?? [];
         var gone = Enumerable.Range(0, ops.Count).Where(i => OpOf(ops[i]) is var op && op.StartsWith("camera.", StringComparison.Ordinal) && op != "camera.time").ToList();
+        var (tracks, isBeside) = (ScriptEdits.CameraTracks(_form.Graph, line.Key), _form.Graph.CardOf(line.Key)?.InTrack is not null);
         var marks = new Marks(this);
         NamedMark? Was(MarkUse use, params string[] kinds) => gone.Where(i => kinds.Contains(OpOf(ops[i]))).Select(i => UseOf(line.Key, i, use)).LastOrDefault(m => m is not null);
         var (was, looked) = (Was(MarkUse.Camera, "camera.cutTo", "camera.moveTo"), Was(MarkUse.Aim, "camera.lookAt", "camera.turnTo"));
-        var place = marks.Put(was, MarkUse.Camera, eye, SharedMark.New);
-        int? spot = aim.Who is null ? marks.Put(looked, MarkUse.Aim, aim.At, SharedMark.New) : null;
-        foreach (var left in gone.SelectMany(i => new[] { UseOf(line.Key, i, MarkUse.Camera), UseOf(line.Key, i, MarkUse.Aim) }.OfType<NamedMark>()).DistinctBy(m => m.Mark))
+        var place = marks.Put(was, MarkUse.Camera, motion?.Eye ?? eye, SharedMark.New);
+        // What goes sideways looks past whoever it's of.
+        var isDrift = motion?.Move == ShotMove.Drift;
+        int? spot = isDrift || aim.Who is null ? marks.Put(looked, MarkUse.Aim, isDrift ? motion!.Aim : aim.At, SharedMark.New) : null;
+        var then = isDrift ? (Place: marks.Put(null, MarkUse.Camera, motion!.ToEye, SharedMark.New), Spot: marks.Put(null, MarkUse.Aim, motion.ToAim, SharedMark.New)) : default;
+        var inTracks = tracks.SelectMany(t => t.Nodes).SelectMany(n => Enumerable.Range(0, _form.Graph[n]!.Setup.Count).Select(i => (Key: n, Op: i)));
+        foreach (var left in gone.Select(i => (line.Key, Op: i)).Concat(inTracks).Select(o => UseOf(o.Key, o.Op, Ops.First(u => u.Value.Contains(OpOf(_form.Graph[o.Key]!.Setup[o.Op]))).Key)).OfType<NamedMark>().Distinct())
         {
             // Of a cut and a move, or an aim at a spot, one's mark has no more use.
-            if (left.Mark != was?.Mark && (spot is null || left.Mark != looked?.Mark))
+            if (left != was && (spot is null || left != looked))
                 marks.Leave(User(left));
         }
         Session.Edit($"Set the shot of {_form.Says(line.Key)}", mod =>
@@ -311,17 +320,57 @@ public sealed class StageEdits
             marks.Do(mod);
             mod.Change(_form.Script, r =>
             {
+                Write(r);
+                if (motion is not null && !isBeside)
+                    ScriptEdits.AddCameraTrack(r, line.Key, _form.Names, [.. Steps().Select(s => new JsonArray([.. s]))]);
+            });
+
+            // What the camera does, and what it does once that's done.
+            IEnumerable<JsonObject[]> Steps()
+            {
+                var (who, and) = spot is null ? (aim.Who?.ToString(), aim.And?.ToString()) : (null, null);
+                JsonObject[] cut = [Aimed(null, "camera.cutTo", place, null, null), Aimed(null, "camera.lookAt", spot, who, and)];
+                if (isDrift)
+                    return [cut, [Timed(Aimed(null, "camera.moveTo", then.Place, null, null)), Timed(Aimed(null, "camera.turnTo", then.Spot, null, null))]];
+                if (motion is null)
+                    return [cut];
+                var round = Timed(Aimed(null, "camera.goRound", spot, who, and));
+                round["degrees"] = motion.Degrees;
+                if (motion.Move != ShotMove.Orbit)
+                {
+                    var off = motion.ToEye - motion.Middle;
+                    round["distance"] = MathF.Round(new Vector2(off.X, off.Z).Length(), 2);
+                    round["height"] = MathF.Round(off.Y, 2);
+                }
+                if (motion.Degrees == 0)
+                    round.Remove("degrees");
+                return [[.. cut, round]];
+            }
+
+            JsonObject Timed(JsonObject op)
+            {
+                op["ticks"] = motion!.Ticks;
+                return op;
+            }
+
+            void Write(JsonObject r)
+            {
+                ScriptEdits.RemoveCameraTracks(r, line.Key);
                 var path = ScriptForm.PathOf(line.Key).Field("setup");
                 var now = (path.In(r) as JsonArray)?.Select(o => (JsonObject)o!.DeepClone()).ToList() ?? [];
                 var (who, and) = (aim.Who?.ToString(), aim.And?.ToString());
-                var at = gone.Count > 0 ? gone[0] : now.Count;
-                foreach (var i in gone.AsEnumerable().Reverse())
+                // The tracks' starts have gone with their nodes.
+                var starts = tracks.Select(t => t.Op).ToList();
+                var left = gone.Select(i => i - starts.Count(s => s < i)).ToList();
+                var at = left.Count > 0 ? left[0] : now.Count;
+                foreach (var i in left.AsEnumerable().Reverse())
                     now.RemoveAt(i);
                 // No one can be aimed at before they've come in.
                 at = Math.Max(at, now.FindLastIndex(o => OpOf(o) == "actor.spawn" && o["entity"]?.ToString() is { } entity && (entity == who || entity == and)) + 1);
-                now.InsertRange(at, [Aimed(null, "camera.cutTo", place, null, null), Aimed(null, "camera.lookAt", spot, who, and)]);
-                FormEdits.Set(r, Script, path, new JsonArray([.. now]));
-            });
+                if (motion is null || isBeside)
+                    now.InsertRange(at, Steps().SelectMany(s => s));
+                FormEdits.Set(r, Script, path, now.Count == 0 ? null : new JsonArray([.. now]));
+            }
         });
         return marks.Done;
     }

@@ -15,7 +15,7 @@ internal sealed class StageHand(ScriptView page, MainView main)
 
     /// <param name="steps">
     /// With semicolons between: <c>look FROM AT</c>, <c>line KEY</c>, <c>click WHAT</c>, <c>double WHAT</c>, <c>drag WHAT PLACE</c>, <c>hold WHAT PLACE</c>, <c>lift PIXELS</c>, <c>key F4</c>,
-    /// <c>button TEXT</c>, <c>frame NAME</c> and <c>focus NAME</c>, which tick someone in the gallery of shots, <c>keep LEFT RIGHT</c> and <c>cross</c>, for its 180° line, <c>point N</c> and <c>shot N</c>, which point at one of its pictures and pick it, <c>stage N</c>, the one it's staged by, <c>spot CHUNK PLACE</c>, on the map that asks for one, <c>answer N</c>, the button of what's asked, and <c>picture FILE</c>, of its window. What's taken hold of is someone by name, with _ for a space, a mark by its number, or <c>dot</c>.
+    /// <c>button TEXT</c>, <c>frame NAME</c> and <c>focus NAME</c>, which tick someone in the gallery of shots, <c>keep LEFT RIGHT</c> and <c>cross</c>, for its 180° line, <c>move N SECONDS</c>, what its shots do, <c>wait FRAMES</c>, <c>point N</c> and <c>shot N</c>, which point at one of its pictures and pick it, <c>stage N</c>, the one it's staged by, <c>spot CHUNK PLACE</c>, on the map that asks for one, <c>answer N</c>, the button of what's asked, and <c>picture FILE</c>, of its window. What's taken hold of is someone by name, with _ for a space, a mark by its number, or <c>dot</c>.
     /// </param>
     public async Task DoAsync(string steps)
     {
@@ -88,6 +88,13 @@ internal sealed class StageHand(ScriptView page, MainView main)
             case "keep":
                 Gallery.Keep(words.ElementAtOrDefault(1)?.Replace('_', ' '), words.ElementAtOrDefault(2)?.Replace('_', ' '));
                 await Gallery.Taken;
+                break;
+            case "move":
+                Gallery.Move(int.Parse(words[1], CultureInfo.InvariantCulture) - 1, double.Parse(words[2], CultureInfo.InvariantCulture));
+                await Gallery.Taken;
+                break;
+            case "wait":
+                await Frames(int.Parse(words[1], CultureInfo.InvariantCulture));
                 break;
             case "cross":
                 Gallery.Crosses.ButtonPressed = !Gallery.Crosses.ButtonPressed;

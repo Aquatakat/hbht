@@ -261,6 +261,63 @@ public sealed class StageEditsTests(Na10Import fixture)
         IsShot(s, "1", both.Eye, both.Aim.At);
     });
 
+    /// <summary>A shot that moves goes as it was shown to, on a side track of its own, and the player reads on as before. Another takes its place, and a still one, here or on the next line, ends it.</summary>
+    [Fact]
+    public void AMovingShotGoesAsItWasShown() => With(Two, s =>
+    {
+        // Nothing of the talk's own has the camera after the first line.
+        s.Edit("Leave the camera be", mod => mod.Change(Talk, r =>
+        {
+            foreach (var n in new[] { 2, 3 })
+                r["nodes"]!.AsArray()[n]!.AsObject().Remove("setup");
+        }));
+        var script = s.Plugins.Get<ScriptRecord>(Talk);
+        var scene = new StageScene(new StageGiven(s.Plugins, GameState.NewGame(s.Plugins).Save() with { Plugins = [] }, new Dictionary<RecordId, int>()), Start(s, Talk));
+        var (film, span) = Film(s, "1");
+        var (length, points, count) = (span.Last - span.First, Points(s), script.Nodes.Count);
+        var finder = new ShotFinder(ShotFinder.People(film, span, StageShot.Targets(film, span, script, 1)), scene.Zone.World, scene.Drawn, hasBox: true);
+        var ticks = length - 20;
+        foreach (var (move, focus) in new[] { (ShotMove.PushIn, new[] { 1 }), (ShotMove.PullOut, [0, 1]), (ShotMove.Orbit, [1]), (ShotMove.Drift, [1]) })
+        {
+            var found = finder.Find([0, 1], focus, move: move, ticks: ticks);
+            Assert.NotEmpty(found);
+            var shot = found[0];
+            var motion = shot.Motion!;
+            Assert.Equal((move, ticks), (motion.Move, motion.Ticks));
+            Edits(s).SetShot(Plan(s, "1"), shot.Eye, shot.Aim, motion);
+            IsFine(s);
+            Assert.Equal(("track.start", "camera"), Setup(s, "1") is [{ } only] ? ((string?)only["op"], (string?)only["track"]) : default);
+            var (played, at) = Film(s, "1");
+            Assert.Equal(length, at.Last - at.First);
+            // It starts within a few ticks of the line.
+            var worst = Enumerable.Range(0, 6).Min(late => Enumerable.Range(6, ticks - 6).Max(i => motion.At(i - late) is var (eye, aim) && played.Frames[at.First + i] is var frame
+                ? Math.Max(Vector3.Distance(eye, frame.Eye), 2 * (1 - Vector3.Dot(Vector3.Normalize(aim - eye), Vector3.Normalize(frame.Aim - frame.Eye)))) : 0));
+            Assert.True(worst < 0.05f, $"{move} is {worst} off");
+        }
+        // Each took the last one's place, marks and all: the drift has four of its own, and two nodes.
+        Assert.Equal((points + 4, count + 2), (Points(s), s.Plugins.Get<ScriptRecord>(Talk).Nodes.Count));
+
+        // Another on the next line has the same track, and a cut after that ends it with nothing to stop.
+        var orbit = finder.Find([0, 1], [0], move: ShotMove.Orbit)[0];
+        Edits(s).SetShot(Plan(s, "2"), orbit.Eye, orbit.Aim, orbit.Motion);
+        Assert.Equal("camera", (string?)Setup(s, "2")[0]!["track"]);
+        var still = finder.Find([0, 1], [0, 1])[0];
+        Edits(s).SetShot(Plan(s, "3"), still.Eye, still.Aim);
+        IsShot(s, "3", still.Eye, still.Aim.At);
+        Assert.DoesNotContain(Film(s, "3").Film.Problems.ToList(), p => p.Node < 4);
+
+        // A still one in its place takes it out, as does a view.
+        Edits(s).SetShot(Plan(s, "1"), still.Eye, still.Aim);
+        Edits(s).SetCamera(Plan(s, "2"), still.Eye, still.Aim, SharedMark.Ask);
+        foreach (var key in new[] { "1", "2" })
+        {
+            Assert.Equal(["camera.cutTo", "camera.lookAt"], Setup(s, key).Select(o => (string?)o!["op"]));
+            IsShot(s, key, still.Eye, still.Aim.At);
+        }
+        Assert.Equal((points + 3, count), (Points(s), s.Plugins.Get<ScriptRecord>(Talk).Nodes.Count));
+        IsFine(s);
+    });
+
     /// <summary>A 180° line holds from the line that sets it until one that sets another or ends it, whoever has the place in the party, and the scene plays as it did.</summary>
     [Fact]
     public void ALineOfActionHoldsTillItsChanged() => With(Two, s =>

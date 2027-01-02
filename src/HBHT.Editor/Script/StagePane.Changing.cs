@@ -170,7 +170,7 @@ public partial class StagePane
         new ShotGallery(asked, shot =>
         {
             StageDone? done = null;
-            if (Do(() => done = tools.Edits.SetShot(tools.Plan, shot.Eye, shot.Aim), (tools.Key, ShotWay.Cut, shot.Eye.ToGodot(), shot.Aim.At.ToGodot())))
+            if (Do(() => done = tools.Edits.SetShot(tools.Plan, shot.Eye, shot.Aim, shot.Motion), (tools.Key, shot.Motion is null ? ShotWay.Cut : ShotWay.Round, (shot.Motion?.Eye ?? shot.Eye).ToGodot(), shot.Aim.At.ToGodot())))
                 Say($"The shot is set{on}", done!);
         }).Ask(GetWindow());
     }

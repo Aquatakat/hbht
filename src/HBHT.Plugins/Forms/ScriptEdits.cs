@@ -495,6 +495,63 @@ public static class ScriptEdits
         return KeyOf(made);
     }
 
+    /// <summary>What a side track that has a moving shot is called. Each takes the last one's place, so that none needs stopping.</summary>
+    private const string CameraTrack = "camera";
+
+    /// <summary>
+    /// The side tracks that a node starts for its camera alone, as a moving shot's is: with which of the setup's ops starts each, and the nodes of it, which only move the camera and wait, and which
+    /// nothing else goes to.
+    /// </summary>
+    public static IReadOnlyList<(int Op, string Track, IReadOnlyList<string> Nodes)> CameraTracks(ScriptGraph graph, string key)
+    {
+        var found = new List<(int, string, IReadOnlyList<string>)>();
+        foreach (var (i, op) in (graph[key]?.Setup ?? []).Index())
+        {
+            if ((string?)op["op"] != "track.start" || op["loops"]?.ToString() == "true" || op["node"]?.ToString() is not { } first)
+                continue;
+            var nodes = new List<string>();
+            for (var at = graph[first]; at is not null; at = at.Links is [var next] ? graph[next] : null)
+            {
+                if (nodes.Contains(at.Key) || at is not { Kind: ScriptNodeKind.Line, Text.Length: 0, Note: null, Does: null or "script.wait" or "camera.wait", Links.Count: <= 1 }
+                    || !at.Setup.All(o => ((string?)o["op"])?.StartsWith("camera.", StringComparison.Ordinal) == true && (string?)o["op"] != "camera.time") || graph.Into(at.Key).Any(f => !nodes.Contains(f.From) && f.From != key))
+                {
+                    nodes.Clear();
+                    break;
+                }
+                nodes.Add(at.Key);
+            }
+            if (nodes.Count > 0 && graph.Steps.SelectMany(s => s.Starts).Count(s => s.Node == first) == 1)
+                found.Add((i, op["track"]?.ToString() ?? "", nodes));
+        }
+        return found;
+    }
+
+    /// <summary>Takes out the side tracks that a node starts for its camera alone (<see cref="CameraTracks"/>).</summary>
+    public static void RemoveCameraTracks(JsonObject script, string key) => Take(script, [.. CameraTracks(new ScriptGraph(script), key).SelectMany(t => t.Nodes)]);
+
+    /// <summary>Starts a side track as a node is reached that only moves the camera, in so many steps, each but the last of which waits a tick for its cuts to be done.</summary>
+    public static void AddCameraTrack(JsonObject script, string key, ScriptNames names, IReadOnlyList<JsonArray> steps)
+    {
+        // One of that name that does more is the author's own.
+        var graph = new ScriptGraph(script);
+        var others = graph.Steps.SelectMany(s => s.Starts.Select(t => t.Track).Except(CameraTracks(graph, s.Key).Select(t => t.Track))).ToHashSet();
+        var track = CameraTrack;
+        for (var i = 2; others.Contains(track); i++)
+            track = $"{CameraTrack}{i}";
+        var at = AddTrack(script, key, names, track);
+        foreach (var (i, setup) in steps.Index())
+        {
+            if (i > 0)
+            {
+                Put(Find(script, at), "effect", new JsonObject { ["op"] = "script.wait", ["ticks"] = 1 });
+                var next = Made(script, names, "", null, at);
+                Link(Find(script, at), [KeyOf(next)]);
+                at = KeyOf(next);
+            }
+            Put(Find(script, at), "setup", setup);
+        }
+    }
+
     /// <summary>Has a side track stopped as a node is reached, before the rest of its setup, so that what the track moved is free for that.</summary>
     public static void StopTrack(JsonObject script, string key, string track)
     {

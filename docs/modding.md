@@ -321,6 +321,8 @@ In the editor, a new cut-scene has no place yet: **Pick a spot on the map…** b
 
 **To pick a shot**, choose the line and press **Shots…**, under the picture or in its right-click menu. You get pictures of the scene from every angle that works there: close-ups, over a shoulder, everyone together. Tick who may be **In frame** and who to **Focus on**, point at a picture to see it large, and click the one you want.
 
+Under **Movement** the camera can push in, pull out, drift or go round while the line is read. Point at a picture to watch it. The move goes on a side track, so the player can press on as usual, and the next shot you pick takes over by itself: there's nothing to stop.
+
 Shots that jump from one side of two people to the other have them swap places on the screen, which is hard to follow. To keep to one side, pick who stays **On the left** and who **On the right** under *180° line*. Every later line's shots then keep to that side too, until you change it.
 
 **To set a shot yourself**, press F6 for the view from outside and fly to where the camera should be, as on the map. Then press **Use this view**, or F4, and the line's camera is there. The marks are made and numbered for you. Beside the button is what it will be aimed at: someone in the middle of the view, whom the shot goes with if you move them later, or else that spot. A double-click on someone looks straight at them.

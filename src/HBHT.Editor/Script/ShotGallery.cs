@@ -53,6 +53,17 @@ internal sealed partial class ShotGallery : AcceptDialog
     private readonly CheckBox _crosses = new() { Text = "Show shots that cross it", FocusMode = Control.FocusModeEnum.None };
     private readonly Label _sidesSay = new() { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(Large.X, 0), Modulate = EditorTheme.Name };
     private (StagePerson Left, StagePerson Right)? _sides;
+
+    private static readonly (ShotMove Move, string Name)[] Moves = [(ShotMove.Still, "Still"), (ShotMove.PushIn, "Slow push in"), (ShotMove.PullOut, "Slow pull out"), (ShotMove.Drift, "Sideways drift"), (ShotMove.Orbit, "Slow orbit")];
+
+    // What was picked last, for the next line.
+    private static int _lastMove;
+    private static double _lastSeconds = 8;
+
+    private readonly OptionButton _move = new() { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, FocusMode = Control.FocusModeEnum.None };
+    private readonly SpinBox _seconds = new() { MinValue = 1, MaxValue = 60, Step = 0.5, Suffix = "s", CustomMinimumSize = new Vector2(92, 0), TooltipText = "How long the move takes" };
+    private FoundShot? _over;
+    private double _played;
     private StageScreen? _screen;
     private ShotFinder? _finder;
     private int _round;
@@ -70,6 +81,8 @@ internal sealed partial class ShotGallery : AcceptDialog
         _cover.AddChild(wait);
         side.AddChild(_stage);
         side.AddChild(_name);
+        side.AddChild(new HSeparator());
+        side.AddChild(MakeMove());
         side.AddChild(new HSeparator());
         side.AddChild(MakePeople());
         side.AddChild(new HSeparator());
@@ -107,6 +120,14 @@ internal sealed partial class ShotGallery : AcceptDialog
     }
 
     internal CheckBox Crosses => _crosses;
+
+    /// <summary>Picks what the shots do, by its place in the list.</summary>
+    internal void Move(int at, double seconds)
+    {
+        _seconds.SetValueNoSignal(_lastSeconds = seconds);
+        _move.Select(at);
+        _move.EmitSignal(OptionButton.SignalName.ItemSelected, at);
+    }
 
     private string NameOf(int actor)
     {
@@ -153,6 +174,32 @@ internal sealed partial class ShotGallery : AcceptDialog
         var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
         scroll.AddChild(grid);
         return scroll;
+    }
+
+    private HBoxContainer MakeMove()
+    {
+        var row = new HBoxContainer();
+        row.AddChild(new Label
+        {
+            Text = "Movement", MouseFilter = Control.MouseFilterEnum.Stop,
+            TooltipText = "What the camera does while the line is read. A shot that moves goes on a side track, so the player can read on.\nPoint at a picture to see it move.",
+        });
+        foreach (var (_, name) in Moves)
+            _move.AddItem(name);
+        _move.Select(_lastMove);
+        _seconds.SetValueNoSignal(_lastSeconds);
+        _seconds.Visible = _lastMove > 0;
+        _move.ItemSelected += at =>
+        {
+            _lastMove = (int)at;
+            _seconds.Visible = at > 0;
+            TakeAgain();
+        };
+        // How long it takes changes nothing of where it goes, so the pictures stay.
+        _seconds.ValueChanged += to => _lastSeconds = to;
+        row.AddChild(_move);
+        row.AddChild(_seconds);
+        return row;
     }
 
     private void TakeAgain() => Taken = BackgroundTask.Report(ShowAsync());
@@ -278,7 +325,7 @@ internal sealed partial class ShotGallery : AcceptDialog
             return;
         var round = ++_round;
         List<int> framed = [.. _ticks.Where(t => t.Value.Framed.ButtonPressed).Select(t => t.Key)], focus = [.. _ticks.Where(t => t.Value.Focus.ButtonPressed).Select(t => t.Key)];
-        var shots = _finder.Find(framed, focus, _sides is var (left, right) ? new ShotSides(left.Eyes, right.Eyes) : null, _crosses.ButtonPressed);
+        var shots = _finder.Find(framed, focus, _sides is var (left, right) ? new ShotSides(left.Eyes, right.Eyes) : null, _crosses.ButtonPressed, Moves[_lastMove].Move);
         foreach (var old in _groups.GetChildren())
             old.QueueFree();
         _cells.Clear();
@@ -287,6 +334,7 @@ internal sealed partial class ShotGallery : AcceptDialog
             _groups.AddChild(new Label
             {
                 Text = _people.Count == 0 ? "There's nobody on the stage at this line yet." : focus.Count == 0 ? "Tick who the shot is to focus on."
+                    : _lastMove > 0 && _finder.Find(framed, focus, _sides is var (l, r) ? new ShotSides(l.Eyes, r.Eyes) : null, _crosses.ButtonPressed).Count > 0 ? "Nothing that moves this way has a clear view all the way. Pick another movement, or Still."
                     : _sides is not null && !_crosses.ButtonPressed ? "No shot on this side of the 180° line has all of them in it with nothing in the way. Show shots that cross it, or untick someone under In frame."
                     : "No shot has all of them in it with nothing in the way. Untick someone under In frame, or focus on fewer.",
                 AutowrapMode = TextServer.AutowrapMode.WordSmart,
@@ -326,11 +374,13 @@ internal sealed partial class ShotGallery : AcceptDialog
         {
             if (_cover.Visible)
                 return;
+            (_over, _played) = (shot, 0);
             See(shot);
             _name.Text = name;
         };
         cell.MouseExited += () =>
         {
+            _over = null;
             if (!_cover.Visible)
                 ShowNow();
         };
@@ -338,20 +388,36 @@ internal sealed partial class ShotGallery : AcceptDialog
         {
             Hide();
             QueueFree();
-            _picked(shot);
+            _picked(Timed(shot));
         };
         _cells.Add(cell);
         return cell;
     }
 
-    /// <summary>Has the large picture be of a shot.</summary>
-    private void See(FoundShot shot) => _screen!.Show(_of.Film, _of.Span.Moment, _of.Film.Frames[_of.Span.Moment] with { Eye = shot.Eye, Aim = shot.Aim.At, Brightness = 1, Middle = null });
+    /// <summary>A shot as long as it's to be.</summary>
+    private static FoundShot Timed(FoundShot shot) => shot.Motion is { } motion ? shot with { Motion = motion with { Ticks = (int)Math.Round(_lastSeconds * 60) } } : shot;
+
+    /// <summary>Has the large picture be of a shot: where it is, or while it's played, where it has got to.</summary>
+    private void See(FoundShot shot, float? tick = null)
+    {
+        var (eye, aim) = tick is { } at && Timed(shot).Motion is { } motion ? motion.At(Math.Min(at, motion.Ticks)) : (shot.Eye, shot.Aim.At);
+        _screen!.Show(_of.Film, _of.Span.Moment, _of.Film.Frames[_of.Span.Moment] with { Eye = eye, Aim = aim, Brightness = 1, Middle = null });
+    }
+
+    /// <summary>Plays the one that's pointed at, over and over, with a second's rest at its end.</summary>
+    public override void _Process(double delta)
+    {
+        if (_over is not { Motion: not null } shot || _cover.Visible)
+            return;
+        _played = (_played + delta * 60) % (_lastSeconds * 60 + 60);
+        See(shot, (float)_played);
+    }
 
     /// <summary>Has it be what the line shows now.</summary>
     private void ShowNow()
     {
         _screen!.Show(_of.Film, _of.Span.Moment);
-        _name.Text = "The line's shot now. Point at a picture to see it here.";
+        _name.Text = _lastMove > 0 ? "The line's shot now. Point at a picture to see it move." : "The line's shot now. Point at a picture to see it here.";
     }
 
     private string Says(ShotSize size, int? over, int framed, IReadOnlyList<int> focus) => size switch
