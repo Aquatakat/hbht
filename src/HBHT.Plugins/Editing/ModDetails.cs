@@ -74,6 +74,12 @@ public sealed class ModDetails(ModSession session)
 
     public void SetVersion(string version) => Set("Change the mod's version", Manifest with { Version = version.Trim() });
 
+    /// <summary>Who made the mod, for players. Nothing takes it out.</summary>
+    public void SetAuthor(string author) => Set("Change the mod's author", Manifest with { Author = author.Trim() is { Length: > 0 } said ? said : null });
+
+    /// <summary>What the mod does, for players. Nothing takes it out.</summary>
+    public void SetDescription(string description) => Set("Change the mod's description", Manifest with { Description = description.Trim() is { Length: > 0 } said ? said : null });
+
     /// <summary>Has the mod need a plugin, or not. What it says of one it no longer needs stays as it is, and is a problem for as long as it does.</summary>
     public void Need(string id, bool needed)
     {
@@ -89,7 +95,7 @@ public sealed class ModDetails(ModSession session)
     private void Set(string what, PluginManifest manifest)
     {
         var was = Manifest;
-        if (manifest.Name != was.Name || manifest.Version != was.Version || manifest.Dependencies != was.Dependencies)
+        if (manifest.Name != was.Name || manifest.Version != was.Version || manifest.Author != was.Author || manifest.Description != was.Description || manifest.Dependencies != was.Dependencies)
             session.Edit(what, mod => mod.SetManifest(manifest));
     }
 

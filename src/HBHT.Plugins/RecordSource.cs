@@ -78,6 +78,7 @@ internal sealed partial class LostRecords
         var copy = new LostRecords();
         copy._broken.UnionWith(_broken);
         copy._missing.UnionWith(_missing);
+        copy._off.UnionWith(_off);
         copy._cycle.UnionWith(_cycle);
         copy._records.UnionWith(_records);
         copy._misspelt.UnionWith(_misspelt);
@@ -91,6 +92,7 @@ internal sealed partial class LostRecords
 
     private readonly HashSet<string> _broken = new(StringComparer.Ordinal);
     private readonly HashSet<string> _missing = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _off = new(StringComparer.Ordinal);
     private readonly HashSet<string> _cycle = new(StringComparer.Ordinal);
     private readonly HashSet<RecordId> _records = [];
     // Records whose IDs don't parse, by namespace and key: the type is what's most often misspelt, and a reference elsewhere may have it right.
@@ -112,6 +114,11 @@ internal sealed partial class LostRecords
         if (IdField().Match(text) is { Success: true } id)
             _broken.Add(id.Groups[1].Value);
     }
+
+    /// <summary>A mod the player turned off (<see cref="Installed.ModChoices"/>).</summary>
+    public void AddOff(string plugin) => _off.Add(plugin);
+
+    public bool IsOff(string plugin) => _off.Contains(plugin);
 
     /// <summary>A plugin another needs, which isn't there.</summary>
     public void AddMissing(string plugin) => _missing.Add(plugin);

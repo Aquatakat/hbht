@@ -6,13 +6,17 @@ namespace HBHT.Plugins;
 /// <param name="Dependencies">Plugins that must be loaded, and load, before this one.</param>
 /// <param name="LoadAfter">Plugins this one loads after when they're present.</param>
 /// <param name="Import">Set on what the importer writes, the base plugin and its two mods (<see cref="ImporterMods"/>): what it was made from.</param>
+/// <param name="Author">Who made it, as they'd be called, for players.</param>
+/// <param name="Description">What it does, in a sentence or two, for players.</param>
 public sealed record PluginManifest(
     string Id,
     string Name,
     string Version,
     IReadOnlyList<string>? Dependencies = null,
     IReadOnlyList<string>? LoadAfter = null,
-    ImportInfo? Import = null)
+    ImportInfo? Import = null,
+    string? Author = null,
+    string? Description = null)
 {
     public const string FileName = "plugin.json";
 }

@@ -156,7 +156,7 @@ public sealed partial class ModProject
     }
 
     /// <summary>
-    /// Changes the mod's name, version, dependencies and load-after, in the text of its <c>plugin.json</c>. A new ID is refused, as it's the
+    /// Changes the mod's name, version, author, description, dependencies and load-after, in the text of its <c>plugin.json</c>. A new ID is refused, as it's the
     /// namespace of every record the mod has and of every save that names one, and so is a new dependency that isn't installed or needs this mod.
     /// </summary>
     public void SetManifest(PluginManifest manifest)
@@ -178,7 +178,7 @@ public sealed partial class ModProject
             var want = RecordJson.Copy(old);
             foreach (var (name, value) in new (string, JsonNode?)[]
             {
-                ("name", manifest.Name), ("version", manifest.Version), ("dependencies", List(manifest.Dependencies)), ("loadAfter", List(manifest.LoadAfter)),
+                ("name", manifest.Name), ("version", manifest.Version), ("author", Said(manifest.Author)), ("description", Said(manifest.Description)), ("dependencies", List(manifest.Dependencies)), ("loadAfter", List(manifest.LoadAfter)),
             })
             {
                 if (value is not null)
@@ -190,6 +190,8 @@ public sealed partial class ModProject
             rewriter.Value(JsonSpan.Read(text), old, want);
             Put(PluginManifest.FileName, rewriter.Result());
         });
+
+        static JsonNode? Said(string? text) => string.IsNullOrWhiteSpace(text) ? null : text;
 
         static JsonArray? List(IReadOnlyList<string>? ids) => ids is null or { Count: 0 } ? null : [.. ids.Select(i => (JsonNode)i)];
     }

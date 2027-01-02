@@ -66,7 +66,12 @@ public sealed record Plugin(string Directory, PluginManifest Manifest)
     /// <summary>Reads a folder's <c>plugin.json</c>. One that can't be read, or whose ID isn't one, throws what's wrong with it, without the file's name.</summary>
     public static Plugin Open(string directory)
     {
-        var text = PluginJson.ReadFile(Path.Combine(directory, PluginManifest.FileName));
+        return new Plugin(directory, ReadManifest(PluginJson.ReadFile(Path.Combine(directory, PluginManifest.FileName))));
+    }
+
+    /// <summary>Reads a <c>plugin.json</c>'s text, without its mark, as <see cref="Open"/> does.</summary>
+    internal static PluginManifest ReadManifest(ReadOnlyMemory<byte> text)
+    {
         PluginJson.CheckText(text);
         var manifest = JsonSerializer.Deserialize<PluginManifest>(text.Span, PluginJson.Options)
             ?? throw new InvalidDataException("It holds nothing.");
@@ -76,7 +81,7 @@ public sealed record Plugin(string Directory, PluginManifest Manifest)
             throw new InvalidDataException($"\"{manifest.Id}\" isn't a valid plugin ID ([a-z0-9_]+).");
         if ((manifest.Dependencies ?? []).Concat(manifest.LoadAfter ?? []).Any(id => id is null))
             throw new InvalidDataException("Its dependencies and loadAfter are lists of plugins' IDs, and one is null.");
-        return new Plugin(directory, manifest);
+        return manifest;
     }
 }
 

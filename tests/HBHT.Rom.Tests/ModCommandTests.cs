@@ -77,6 +77,39 @@ public sealed partial class ModCommandTests(CommandPlugins plugins, Na10Import i
 
     private string File(string mod, string file) => System.IO.File.ReadAllText(Path.Combine(plugins.Folder, mod, file));
 
+    // ---- What's installed ------------------------------------------------------------------------------------------------
+
+    /// <summary>A mod is packaged, deleted, installed from its package, turned off and on, and moved, each said.</summary>
+    [Fact]
+    public void AModIsPackagedAndInstalledAndTurnedOffByCommand()
+    {
+        New("boxed");
+        New("needy");
+        Does("about", "--needs", "boxed", "-m", "needy");
+        Does("about", "--author", "Maren", "--description", "Bows.", "-m", "boxed");
+        Does("make", "boxed:flag/met", "Met", "-m", "boxed");
+        var file = Path.Combine(Path.GetTempPath(), $"hbht-test-{Guid.NewGuid():N}.hbhp");
+        try
+        {
+            Assert.Contains("Packaged boxed 1.0.0", Does("package", file, "-m", "boxed"), StringComparison.Ordinal);
+            Assert.Contains("installed already", Refuses("install", file), StringComparison.Ordinal);
+            Assert.Contains("Turned off with it: needy", Does("uninstall", "boxed"), StringComparison.Ordinal);
+            Assert.Contains("Installed boxed", Does("install", file), StringComparison.Ordinal);
+        }
+        finally
+        {
+            System.IO.File.Delete(file);
+        }
+        Assert.Contains("Maren", Does("about", "-m", "boxed"), StringComparison.Ordinal);
+        Assert.Matches(@"needy .*\(off\)", Does("list"));
+        Assert.Contains("needy is on.", Does("on", "needy"), StringComparison.Ordinal);
+        // As far as it can go, which is next to the one it needs. It's there already where no other test's mods are between them.
+        Run("", "order", "needy", "-99");
+        Assert.Contains("A mod has to load after A mod", Refuses("order", "needy", "-1"), StringComparison.Ordinal);
+        Does("uninstall", "needy");
+        Does("uninstall", "boxed");
+    }
+
     // ---- The sample ------------------------------------------------------------------------------------------------------
 
     /// <summary>One of the game's chests that's made to reach further by command is found from there: the cells that listed it go in the same edit.</summary>

@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using HBHT.Plugins.Installed;
 
 namespace HBHT.Plugins;
 
@@ -91,7 +92,7 @@ public sealed partial class PluginSet
     }
 
     /// <summary>
-    /// Loads the base plugin and every other plugin in <paramref name="pluginsDirectory"/>: the base first, then the rest in
+    /// Loads the base plugin and every other plugin in <paramref name="pluginsDirectory"/> that the player hasn't turned off (<see cref="ModChoices"/>): the base first, then the rest in
     /// <see cref="LoadOrder"/>. A plugin's folder must be named for its ID, as the ID is also its namespace; only the base
     /// plugin's, <see cref="BasePlugin.Folder"/>, differs (it holds <c>aidyn</c>). Anything wrong with them is an
     /// <see cref="InvalidDataException"/> that lists it all.
@@ -109,8 +110,11 @@ public sealed partial class PluginSet
         var basePlugin = Plugin.Open(Path.Combine(pluginsDirectory, BasePlugin.Folder));
         var (problems, lost) = (new List<LoadProblem>(), new LostRecords());
         var byId = new Dictionary<string, Plugin>(StringComparer.Ordinal) { [basePlugin.Manifest.Id] = basePlugin };
+        var choices = ModChoices.Read(pluginsDirectory);
+        foreach (var off in choices.Off)
+            lost.AddOff(off);
         var others = Directory.EnumerateDirectories(pluginsDirectory)
-            .Where(d => !string.Equals(Path.GetFileName(d), BasePlugin.Folder, StringComparison.OrdinalIgnoreCase) &&
+            .Where(d => choices.IsOn(FolderOf(d)) && !string.Equals(Path.GetFileName(d), BasePlugin.Folder, StringComparison.OrdinalIgnoreCase) &&
                 File.Exists(Path.Combine(d, PluginManifest.FileName)))
             .Order(StringComparer.Ordinal)
             .Select(d => Open(d, problems, lost)).OfType<Plugin>()
@@ -129,7 +133,7 @@ public sealed partial class PluginSet
             problems.Add(new LoadProblem(first ? id : folder, message) { File = PluginManifest.FileName });
         }
         byId.Remove(basePlugin.Manifest.Id);
-        return Merge([basePlugin, .. LoadOrder([.. byId.Values], problems, lost)], problems, lost);
+        return Merge([basePlugin, .. LoadOrder([.. byId.Values], problems, lost, choices.Order)], problems, lost);
     }
 
     /// <summary>
@@ -225,13 +229,14 @@ public sealed partial class PluginSet
 
     /// <summary>
     /// Puts plugins in the order they load: each after its <see cref="PluginManifest.Dependencies"/> and, when the plugin is
-    /// present, its <see cref="PluginManifest.LoadAfter"/>, and otherwise the importer's first (<see cref="ImporterMods"/>) and then by ID, so the order doesn't depend on the folders'
+    /// present, its <see cref="PluginManifest.LoadAfter"/>, and otherwise as the player has them (<paramref name="chosen"/>), then by ID, with the importer's (<see cref="ImporterMods"/>) before all where the player hasn't said, so the order doesn't depend on the folders'
     /// names. A dependency that isn't among the plugins is left for <c>Merge</c> to report (the base plugin, which loads before
     /// all of these, is one), and a <c>LoadAfter</c> that isn't is ignored. A cycle is a problem naming the plugins in it, and is
     /// broken at a plugin that only loads after another in it, if there's one, else at the first by ID.
     /// </summary>
-    internal static List<Plugin> LoadOrder(IReadOnlyList<Plugin> plugins, List<LoadProblem> problems, LostRecords lost)
+    internal static List<Plugin> LoadOrder(IReadOnlyList<Plugin> plugins, List<LoadProblem> problems, LostRecords lost, IReadOnlyList<string>? chosen = null)
     {
+        var places = (chosen ?? []).Distinct(StringComparer.Ordinal).Select((id, at) => (id, at)).ToDictionary(p => p.id, p => p.at, StringComparer.Ordinal);
         var byId = new SortedDictionary<string, Plugin>(plugins.ToDictionary(p => p.Manifest.Id, StringComparer.Ordinal), StringComparer.Ordinal);
 
         // after[x] holds the plugins x loads after.
@@ -244,7 +249,7 @@ public sealed partial class PluginSet
         while (ordered.Count < byId.Count)
         {
             // byId is sorted by ID, so the first plugin that's ready is the least ID of those that are. What the importer wrote goes before anyone's mods, which change the game as it's left by it.
-            var next = byId.Keys.OrderBy(id => byId[id].Manifest.Import is null ? 1 : 0).FirstOrDefault(id => !placed.Contains(id) && after[id].All(placed.Contains));
+            var next = byId.Keys.OrderBy(id => places.TryGetValue(id, out var at) ? at : byId[id].Manifest.Import is null ? int.MaxValue : -1).FirstOrDefault(id => !placed.Contains(id) && after[id].All(placed.Contains));
             if (next is null)
             {
                 var stuck = new SortedSet<string>(byId.Keys.Where(id => !placed.Contains(id)), StringComparer.Ordinal);
@@ -289,7 +294,7 @@ public sealed partial class PluginSet
             if (loaded.Contains(dependency))
                 continue;
             var later = _loadIndex.ContainsKey(dependency);
-            Report(plugin, new LoadProblem(id, $"Plugin {id} needs {dependency}{(later ? " to load before it" : ", which isn't installed")}.") { File = PluginManifest.FileName },
+            Report(plugin, new LoadProblem(id, $"Plugin {id} needs {dependency}{(later ? " to load before it" : _lost.IsOff(dependency) ? ", which is turned off" : ", which isn't installed")}.") { File = PluginManifest.FileName },
                 follows: _lost.IsBroken(dependency) || _lost.InCycle(id, dependency));
             if (!later)
                 _lost.AddMissing(dependency);

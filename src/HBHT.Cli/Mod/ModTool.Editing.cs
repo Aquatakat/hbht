@@ -27,15 +27,15 @@ internal sealed partial class ModTool
     private void About(ModArgs args)
     {
         var mod = Opened().Mod!;
-        var (name, version, needs) = (args.Get("name"), args.Get("version"), args.Get("needs"));
-        if (name is not null || version is not null || needs is not null)
+        var (name, version, needs, author, description) = (args.Get("name"), args.Get("version"), args.Get("needs"), args.Get("author"), args.Get("description"));
+        if (name is not null || version is not null || needs is not null || author is not null || description is not null)
         {
             List<string>? all = needs is null ? null : [RecordId.BaseNamespace, .. args.Many("needs").Where(n => n is not "none" and not RecordId.BaseNamespace)];
-            Session.Edit("Change the mod's details", m => m.SetManifest(m.Manifest with { Name = name ?? m.Manifest.Name, Version = version ?? m.Manifest.Version, Dependencies = all ?? m.Manifest.Dependencies }));
+            Session.Edit("Change the mod's details", m => m.SetManifest(m.Manifest with { Author = author ?? m.Manifest.Author, Description = description ?? m.Manifest.Description, Name = name ?? m.Manifest.Name, Version = version ?? m.Manifest.Version, Dependencies = all ?? m.Manifest.Dependencies }));
             Renewed();
         }
         var now = mod.Manifest;
-        _out.WriteLine($"{now.Id}: {now.Name}, {now.Version}\nNeeds {string.Join(", ", now.Dependencies ?? [])}{(now.LoadAfter is { Count: > 0 } after ? $"\nLoads after {string.Join(", ", after)}" : "")}\nIn {mod.Directory}: {string.Join(", ", mod.Files)}");
+        _out.WriteLine($"{now.Id}: {now.Name}, {now.Version}{(now.Author is { } by ? $", by {by}" : "")}{(now.Description is { } does ? $"\n{does}" : "")}\nNeeds {string.Join(", ", now.Dependencies ?? [])}{(now.LoadAfter is { Count: > 0 } after ? $"\nLoads after {string.Join(", ", after)}" : "")}\nIn {mod.Directory}: {string.Join(", ", mod.Files)}");
     }
 
     /// <summary>Says what an edit did. One of many says only what whoever wrote them can't know, such as the number something was given.</summary>

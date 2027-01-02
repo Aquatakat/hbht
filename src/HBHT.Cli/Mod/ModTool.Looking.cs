@@ -497,12 +497,4 @@ internal sealed partial class ModTool
             }
         }
     }
-
-    private void List()
-    {
-        var mods = ModSession.ModsIn(_plugins);
-        _out.WriteLine(mods.Count == 0 ? $"There are no mods in {_plugins} yet." : $"In {_plugins}:");
-        foreach (var mod in mods)
-            _out.WriteLine($"  {mod.Id}  {mod.Name}, {mod.Version}{(mod.Dependencies?.Where(d => d != RecordId.BaseNamespace).ToList() is { Count: > 0 } needs ? $", needs {string.Join(", ", needs)}" : "")}");
-    }
 }

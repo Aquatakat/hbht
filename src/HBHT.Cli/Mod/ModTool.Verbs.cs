@@ -45,7 +45,23 @@ internal sealed partial class ModTool
         new("changes", "[id]", "everything the mod says, field by field, against what's beneath it", "", (t, a) => t.Changes(a)),
         new("check", "", "what's wrong with the mod, or with no --mod where there are several, with each, with its file, line and field",
             $"Ends with {Fine} where nothing is and {HasProblems} where something is, as every command that changes the mod does; {Refused} is a command that was refused, which changed nothing, and {Broke} one that went wrong by a mistake of HBHT's own. What it says is worth a look, such as choices that run out in a conversation, isn't a problem. The mod's sounds are heard through for theirs, about a second for each song. Where another mod that's installed has a menu of its own in the place of one that this changes, or the other way round, it says that too.", (t, a) => t.Check()),
-        new("list", "", "the mods that are installed", "", (t, a) => t.List()),
+        new("list", "", "the mods that are installed, in the order they load, and which are off", "", (t, a) => t.List()),
+
+        // What's installed.
+        new("install", "<file.hbhp or .zip> [--replace]", "installs a mod from a file, and turns it on", "--replace puts it in place of the one that's installed, whatever its version, and deletes that one's folder.", (t, a) => t.Install(a)),
+        new("uninstall", "<id>", "deletes an installed mod's folder, and turns off the mods that need it", "", (t, a) => t.Uninstall(a)),
+        new("on", "<id>", "turns a mod on, with those it needs", "", (t, a) => t.Turn(a, on: true)),
+        new("off", "<id>", "turns a mod off, with those that need it, so that the game plays without it",
+            "Its files stay as they are, and it can still be changed and tried here: a mod that's being worked on, and what it needs, are loaded whether they're on or off.", (t, a) => t.Turn(a, on: false)),
+        new("order", "<id> <places>", "has a mod load so many places later, or earlier with a number below 0",
+            "Of two mods that change the same thing, the one that loads later has its way. A mod always loads after those it needs.", (t, a) => t.Order(a)),
+        new("package", "[file]", "makes the mod into one file to give away, such as my_mod-1.0.0.hbhp",
+            """
+            It's a zip, with the mod's records, Lua and assets, and any .txt or .md, such as a licence. It says what it leaves out of what else is in the folder. Without a file it goes in the folder this is run
+            in. A mod with problems isn't packaged, as the game wouldn't start with it.
+              mod package --mod my_mod
+              mod package C:/out/my_mod.hbhp --mod my_mod
+            """, (t, a) => t.Package(a)),
 
         new("model", "<actor, entity, scene or shot> <file.glb>", "writes one of the game's models out, to make an animation for it in Blender, or a shot, to move its camera there",
             """
@@ -69,7 +85,7 @@ internal sealed partial class ModTool
         // Changing.
         new("new", "<id> <name> [--needs other,mods] [--version 1.0.0]", "makes a mod",
             "The ID is the namespace of every record it will have, such as sample in sample:entity/maren, and can't be changed. --needs names other mods whose records it's to change or name.", (t, a) => t.New(a), Edits: true),
-        new("about", "[--name n] [--version v] [--needs a,b]", "the mod's name, version and what it needs, or changes them", "--needs is all it needs, aidyn aside; --needs none is nothing.", (t, a) => t.About(a), Edits: true),
+        new("about", "[--name n] [--version v] [--author a] [--description d] [--needs a,b]", "the mod's name, version, author, description and what it needs, or changes them", "--needs is all it needs, aidyn aside; --needs none is nothing. Players see the author and the description on the game's Mods page.", (t, a) => t.About(a), Edits: true),
         new("write", "[file or -] [--to records/quest.json]", "takes records and patches as JSON, as a mod's files have them, from a file (in UTF-8) or standard input",
             """
             One object or a list: { "id": "sample:flag/met", … } is a record whole, new or in place of what it was, and { "patch": "aidyn:chunk/0/I08", "objects": […] } changes only what it
