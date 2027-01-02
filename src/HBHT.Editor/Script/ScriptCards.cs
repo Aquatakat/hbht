@@ -16,6 +16,8 @@ public enum PieceKind
     Condition,
     /// <summary>The numbers a case picks it for.</summary>
     Selects,
+    /// <summary>The 180° line that it sets for the shots from there on.</summary>
+    Sides,
     /// <summary>Something done as it's reached.</summary>
     Setup,
     /// <summary>What's done as it's left.</summary>
@@ -258,6 +260,8 @@ public sealed class ScriptCards(ScriptForm form, Font font)
             at.Say(PieceKind.Remark, isNoted ? Noting!.Value.Text : step.Note!, Remarks, SmallSize, tip: "Notes show in the editor only. Click to edit.", height: isNoted ? Noting!.Value.Height : null, icon: Icons.Note);
             at.Y += RemarkPad + Gap;
         }
+        if (form.SaysLineOfAction(step) is { } sides)
+            at.Say(PieceKind.Sides, sides, Dim, SmallSize, tip: "The shots from here on keep to this side, until another line changes it. Click to change it. The game doesn't go by it.");
         if (step.Selects is { } range)
             at.Say(PieceKind.Selects, $"when it's {form.Form.Words.Of(range, FieldType.Of(typeof(ScriptRange)))}", Asks, SmallSize, tip: "The numbers that its case picks this for.");
         if (step.Kind == ScriptNodeKind.If)
@@ -284,7 +288,7 @@ public sealed class ScriptCards(ScriptForm form, Font font)
             Calls(step, at);
         else if (step.Effect is { } op && step.Does != "script.end")
             at.Say(PieceKind.Effect, form.Does(op), step.Does == "track.wait" ? Beside : IsStaging(op) ? Dim : Does, SmallSize, tip: "This is done as the talk goes on from this line. Click to change it.", icon: Icons.OfOp(step.Does ?? ""));
-        if (row.Pieces.All(p => p.Kind is PieceKind.WaysIn or PieceKind.Selects or PieceKind.Remark) && step.Does != "script.end")
+        if (row.Pieces.All(p => p.Kind is PieceKind.WaysIn or PieceKind.Selects or PieceKind.Remark or PieceKind.Sides) && step.Does != "script.end")
             at.Say(PieceKind.Text, "· empty line ·", Dim, SmallSize);
     }
 

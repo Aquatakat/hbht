@@ -152,7 +152,22 @@ public partial class StagePane
         var form = new ScriptForm(_session!, script.Id);
         // What a choice shows is its menu's, and a move that's still going is the step's that began it.
         var on = tools.Plan.Line == tools.Key ? "" : $", on {form.Says(tools.Plan.Line)}, which has the camera here";
-        new ShotGallery(new ShotsAsked(form.Says(tools.Key), _catalog, _models!, RangeOf(_settings), scene, film, span, tools.Targets, speaker), shot =>
+        // The 180° line is set where the shot is, and holds at it as the film comes there.
+        var at = script.NodeAt(StageDirector.NodeOf(_catalog.Plugins, script.Id, tools.Plan.Line) ?? -1)?.Index ?? -1;
+        var of = film.Find(script.Id, at) ?? span;
+        var before = StageSides.At(_catalog.Plugins, film, of, script.Id, at, hasOwn: false);
+        var asked = new ShotsAsked(form.Says(tools.Key), _catalog, _models!, RangeOf(_settings), scene, film, span, tools.Targets, speaker)
+        {
+            Sides = StageSides.At(_catalog.Plugins, film, of, script.Id, at),
+            Before = before,
+            SaysWhere = s => s.Script != script.Id ? $"a line of {RecordNames.Of(_catalog, s.Script)}" : s.Node == at ? "this line" : form.Says(StageDirector.KeyOf(script.NodeAt(s.Node)!)),
+            // Where it's what would hold anyway, the line needn't say so.
+            SetSides = two => Do(() => form.SetLineOfAction(tools.Plan.Line, two is var (left, right) ? left.Entity == before?.Left && right.Entity == before.Right ? null : new LineOfAction(Name(left), Name(right))
+                : before is null ? null : new LineOfAction(Off: true))),
+        };
+        // As the script calls them, so that it's still whoever has that place in the party.
+        static RecordId Name(StagePerson who) => who.Aim?.Who ?? who.Entity;
+        new ShotGallery(asked, shot =>
         {
             StageDone? done = null;
             if (Do(() => done = tools.Edits.SetShot(tools.Plan, shot.Eye, shot.Aim), (tools.Key, ShotWay.Cut, shot.Eye.ToGodot(), shot.Aim.At.ToGodot())))

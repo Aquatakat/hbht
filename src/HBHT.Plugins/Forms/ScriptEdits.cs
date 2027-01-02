@@ -671,7 +671,7 @@ public static class ScriptEdits
         Take(script, [.. gone.Where(g => g != step.Key)]);
         step.Json["kind"] = "Line";
         step.Json["text"] = "";
-        foreach (var field in new[] { "speaker", "note", "setup", "condition", step.Ends ? "" : "effect", step.Kind == ScriptNodeKind.Line ? "" : "links" })
+        foreach (var field in new[] { "speaker", "note", "setup", "lineOfAction", "condition", step.Ends ? "" : "effect", step.Kind == ScriptNodeKind.Line ? "" : "links" })
             step.Json.Remove(field);
         if (end is not null && !step.Ends)
             Put(step.Json, "effect", end);
@@ -773,7 +773,7 @@ public static class ScriptEdits
         if (second.Ends && first.Effect is not null)
             AddAfter(script, second.Key, names);
         var isEnd = Ends(second.Json);
-        foreach (var field in new[] { "speaker", "text", "setup", "effect", "note" })
+        foreach (var field in new[] { "speaker", "text", "setup", "lineOfAction", "effect", "note" })
         {
             if (field == "effect" && isEnd)
                 continue;

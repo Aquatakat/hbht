@@ -80,4 +80,24 @@ public class ShotFinderTests
         Assert.All(shots, s => Assert.Equal((null, Two[0].Eyes), (s.Aim.Who, s.Aim.At)));
         Assert.Empty(Find(Ground(), Two, [0, 1], []));
     }
+
+    [Fact]
+    public void NoShotCrossesTheLine()
+    {
+        var finder = new ShotFinder(Two, Ground(), null, true);
+        foreach (var (left, right) in new[] { (Two[0], Two[1]), (Two[1], Two[0]) })
+        {
+            var sides = new ShotSides(left.Eyes, right.Eyes);
+            // Whoever's on the left of the picture is so in every shot that has both.
+            bool Keeps(FoundShot s) => Shot.Of(s.Eye, s.Aim.At) is var shot && Vector3.Dot(left.Eyes - right.Eyes, shot.Right) < 0.3f;
+            var kept = finder.Find([0, 1], [0, 1], sides);
+            Assert.NotEmpty(kept);
+            Assert.All(kept, s => Assert.True(!s.IsCrossing && Keeps(s), $"{s}"));
+            var all = finder.Find([0, 1], [0, 1], sides, crosses: true);
+            Assert.Equal(kept, all.Where(s => !s.IsCrossing));
+            Assert.Contains(all, s => s.IsCrossing && !Keeps(s));
+        }
+        // Two on one spot have no sides.
+        Assert.Equal(finder.Find([0, 1], [0]), finder.Find([0, 1], [0], new ShotSides(Two[0].Eyes, Two[0].Eyes)));
+    }
 }

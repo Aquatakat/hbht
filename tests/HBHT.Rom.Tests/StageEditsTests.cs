@@ -261,6 +261,35 @@ public sealed class StageEditsTests(Na10Import fixture)
         IsShot(s, "1", both.Eye, both.Aim.At);
     });
 
+    /// <summary>A 180° line holds from the line that sets it until one that sets another or ends it, whoever has the place in the party, and the scene plays as it did.</summary>
+    [Fact]
+    public void ALineOfActionHoldsTillItsChanged() => With(Two, s =>
+    {
+        var leader = RecordId.Parse("hbht:who/leader");
+        StageSides? At(string key, bool hasOwn = true) => Film(s, key) is var (film, span) ? StageSides.At(s.Plugins, film, span, Talk, StageDirector.NodeOf(s.Plugins, Talk, key)!.Value, hasOwn) : null;
+        var form = new ScriptForm(s, Talk);
+        var frames = Film(s, "0").Film.Frames.ToList();
+        Assert.Null(At("2"));
+        form.SetLineOfAction("1", new LineOfAction(leader, Brenna));
+        IsFine(s);
+        Assert.Equal("180° line: The party's leader left, Brenna right", form.SaysLineOfAction(form.Graph["1"]!), ignoreCase: true);
+        Assert.Null(At("0"));
+        Assert.Equal(new StageSides(Alaron, Brenna, Talk, 1), At("1"));
+        Assert.Null(At("1", hasOwn: false));
+        Assert.Equal(new StageSides(Alaron, Brenna, Talk, 1), At("5"));
+        form.SetLineOfAction("2", new LineOfAction(Brenna, leader));
+        Assert.Equal((Brenna, Alaron, 2), At("3") is { } now ? (now.Left, now.Right, now.Node) : default);
+        Assert.Equal(1, At("2", hasOwn: false)!.Node);
+        form.SetLineOfAction("2", new LineOfAction(Off: true));
+        IsFine(s);
+        Assert.Equal("""{"off":true}""", form.Graph["2"]!.LineOfAction!.ToJsonString());
+        Assert.Null(At("3"));
+        form.SetLineOfAction("2", null);
+        Assert.Null(form.Graph["2"]!.LineOfAction);
+        Assert.Equal(1, At("3")!.Node);
+        Assert.Equal(frames.Select(f => (f.Eye, f.Aim)), Film(s, "0").Film.Frames.ToList().Select(f => (f.Eye, f.Aim)));
+    });
+
     /// <summary>A mark that others use is given to the line alone, or moved for them all, and one that's missing is made with the number that's named.</summary>
     [Fact]
     public void AMarkIsMovedForAllOrForOne() => With(Two, s =>

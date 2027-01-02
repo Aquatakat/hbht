@@ -24,6 +24,9 @@ public sealed record DiagramWay(int? Actor, string? Track, IReadOnlyList<Vector3
 /// </summary>
 public sealed record StageDiagram(IReadOnlyList<DiagramMark> Marks, IReadOnlyList<DiagramWay> Ways)
 {
+    /// <summary>The 180° line that holds there, on the ground between the two, or null for none or for two who aren't both there.</summary>
+    public ShotSides? Sides { get; init; }
+
     // How often a way has a point, in ticks, and how far a camera goes in one at most: what's further is a cut.
     private const int Apart = 4;
     private const float Cut = 1;
@@ -38,7 +41,14 @@ public sealed record StageDiagram(IReadOnlyList<DiagramMark> Marks, IReadOnlyLis
             if (points.TryGetValue((uses.Key + span.Marks) & 0xFFFF, out var point))
                 marks.Add(new DiagramMark(uses.Key, film.Stage.Chunk.ObjectId(point), film.Stage.Origin + point.Position, [.. uses], [.. uses.Where(u => u.Node == node)]));
         }
-        return new StageDiagram(marks, WaysOf(film, span));
+        return new StageDiagram(marks, WaysOf(film, span)) { Sides = span.Moment < film.Frames.Count && StageSides.At(plugins, film, span, script.Id, node) is { } sides ? Ground(sides) : null };
+
+        ShotSides? Ground(StageSides sides)
+        {
+            var people = ShotFinder.People(film, span, []);
+            Vector3? Feet(RecordId who) => people.LastOrDefault(p => p.Entity == who)?.Feet;
+            return Feet(sides.Left) is { } left && Feet(sides.Right) is { } right ? new ShotSides(left, right) : null;
+        }
     }
 
     private static List<DiagramWay> WaysOf(StageFilm film, StageSpan span)

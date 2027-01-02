@@ -321,6 +321,8 @@ In the editor, a new cut-scene has no place yet: **Pick a spot on the map…** b
 
 **To pick a shot**, choose the line and press **Shots…**, under the picture or in its right-click menu. You get pictures of the scene from every angle that works there: close-ups, over a shoulder, everyone together. Tick who may be **In frame** and who to **Focus on**, point at a picture to see it large, and click the one you want.
 
+Shots that jump from one side of two people to the other have them swap places on the screen, which is hard to follow. To keep to one side, pick who stays **On the left** and who **On the right** under *180° line*. Every later line's shots then keep to that side too, until you change it.
+
 **To set a shot yourself**, press F6 for the view from outside and fly to where the camera should be, as on the map. Then press **Use this view**, or F4, and the line's camera is there. The marks are made and numbered for you. Beside the button is what it will be aimed at: someone in the middle of the view, whom the shot goes with if you move them later, or else that spot. A double-click on someone looks straight at them.
 
 **To move someone**, click them in that view and then drag them; marks are moved the same way, and raised by the dot over them. If another line uses the same mark, you're asked whether to move it for all of them or give this line its own. A mark that's missing has a button that makes it where you're looking. A scene that's staged in two places needs its marks in both, and the editor says where one is still to be made. Ctrl+Z takes back any of it ([more](systems/editor.md#changing-it-there)).

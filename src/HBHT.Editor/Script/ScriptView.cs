@@ -89,6 +89,8 @@ public partial class ScriptView : VBoxContainer
     {
         "condition" => step.Kind is ScriptNodeKind.Line or ScriptNodeKind.Menu,
         "effect" => step.Kind == ScriptNodeKind.If,
+        // Nothing but a cut-scene's has a camera to keep to a side.
+        "lineOfAction" => _form?.Mode != ScriptMode.Cutscene,
         "selects" => !_graph.Into(key).Any(f => _graph[f.From]?.Kind == ScriptNodeKind.Case),
         _ => false,
     };
@@ -1143,6 +1145,9 @@ public partial class ScriptView : VBoxContainer
                 break;
             case PieceKind.Condition or PieceKind.Effect or PieceKind.Setup or PieceKind.Selects:
                 Focus(key, piece.Kind.ToString().ToLowerInvariant());
+                break;
+            case PieceKind.Sides:
+                Focus(key, "lineOfAction");
                 break;
             case PieceKind.Remark when _form!.WhyNot is null:
                 NoteOn(key);

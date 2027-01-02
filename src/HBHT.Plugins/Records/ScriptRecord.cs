@@ -135,6 +135,9 @@ public enum ScriptNodeKind
 /// <param name="Links">The nodes' keys, numbers or names, in order: read, their positions. What they mean depends on the <see cref="Kind"/>.</param>
 /// <param name="Selects">When a Case links to this node: the values that select it. A node without one is never selected.</param>
 /// <param name="Note">A note for whoever changes the script next, about this line. The game never shows it. The editor has it on the line's card.</param>
+/// <param name="LineOfAction">
+/// The 180° line for a cut-scene's shots from this line on, until another line says otherwise. The game doesn't go by it. The editor's gallery of shots leaves out those that would cross it.
+/// </param>
 public sealed record ScriptNode(
     [property: KeyOf("nodes"), JsonPropertyOrder(-1)] int Index,
     [property: JsonPropertyOrder(-1)] ScriptNodeKind Kind,
@@ -145,12 +148,22 @@ public sealed record ScriptNode(
     [property: OpPlace(OpUse.Effect)] ScriptOp? Effect = null,
     [property: KeyOf("nodes")] IReadOnlyList<int>? Links = null,
     ScriptRange? Selects = null,
-    string? Note = null)
+    string? Note = null,
+    LineOfAction? LineOfAction = null)
 {
     /// <summary>Its ops: the setup's in order, then the condition, then the effect, and after a call what stops it.</summary>
     [JsonIgnore]
     public IEnumerable<ScriptOp> Ops => (Setup ?? []).Concat(Condition is { } c ? [c] : []).Concat(Effect is { } e ? [e] : []).Concat(Effect is ScriptOp.ScriptCall { StopWhen: { } stop } ? [stop] : []);
 }
+
+/// <summary>The 180° line through two people: the camera stays on one side of it, so that each stays on the same side of the picture from shot to shot.</summary>
+/// <param name="Left">Who is on the left of the picture.</param>
+/// <param name="Right">Who is on the right.</param>
+/// <param name="Off">No line holds from here on, whatever one before said.</param>
+public sealed record LineOfAction(
+    [property: RefersTo(RecordTypes.Entity, RecordTypes.Who)] RecordId? Left = null,
+    [property: RefersTo(RecordTypes.Entity, RecordTypes.Who)] RecordId? Right = null,
+    bool Off = false);
 
 /// <summary>A range of values a Case, or a trigger's condition, matches.</summary>
 /// <param name="Min">Inclusive.</param>

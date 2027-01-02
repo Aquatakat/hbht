@@ -373,6 +373,13 @@ It goes by where everyone is as the line is shown, so a shot isn't tried against
 
 **What picking one does** (`StageEdits.SetShot`): the line gets a cut and an aim, in place of all else that it did with the camera but the default time of later moves. Someone who stays where they are in the line is aimed at by name, so the shot goes with them if they're moved, and someone who walks is aimed at where they are. A mark that others use is never moved for it: the line gets one of its own, with nothing asked. As with a view, a choice's shot is its menu's line's, and a move from a step before that's still going is given up at that step.
 
+**The 180° line** keeps the camera on one side of two people, so that each stays on the same side of the picture from shot to shot. It's picked by who is **On the left** and who is **On the right**, and ⇄ takes the camera to their other side. Shots over it are left out, or with **Show shots that cross it**, come after the rest with a mark on them.
+
+- It's written on the line (`lineOfAction`, [scripts](scripts.md#the-format)) as its own step to undo, whether or not a shot is picked after, and holds until another line sets another or ends it. `StageSides` finds what holds by the way the film comes to the line, so two ways to a line may bring two. A line that's given what holds already says nothing of it.
+- It goes by where the two are at each line, so it turns with them. While either isn't there, nothing is left out.
+- The line's card says it, and the view from outside draws it on the ground, with strokes to the camera's side.
+- The game doesn't go by it, and neither does **Use this view**.
+
 The window has a stage of its own (`StageScene`, `StageScreen`), made as it opens, so that taking some thirty pictures, one each frame, doesn't disturb the scene behind it.
 
 ### What it hasn't got

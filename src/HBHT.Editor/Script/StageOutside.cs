@@ -13,7 +13,7 @@ namespace HBHT.Editor;
 /// </summary>
 public partial class StageOutside : SubViewportContainer
 {
-    private static readonly Color SpotColour = new(0.6f, 0.9f, 0.65f), CameraColour = new(1, 0.82f, 0.35f), WalkColour = new(0.55f, 0.85f, 1), BesideColour = new(0.8f, 0.68f, 1), MarkColour = new(0.75f, 0.78f, 0.82f), Shadow = new(0, 0, 0, 0.75f);
+    private static readonly Color SpotColour = new(0.6f, 0.9f, 0.65f), SidesColour = new(1, 0.55f, 0.75f), CameraColour = new(1, 0.82f, 0.35f), WalkColour = new(0.55f, 0.85f, 1), BesideColour = new(0.8f, 0.68f, 1), MarkColour = new(0.75f, 0.78f, 0.82f), Shadow = new(0, 0, 0, 0.75f);
 
     private readonly SubViewport _viewport = new() { OwnWorld3D = true, Msaa3D = Viewport.Msaa.Msaa4X };
     // As the script's camera has it, so that what's seen here is what a shot from here would be.
@@ -409,6 +409,8 @@ public partial class StageOutside : SubViewportContainer
         var labels = new List<Rect2>();
         foreach (var way in _diagram?.Ways ?? [])
             Way([.. way.Points.Select(p => p.ToGodot() + (way.Actor is null ? Vector3.Zero : new Vector3(0, 0.05f, 0)))], way.Track is not null ? BesideColour : way.Actor is null ? CameraColour : WalkColour, small ? 1.5f : 2.5f);
+        if (_diagram?.Sides is { } sides)
+            Sides(sides, small);
         if (frame.HasCamera)
         {
             if (frame.Middle is { } middle)
@@ -563,6 +565,20 @@ public partial class StageOutside : SubViewportContainer
         var on = _camera.UnprojectPosition(at);
         _over.DrawCircle(on, r + 1.5f, Shadow);
         _over.DrawCircle(on, r, colour);
+    }
+
+    /// <summary>The 180° line, on past the two it goes through, with strokes to the side that's the camera's.</summary>
+    private void Sides(ShotSides sides, bool small)
+    {
+        const float Past = 2.5f, Apart = 0.8f, Stroke = 0.35f;
+        var (left, right, side) = (sides.Left.ToGodot() + new Vector3(0, 0.05f, 0), sides.Right.ToGodot() + new Vector3(0, 0.05f, 0), sides.Side.ToGodot());
+        if (side == Vector3.Zero)
+            return;
+        var along = (right - left).Normalized();
+        var (from, length) = (left - along * Past, left.DistanceTo(right) + Past * 2);
+        Line(from, from + along * length, SidesColour, small ? 1 : 2);
+        for (var i = Apart / 2; i < length && !small; i += Apart)
+            Line(from + along * i, from + along * i + side * Stroke, SidesColour with { A = 0.6f }, 1.5f);
     }
 
     /// <summary>A line of the stage's, cut where it goes behind the view.</summary>

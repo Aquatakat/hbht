@@ -13,7 +13,19 @@ namespace HBHT.Editor;
 /// <summary>What a gallery is of: a line of a scene, as it was played.</summary>
 /// <param name="Models">What the scene's drawn by, and <paramref name="Range"/> how far off things are.</param>
 /// <param name="Speaker">Who says the line, or null for no one.</param>
-internal sealed record ShotsAsked(string Line, PluginCatalog Catalog, Models Models, ObjectDistance Range, StageScene Scene, StageFilm Film, StageSpan Span, IReadOnlyList<ShotAim> Targets, RecordId? Speaker);
+internal sealed record ShotsAsked(string Line, PluginCatalog Catalog, Models Models, ObjectDistance Range, StageScene Scene, StageFilm Film, StageSpan Span, IReadOnlyList<ShotAim> Targets, RecordId? Speaker)
+{
+    /// <summary>The 180° line that holds at the line, and the one that would if the line said nothing of it. Null for none.</summary>
+    public StageSides? Sides { get; init; }
+
+    public StageSides? Before { get; init; }
+
+    /// <summary>What the line that set one says, to name it by.</summary>
+    public required Func<StageSides, string> SaysWhere { get; init; }
+
+    /// <summary>Has the line set one, or with null have none hold from there on. Whether it was done.</summary>
+    public required Func<(StagePerson Left, StagePerson Right)?, bool> SetSides { get; init; }
+}
 
 /// <summary>
 /// The shots that a line could have, as pictures of the scene itself (docs/systems/editor.md#the-shots-a-line-could-have): who's to be in it and whom it's about are ticked, and a click on a picture
@@ -35,6 +47,12 @@ internal sealed partial class ShotGallery : AcceptDialog
     private readonly Label _name = new() { ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
     private readonly VBoxContainer _groups = new() { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
     private readonly List<Button> _cells = [];
+    private readonly OptionButton _left = new() { ClipText = true, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, FocusMode = Control.FocusModeEnum.None },
+        _right = new() { ClipText = true, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, FocusMode = Control.FocusModeEnum.None };
+    private readonly Button _swap = new() { Text = "⇄", TooltipText = "Keep the camera on the other side of them", FocusMode = Control.FocusModeEnum.None };
+    private readonly CheckBox _crosses = new() { Text = "Show shots that cross it", FocusMode = Control.FocusModeEnum.None };
+    private readonly Label _sidesSay = new() { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(Large.X, 0), Modulate = EditorTheme.Name };
+    private (StagePerson Left, StagePerson Right)? _sides;
     private StageScreen? _screen;
     private ShotFinder? _finder;
     private int _round;
@@ -54,6 +72,8 @@ internal sealed partial class ShotGallery : AcceptDialog
         side.AddChild(_name);
         side.AddChild(new HSeparator());
         side.AddChild(MakePeople());
+        side.AddChild(new HSeparator());
+        side.AddChild(MakeSides());
         var all = new HBoxContainer();
         all.AddThemeConstantOverride("separation", 12);
         all.AddChild(side);
@@ -78,6 +98,15 @@ internal sealed partial class ShotGallery : AcceptDialog
         var box = isFocus ? focus : framed;
         box.ButtonPressed = !box.ButtonPressed;
     }
+
+    /// <summary>Has the 180° line be between two, by name, as picking them would, or with no one, none.</summary>
+    internal void Keep(string? left, string? right)
+    {
+        int At(string? name) => name is null ? 0 : _people.ToList().FindIndex(p => NameOf(p.Actor) == name) + 1;
+        SetSides(At(left), At(right));
+    }
+
+    internal CheckBox Crosses => _crosses;
 
     private string NameOf(int actor)
     {
@@ -109,13 +138,13 @@ internal sealed partial class ShotGallery : AcceptDialog
                     LeftOut.Add(who.Entity);
                 if (!on)
                     focus.SetPressedNoSignal(false);
-                Show();
+                TakeAgain();
             };
             focus.Toggled += on =>
             {
                 if (on)
                     framed.SetPressedNoSignal(true);
-                Show();
+                TakeAgain();
             };
             grid.AddChild(new Label { Text = NameOf(who.Actor), ClipText = true, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
             grid.AddChild(framed);
@@ -124,8 +153,86 @@ internal sealed partial class ShotGallery : AcceptDialog
         var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
         scroll.AddChild(grid);
         return scroll;
+    }
 
-        void Show() => Taken = BackgroundTask.Report(ShowAsync());
+    private void TakeAgain() => Taken = BackgroundTask.Report(ShowAsync());
+
+    // ---- The 180° line -----------------------------------------------------------------------------------------------------
+
+    private VBoxContainer MakeSides()
+    {
+        var box = new VBoxContainer();
+        box.AddChild(new Label
+        {
+            Text = "180° line", MouseFilter = Control.MouseFilterEnum.Stop,
+            TooltipText = "Keeps the camera on one side of two people, so that each stays on the same side of the picture from shot to shot.\nIt holds from this line until another changes it. Only this window goes by it, not the game.",
+        });
+        var row = new GridContainer { Columns = 3 };
+        foreach (var heading in new[] { "On the left", "", "On the right" })
+            row.AddChild(new Label { Text = heading, Modulate = EditorTheme.Name });
+        foreach (var control in new Control[] { _left, _swap, _right })
+            row.AddChild(control);
+        box.AddChild(row);
+        box.AddChild(_sidesSay);
+        box.AddChild(_crosses);
+        foreach (var pick in new[] { _left, _right })
+        {
+            pick.AddItem("No one");
+            foreach (var who in _people)
+                pick.AddItem(NameOf(who.Actor));
+        }
+        if (_of.Sides is { } sides && _people.LastOrDefault(p => p.Entity == sides.Left) is { } left && _people.LastOrDefault(p => p.Entity == sides.Right) is { } right)
+            _sides = (left, right);
+        _left.ItemSelected += at => SetSides((int)at, _right.Selected, isLeft: true);
+        _right.ItemSelected += at => SetSides(_left.Selected, (int)at, isLeft: false);
+        _swap.Pressed += () => SetSides(_right.Selected, _left.Selected);
+        _crosses.Toggled += _ => TakeAgain();
+        SaySides(_of.Sides);
+        return box;
+    }
+
+    /// <summary>Has the 180° line go by what's picked, by their places in the lists, 0 for no one.</summary>
+    /// <param name="isLeft">Which was picked just now, and so has its way. Null for both.</param>
+    private void SetSides(int left, int right, bool? isLeft = null)
+    {
+        // With no one on one side there's no line, unless one was only now begun, and then the other is the nearest to them.
+        if (isLeft is { } picked && (picked ? left : right) is var now and > 0 && _people.Count > 1)
+        {
+            var other = picked ? right : left;
+            if (other == now)
+                other = _sides is var (l, r) ? IndexOf(picked ? l : r) : 0;
+            if (other == 0 || other == now)
+                other = IndexOf(_people.Where(p => p != _people[now - 1]).MinBy(p => System.Numerics.Vector3.Distance(p.Eyes, _people[now - 1].Eyes))!);
+            (left, right) = picked ? (now, other) : (other, now);
+        }
+        (StagePerson, StagePerson)? wanted = left > 0 && right > 0 && left != right ? (_people[left - 1], _people[right - 1]) : null;
+        if (wanted != _sides && _of.SetSides(wanted))
+        {
+            _sides = wanted;
+            var isBefore = _sides is var (a, b) ? _of.Before is { } before && before.Left == a.Entity && before.Right == b.Entity : _of.Before is null;
+            SaySides(isBefore ? _of.Before : null, isSet: !isBefore);
+            TakeAgain();
+            return;
+        }
+        SaySides(null, isSet: null);
+    }
+
+    private int IndexOf(StagePerson who) => _people.ToList().IndexOf(who) + 1;
+
+    /// <param name="from">Where the one that holds was set, or null for none or for here.</param>
+    /// <param name="isSet">Whether it was set here just now. Null leaves what's said of it as it is.</param>
+    private void SaySides(StageSides? from, bool? isSet = false)
+    {
+        _left.Select(_sides is { } one ? IndexOf(one.Left) : 0);
+        _right.Select(_sides is { } two ? IndexOf(two.Right) : 0);
+        _swap.Disabled = _sides is null;
+        _crosses.Visible = _sides is not null;
+        if (isSet is null)
+            return;
+        _sidesSay.Text = isSet == true ? _sides is null ? "It ends at this line." : "Set at this line. It holds until another line changes it."
+            : from is null ? "Pick two people to keep the camera on one side of them."
+            : _sides is null ? $"{RecordNames.Of(_of.Catalog, from.Left)} and {RecordNames.Of(_of.Catalog, from.Right)} have one from {_of.SaysWhere(from)}, but aren't both here."
+            : $"Set at {_of.SaysWhere(from)}, and it still holds.";
     }
 
     public void Ask(Window over)
@@ -171,7 +278,7 @@ internal sealed partial class ShotGallery : AcceptDialog
             return;
         var round = ++_round;
         List<int> framed = [.. _ticks.Where(t => t.Value.Framed.ButtonPressed).Select(t => t.Key)], focus = [.. _ticks.Where(t => t.Value.Focus.ButtonPressed).Select(t => t.Key)];
-        var shots = _finder.Find(framed, focus);
+        var shots = _finder.Find(framed, focus, _sides is var (left, right) ? new ShotSides(left.Eyes, right.Eyes) : null, _crosses.ButtonPressed);
         foreach (var old in _groups.GetChildren())
             old.QueueFree();
         _cells.Clear();
@@ -180,6 +287,7 @@ internal sealed partial class ShotGallery : AcceptDialog
             _groups.AddChild(new Label
             {
                 Text = _people.Count == 0 ? "There's nobody on the stage at this line yet." : focus.Count == 0 ? "Tick who the shot is to focus on."
+                    : _sides is not null && !_crosses.ButtonPressed ? "No shot on this side of the 180° line has all of them in it with nothing in the way. Show shots that cross it, or untick someone under In frame."
                     : "No shot has all of them in it with nothing in the way. Untick someone under In frame, or focus on fewer.",
                 AutowrapMode = TextServer.AutowrapMode.WordSmart,
             });
@@ -191,7 +299,7 @@ internal sealed partial class ShotGallery : AcceptDialog
             _groups.AddChild(title);
             var flow = new HFlowContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             foreach (var shot in group)
-                flow.AddChild(Cell(shot, $"{title.Text}{Says(shot.Angle)}"));
+                flow.AddChild(Cell(shot, $"{title.Text}{Says(shot.Angle)}{(shot.IsCrossing ? ". Crosses the 180° line" : "")}"));
             _groups.AddChild(flow);
         }
         _cover.Visible = true;
@@ -204,6 +312,8 @@ internal sealed partial class ShotGallery : AcceptDialog
             var picture = _screen.Picture();
             picture.Resize(Thumb.X * 2, Thumb.Y * 2);
             cell.Icon = ImageTexture.CreateFromImage(picture);
+            if (shot.IsCrossing)
+                cell.AddChild(new Label { Text = "✕ crosses", Position = new Vector2(8, 4), Modulate = ScriptCards.Asks, MouseFilter = Control.MouseFilterEnum.Ignore });
         }
         _cover.Visible = false;
         ShowNow();

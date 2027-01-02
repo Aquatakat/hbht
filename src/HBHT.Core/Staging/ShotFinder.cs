@@ -49,7 +49,8 @@ public enum ShotAngle
 
 /// <summary>A shot that fits a line.</summary>
 /// <param name="Over">Over whose shoulder it is, by their place in the film.</param>
-public sealed record FoundShot(ShotSize Size, ShotAngle Angle, Vector3 Eye, ShotAim Aim, int? Over = null);
+/// <param name="IsCrossing">Whether it's over the 180° line, where one holds.</param>
+public sealed record FoundShot(ShotSize Size, ShotAngle Angle, Vector3 Eye, ShotAim Aim, int? Over = null, bool IsCrossing = false);
 
 /// <summary>
 /// Finds the shots that a line could have (docs/systems/editor.md#the-shots-a-line-could-have): close-ups, shots over a shoulder, and ones with everyone in them, each tried against the stage, so that
@@ -97,7 +98,9 @@ public sealed class ShotFinder(IReadOnlyList<StagePerson> people, CollisionWorld
     /// <summary>The shots, from close to wide, the best of each size first.</summary>
     /// <param name="framed">Who may be in a shot, by their places in the film. All of them are in those of everyone, and anyone else is in none.</param>
     /// <param name="focus">Whom it's about, of those.</param>
-    public IReadOnlyList<FoundShot> Find(IReadOnlyCollection<int> framed, IReadOnlyCollection<int> focus)
+    /// <param name="sides">The 180° line that holds, or null for none.</param>
+    /// <param name="crosses">Whether shots over that are offered too, after those that aren't.</param>
+    public IReadOnlyList<FoundShot> Find(IReadOnlyCollection<int> framed, IReadOnlyCollection<int> focus, ShotSides? sides = null, bool crosses = false)
     {
         var all = people.Where(p => framed.Contains(p.Actor)).ToList();
         var about = all.Where(p => focus.Contains(p.Actor)).ToList();
@@ -107,7 +110,13 @@ public sealed class ShotFinder(IReadOnlyList<StagePerson> people, CollisionWorld
         IEnumerable<Try> tries = about is [var one] ? Alone(one).Concat(all.Where(p => p != one).SelectMany(p => OverShoulder(one, p))) : [];
         if (all.Count > 1)
             tries = tries.Concat(Together(all, about));
-        return [.. tries.GroupBy(t => t.Shot.Size).OrderBy(g => g.Key).SelectMany(g => Best(g, without))];
+        if (sides is { } line)
+            tries = tries.Select(t => line.IsCrossedBy(t.Shot.Eye) ? t with { Shot = t.Shot with { IsCrossing = true } } : t);
+        return
+        [
+            .. tries.GroupBy(t => t.Shot.Size).OrderBy(g => g.Key)
+                .SelectMany(g => Best(g.Where(t => !t.Shot.IsCrossing), without).Concat(crosses ? Best(g.Where(t => t.Shot.IsCrossing), without) : [])),
+        ];
     }
 
     /// <summary>The best few of a size that fit, each unlike the others.</summary>

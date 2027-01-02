@@ -217,6 +217,17 @@ public sealed class ScriptForm
             r => FormEdits.Set(r, Form.Type, (key is null ? FieldPath.Root : PathOf(key)).Field("note"), text.Trim() is { Length: > 0 } note ? note : null));
     }
 
+    /// <summary>Has the 180° line be between two from a line on, or with no two, not hold from there on. Null has the line say nothing of it, so that what held before goes on.</summary>
+    public void SetLineOfAction(string key, LineOfAction? line) => Edit(line is null ? $"Take the 180° line off {Says(key)}" : line.Off ? $"End the 180° line at {Says(key)}" : $"Set the 180° line at {Says(key)}", r =>
+    {
+        var json = line is null ? null : line.Off ? new JsonObject { ["off"] = true } : new JsonObject { ["left"] = line.Left?.ToString(), ["right"] = line.Right?.ToString() };
+        // What's set now is all of it, whatever it was.
+        FormEdits.Set(r, Form.Type, PathOf(key).Field("lineOfAction"), json);
+    });
+
+    /// <summary>What a line says of the 180° line, in words, or null for nothing.</summary>
+    public string? SaysLineOfAction(ScriptStep step) => step.LineOfAction is not { } line ? null : line["off"]?.ToString() == "true" ? "180° line ends" : $"180° line: {Form.Words.Link((string?)line["left"])} left, {Form.Words.Link((string?)line["right"])} right";
+
     /// <summary>Starts a script that has nothing in it.</summary>
     public void Begin(string? speaker = null) => Edit("Start it", r => ScriptEdits.Begin(r, speaker));
 

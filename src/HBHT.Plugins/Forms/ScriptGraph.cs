@@ -18,6 +18,9 @@ public sealed record ScriptStep(string Key, JsonObject Json)
     /// <summary>What's noted on it for whoever changes the script next, which the game never shows. Null for nothing.</summary>
     public string? Note { get; } = (string?)Json["note"] is { Length: > 0 } note ? note : null;
 
+    /// <summary>The 180° line that it sets for the shots from here on (<see cref="ScriptNode.LineOfAction"/>), or null for none.</summary>
+    public JsonObject? LineOfAction { get; } = Json["lineOfAction"] as JsonObject;
+
     public JsonObject? Condition { get; } = Json["condition"] as JsonObject;
 
     public JsonObject? Effect { get; } = Json["effect"] as JsonObject;
