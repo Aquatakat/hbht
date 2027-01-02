@@ -65,6 +65,10 @@ internal sealed partial class ShotGallery : AcceptDialog
     // How high and how far off they're to be, for the next line too. With no height set, they're of all sorts.
     private static ShotWish _wish = new();
 
+    // Whether they're aimed at a mark, for the next line too.
+    private static bool _atMark;
+    private readonly OptionButton _aim = new() { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, FocusMode = Control.FocusModeEnum.None };
+
     private readonly HSlider _pitch = new() { MinValue = -40, MaxValue = 70, Step = 1, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, FocusMode = Control.FocusModeEnum.None },
         _far = new() { MinValue = 0.5, MaxValue = 2, Step = 0.05, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, FocusMode = Control.FocusModeEnum.None };
     private readonly Label _pitchSays = new() { CustomMinimumSize = new Vector2(92, 0) }, _farSays = new() { CustomMinimumSize = new Vector2(92, 0) };
@@ -91,6 +95,7 @@ internal sealed partial class ShotGallery : AcceptDialog
         side.AddChild(_name);
         side.AddChild(new HSeparator());
         side.AddChild(MakeMove());
+        side.AddChild(MakeAim());
         side.AddChild(MakeWish());
         side.AddChild(new HSeparator());
         side.AddChild(MakePeople());
@@ -209,6 +214,33 @@ internal sealed partial class ShotGallery : AcceptDialog
         row.AddChild(_move);
         row.AddChild(_seconds);
         return row;
+    }
+
+    private HBoxContainer MakeAim()
+    {
+        var row = new HBoxContainer();
+        row.AddChild(new Label
+        {
+            Text = "Point at", MouseFilter = Control.MouseFilterEnum.Stop,
+            TooltipText = "The person: wherever they are as the line starts. A push, a pull or an orbit then goes with them as they walk.\nA mark: where they are in these pictures, whoever is there. Use it for someone who walks into the shot.",
+        });
+        _aim.AddItem("The person");
+        _aim.AddItem("A new mark where they are");
+        _aim.Select(_atMark ? 1 : 0);
+        _aim.ItemSelected += at =>
+        {
+            _atMark = at == 1;
+            TakeAgain();
+        };
+        row.AddChild(_aim);
+        return row;
+    }
+
+    /// <summary>Has them be aimed at a mark or at whoever they're of, as picking it would.</summary>
+    internal void Aim(bool atMark)
+    {
+        _aim.Select(atMark ? 1 : 0);
+        _aim.EmitSignal(OptionButton.SignalName.ItemSelected, _aim.Selected);
     }
 
     private GridContainer MakeWish()
@@ -376,7 +408,7 @@ internal sealed partial class ShotGallery : AcceptDialog
             return;
         var round = ++_round;
         List<int> framed = [.. _ticks.Where(t => t.Value.Framed.ButtonPressed).Select(t => t.Key)], focus = [.. _ticks.Where(t => t.Value.Focus.ButtonPressed).Select(t => t.Key)];
-        var shots = _finder.Find(framed, focus, _sides is var (left, right) ? new ShotSides(left.Eyes, right.Eyes) : null, _crosses.ButtonPressed, Moves[_lastMove].Move, wish: _wish);
+        var shots = _finder.Find(framed, focus, _sides is var (left, right) ? new ShotSides(left.Eyes, right.Eyes) : null, _crosses.ButtonPressed, Moves[_lastMove].Move, wish: _wish, atSpot: _atMark);
         foreach (var old in _groups.GetChildren())
             old.QueueFree();
         _cells.Clear();
@@ -385,7 +417,7 @@ internal sealed partial class ShotGallery : AcceptDialog
             _groups.AddChild(new Label
             {
                 Text = _people.Count == 0 ? "There's nobody on the stage at this line yet." : focus.Count == 0 ? "Tick who the shot is to focus on."
-                    : _lastMove > 0 && _finder.Find(framed, focus, _sides is var (l, r) ? new ShotSides(l.Eyes, r.Eyes) : null, _crosses.ButtonPressed, wish: _wish).Count > 0 ? "Nothing that moves this way has a clear view all the way. Pick another movement, or Still."
+                    : _lastMove > 0 && _finder.Find(framed, focus, _sides is var (l, r) ? new ShotSides(l.Eyes, r.Eyes) : null, _crosses.ButtonPressed, wish: _wish, atSpot: _atMark).Count > 0 ? "Nothing that moves this way has a clear view all the way. Pick another movement, or Still."
                     : _wish != new ShotWish() && _finder.Find(framed, focus, _sides is var (a, b) ? new ShotSides(a.Eyes, b.Eyes) : null, _crosses.ButtonPressed, Moves[_lastMove].Move).Count > 0 ? "Nothing fits from that angle and distance. Move the sliders, or press Reset."
                     : _sides is not null && !_crosses.ButtonPressed ? "No shot on this side of the 180° line has all of them in it with nothing in the way. Show shots that cross it, or untick someone under In frame."
                     : "No shot has all of them in it with nothing in the way. Untick someone under In frame, or focus on fewer.",

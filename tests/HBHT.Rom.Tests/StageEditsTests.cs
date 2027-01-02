@@ -277,13 +277,13 @@ public sealed class StageEditsTests(Na10Import fixture)
         var (length, points, count) = (span.Last - span.First, Points(s), script.Nodes.Count);
         var finder = new ShotFinder(ShotFinder.People(film, span, StageShot.Targets(film, span, script, 1)), scene.Zone.World, scene.Drawn, hasBox: true);
         var ticks = length - 20;
-        foreach (var (move, focus) in new[] { (ShotMove.PushIn, new[] { 1 }), (ShotMove.PullOut, [0, 1]), (ShotMove.Orbit, [1]), (ShotMove.Drift, [1]) })
+        foreach (var (move, focus, atSpot) in new[] { (ShotMove.PushIn, new[] { 1 }, false), (ShotMove.PullOut, [0, 1], false), (ShotMove.Orbit, [1], false), (ShotMove.PushIn, [1], true), (ShotMove.Orbit, [0, 1], true), (ShotMove.Drift, [1], false) })
         {
-            var found = finder.Find([0, 1], focus, move: move, ticks: ticks);
+            var found = finder.Find([0, 1], focus, move: move, ticks: ticks, atSpot: atSpot);
             Assert.NotEmpty(found);
             var shot = found[0];
             var motion = shot.Motion!;
-            Assert.Equal((move, ticks), (motion.Move, motion.Ticks));
+            Assert.Equal((move, ticks, atSpot), (motion.Move, motion.Ticks, shot.Aim.Who is null));
             Edits(s).SetShot(Plan(s, "1"), shot.Eye, shot.Aim, motion);
             IsFine(s);
             Assert.Equal(("track.start", "camera"), Setup(s, "1") is [{ } only] ? ((string?)only["op"], (string?)only["track"]) : default);
@@ -316,6 +316,39 @@ public sealed class StageEditsTests(Na10Import fixture)
         }
         Assert.Equal((points + 3, count), (Points(s), s.Plugins.Get<ScriptRecord>(Talk).Nodes.Count));
         IsFine(s);
+    });
+
+    /// <summary>Aimed at a mark, a shot of someone is the same on a line where they're elsewhere, as before they walk into it. Aimed at them it turns to where they are.</summary>
+    [Fact]
+    public void AShotAtAMarkWaitsForWhoWalksIn() => With(Two, s =>
+    {
+        // She starts well off to the side, and walks in to her place after the first line.
+        var origin = Origin(s);
+        s.Edit("Have her walk in", mod => mod.Change(Talk, r =>
+        {
+            r["nodes"]!.AsArray()[0]!["setup"]!.AsArray()[1]!["mark"] = 1;
+            r["nodes"]!.AsArray()[0]!["setup"]!.AsArray()[0]!["mark"] = 3;
+            r["nodes"]!.AsArray()[1]!["effect"] = JsonNode.Parse("""{ "op": "actor.walkTo", "entity": "aidyn:entity/0x0243", "mark": 2 }""");
+            r["nodes"]!.AsArray()[2]!.AsObject().Remove("setup");
+        }));
+        IsFine(s);
+        var (film, span) = Film(s, "2");
+        var people = ShotFinder.People(film, span, StageShot.Targets(film, span, s.Plugins.Get<ScriptRecord>(Talk), 2));
+        var her = people.Single(p => p.Entity == Brenna);
+        var scene = new StageScene(new StageGiven(s.Plugins, GameState.NewGame(s.Plugins).Save() with { Plugins = [] }, new Dictionary<RecordId, int>()), Start(s, Talk));
+        var finder = new ShotFinder(people, scene.Zone.World, scene.Drawn, hasBox: true);
+        var all = people.Select(p => p.Actor).ToList();
+        foreach (var atSpot in new[] { true, false })
+        {
+            var shot = finder.Find(all, [her.Actor], atSpot: atSpot)[0];
+            Assert.Equal(atSpot, shot.Aim.Who is null);
+            Edits(s).SetShot(Plan(s, "2"), shot.Eye, shot.Aim);
+            Edits(s).MoveShot("2", "1", copies: true);
+            IsFine(s);
+            var frame = Shown(s, "1");
+            var isSame = Vector3.Dot(Vector3.Normalize(frame.Aim - frame.Eye), Vector3.Normalize(her.Eyes - shot.Eye)) > 0.9999f;
+            Assert.Equal(atSpot, isSame);
+        }
     });
 
     /// <summary>A shot that's copied or moved to another line is seen there as it was, and the marks of the one that was there go.</summary>

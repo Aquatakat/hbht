@@ -15,7 +15,7 @@ internal sealed class StageHand(ScriptView page, MainView main)
 
     /// <param name="steps">
     /// With semicolons between: <c>look FROM AT</c>, <c>line KEY</c>, <c>click WHAT</c>, <c>double WHAT</c>, <c>drag WHAT PLACE</c>, <c>hold WHAT PLACE</c>, <c>lift PIXELS</c>, <c>key F4</c>,
-    /// <c>button TEXT</c>, <c>frame NAME</c> and <c>focus NAME</c>, which tick someone in the gallery of shots, <c>keep LEFT RIGHT</c> and <c>cross</c>, for its 180° line, <c>move N SECONDS</c>, what its shots do, <c>tilt DEGREES TIMES</c>, how high and how far off they are, <c>stop TRACK LINE</c>, <c>give FROM TO</c> and <c>copy FROM TO</c>, which drag a side track's ✕ or a line's shot on the cards, and with <c>hold</c> after them don't let go, <c>wait FRAMES</c>, <c>point N</c> and <c>shot N</c>, which point at one of its pictures and pick it, <c>stage N</c>, the one it's staged by, <c>spot CHUNK PLACE</c>, on the map that asks for one, <c>answer N</c>, the button of what's asked, and <c>picture FILE</c>, of its window. What's taken hold of is someone by name, with _ for a space, a mark by its number, or <c>dot</c>.
+    /// <c>button TEXT</c>, <c>frame NAME</c> and <c>focus NAME</c>, which tick someone in the gallery of shots, <c>keep LEFT RIGHT</c> and <c>cross</c>, for its 180° line, <c>move N SECONDS</c>, what its shots do, <c>aim mark</c> and <c>aim person</c>, what they point at, <c>tilt DEGREES TIMES</c>, how high and how far off they are, <c>stop TRACK LINE</c>, <c>give FROM TO</c> and <c>copy FROM TO</c>, which drag a side track's ✕ or a line's shot on the cards, and with <c>hold</c> after them don't let go, <c>wait FRAMES</c>, <c>point N</c> and <c>shot N</c>, which point at one of its pictures and pick it, <c>stage N</c>, the one it's staged by, <c>spot CHUNK PLACE</c>, on the map that asks for one, <c>answer N</c>, the button of what's asked, and <c>picture FILE</c>, of its window. What's taken hold of is someone by name, with _ for a space, a mark by its number, or <c>dot</c>.
     /// </param>
     public async Task DoAsync(string steps)
     {
@@ -103,6 +103,10 @@ internal sealed class StageHand(ScriptView page, MainView main)
             case "point" or "shot":
                 await Gallery.Taken;
                 Gallery.Cells[int.Parse(words[1], CultureInfo.InvariantCulture) - 1].EmitSignal(words[0] == "point" ? Control.SignalName.MouseEntered : BaseButton.SignalName.Pressed);
+                break;
+            case "aim":
+                Gallery.Aim(words[1] == "mark");
+                await Gallery.Taken;
                 break;
             case "tilt":
                 Gallery.Wish(words[1] == "-" ? null : float.Parse(words[1], CultureInfo.InvariantCulture), float.Parse(words[2], CultureInfo.InvariantCulture));

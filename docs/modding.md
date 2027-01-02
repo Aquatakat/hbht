@@ -323,6 +323,8 @@ In the editor, a new cut-scene has no place yet: **Pick a spot on the map…** b
 
 Under **Movement** the camera can push in, pull out, drift or go round while the line is read. Point at a picture to watch it. The move goes on a side track, so the player can press on as usual, and the next shot you pick takes over by itself: there's nothing to stop. **Angle** and **Distance** raise, lower or move back all the shots at once.
 
+For someone who walks into the shot, have it **Point at** a new mark: open **Shots…** on a line where they've arrived, pick one, and then drag it to the line where they start walking.
+
 To use a shot again, drag the dots at the left of its line onto another line, with Ctrl to copy it. To stop a side track early, drag the ✕ at its foot onto the line where it should stop.
 
 Shots that jump from one side of two people to the other have them swap places on the screen, which is hard to follow. To keep to one side, pick who stays **On the left** and who **On the right** under *180° line*. Every later line's shots then keep to that side too, until you change it.

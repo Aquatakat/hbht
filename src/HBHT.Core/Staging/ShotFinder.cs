@@ -113,8 +113,9 @@ public sealed class ShotFinder(IReadOnlyList<StagePerson> people, CollisionWorld
     /// <param name="sides">The 180° line that holds, or null for none.</param>
     /// <param name="crosses">Whether shots over that are offered too, after those that aren't.</param>
     /// <param name="wish">How high and how far off they're to be, or null for as is best.</param>
+    /// <param name="atSpot">Whether they're aimed at the spot where whoever it's about is, rather than at them, so that it's the same wherever they are as the line begins.</param>
     /// <param name="move">What they're to do, for <paramref name="ticks"/>. Each then fits all the way.</param>
-    public IReadOnlyList<FoundShot> Find(IReadOnlyCollection<int> framed, IReadOnlyCollection<int> focus, ShotSides? sides = null, bool crosses = false, ShotMove move = ShotMove.Still, int ticks = 480, ShotWish? wish = null)
+    public IReadOnlyList<FoundShot> Find(IReadOnlyCollection<int> framed, IReadOnlyCollection<int> focus, ShotSides? sides = null, bool crosses = false, ShotMove move = ShotMove.Still, int ticks = 480, ShotWish? wish = null, bool atSpot = false)
     {
         var all = people.Where(p => framed.Contains(p.Actor)).ToList();
         var about = all.Where(p => focus.Contains(p.Actor)).ToList();
@@ -125,6 +126,8 @@ public sealed class ShotFinder(IReadOnlyList<StagePerson> people, CollisionWorld
         IEnumerable<Try> tries = about is [var one] ? Alone(one, wish).Concat(all.Where(p => p != one).SelectMany(p => OverShoulder(one, p, wish))) : [];
         if (all.Count > 1)
             tries = tries.Concat(Together(all, about, wish));
+        if (atSpot)
+            tries = tries.Select(t => t with { Shot = t.Shot with { Aim = ShotAim.Spot(t.Shot.Aim.At) } });
         if (move != ShotMove.Still)
         {
             // What the camera keeps to is the heads of those it's aimed at, as the game has it, and a spot is itself.

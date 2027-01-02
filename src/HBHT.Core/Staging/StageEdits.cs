@@ -310,12 +310,8 @@ public sealed class StageEdits
         var isDrift = motion?.Move == ShotMove.Drift;
         int? spot = isDrift || aim.Who is null ? marks.Put(looked, MarkUse.Aim, isDrift ? motion!.Aim : aim.At, SharedMark.New) : null;
         var then = isDrift ? (Place: marks.Put(null, MarkUse.Camera, motion!.ToEye, SharedMark.New), Spot: marks.Put(null, MarkUse.Aim, motion.ToAim, SharedMark.New)) : default;
-        foreach (var left in UsesOfShot(line.Key))
-        {
-            // Of a cut and a move, or an aim at a spot, one's mark has no more use.
-            if (left != was && (spot is null || left != looked))
-                marks.Leave(User(left));
-        }
+        // Of a cut and a move, or an aim at a spot, one's mark has no more use.
+        marks.Leave([.. UsesOfShot(line.Key).Where(m => m.Mark != place && m.Mark != spot).Select(User)]);
         Session.Edit($"Set the shot of {_form.Says(line.Key)}", mod =>
         {
             marks.Do(mod);
@@ -387,10 +383,7 @@ public sealed class StageEdits
     {
         var marks = new Marks(this);
         if (_form.Graph[to] is not null && ScriptEdits.ShotLine(_form.Graph, to) is var line && line != ScriptEdits.ShotLine(_form.Graph, from))
-        {
-            foreach (var left in UsesOfShot(line))
-                marks.Leave(User(left));
-        }
+            marks.Leave([.. UsesOfShot(line).Select(User)]);
         var at = to;
         Session.Edit($"{(copies ? "Copy" : "Move")} a shot to {_form.Says(to)}", mod =>
         {
@@ -574,11 +567,14 @@ public sealed class StageEdits
             return number;
         }
 
-        /// <summary>A line has no more use for a mark: one of the mod's own that nothing else has any for goes.</summary>
-        public void Leave(MarkUser user)
+        /// <summary>Some uses of marks are over: one of the mod's own that nothing else has any for goes.</summary>
+        public void Leave(params IReadOnlyCollection<MarkUser> uses)
         {
-            if (on.PointOf(user.Mark) is { } point && MapEdits.IsOwn(on.Session.Mod?.Id, point) && on.Others(user.Mark, [user]) is null)
-                _gone.Add(point);
+            foreach (var mark in uses.Select(u => u.Mark).Distinct())
+            {
+                if (on.PointOf(mark) is { } point && MapEdits.IsOwn(on.Session.Mod?.Id, point) && on.Others(mark, uses) is null)
+                    _gone.Add(point);
+            }
         }
 
         public void Do(ModProject mod)
