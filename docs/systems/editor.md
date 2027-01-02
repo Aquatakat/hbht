@@ -334,6 +334,7 @@ With the view [from outside](#a-cut-scene-on-its-stage) large, the line's camera
 | To | Do |
 | --- | --- |
 | Set the line's camera | **Use this view**, or F4: it's where you're looking from. Shift has it aimed at the spot, whoever is there |
+| Pick a shot | **Shots…** has pictures of [those that fit the line](#the-shots-a-line-could-have) |
 | Look at someone | Double-click them: the view turns to their eyes. C goes to the line's own shot |
 | Pick | Click someone or a mark; Escape, or a click on nothing, lets go. M first for a mark that isn't the mod's, as [on the map](#placing-on-the-map) |
 | Move | Drag what's picked over the ground. Escape while it's held puts it back |
@@ -353,6 +354,26 @@ With the view [from outside](#a-cut-scene-on-its-stage) large, the line's camera
 `StageHandles` (core) is what a view of a line can do, `StageOutside.Moving` the mouse and the keys, and `StagePane.Changing` the asking and the edits. `StageEditsTests` plays each edit afresh and compares what's shown. A chunk's marks that repeat one it has already are noted for a mod (`ModNotes`), and not for the base game, whose chunks have some.
 
 **A conversation that a cut-scene runs** is on the cut-scene's stage too, at the moment it's run, and is changed there the same way.
+
+### The shots a line could have
+
+**Shots…**, under the picture and in a line's right-click menu, opens a window of shots that fit the line, each a picture of the scene itself at that moment (`ShotGallery`). Pointing at one shows it large, and a click gives the line that shot.
+
+- **In frame** is who may be seen. The wider shots have all of them, and no shot has anyone who isn't ticked. It starts as everyone within 15 of the speaker, less whoever was unticked last time.
+- **Focus on** is who it's about, the speaker to begin with. One person has close-ups, waist-up and head-to-foot shots, and shots over each of the others' shoulders. Two or more have shots of all of them, near and wider, aimed at the middle of those two or, for more, at a spot.
+
+**What's offered** (`ShotFinder`, in the core, with no Godot in it) is tried against the stage first. A few distances, heights and ways round are tried for each size, and the best eight that are unlike each other are kept:
+
+- Every face it's to show is within the lens at 4:3, and above the conversation box where that's up (`DialogueTuning.Floor`, which the enhanced conversation camera goes by too).
+- Neither the collision nor what the chunks draw is in the way, and the camera isn't inside or right against anything.
+- No one stands across a face, or looms at the side. The one whose shoulder it's over counts for half their size.
+- Three quarters from the front comes first, level before high and low, and people at the very edge of the picture put a shot back.
+
+It goes by where everyone is as the line is shown, so a shot isn't tried against someone who walks through it earlier in the line.
+
+**What picking one does** (`StageEdits.SetShot`): the line gets a cut and an aim, in place of all else that it did with the camera but the default time of later moves. Someone who stays where they are in the line is aimed at by name, so the shot goes with them if they're moved, and someone who walks is aimed at where they are. A mark that others use is never moved for it: the line gets one of its own, with nothing asked. As with a view, a choice's shot is its menu's line's, and a move from a step before that's still going is given up at that step.
+
+The window has a stage of its own (`StageScene`, `StageScreen`), made as it opens, so that taking some thirty pictures, one each frame, doesn't disturb the scene behind it.
 
 ### What it hasn't got
 

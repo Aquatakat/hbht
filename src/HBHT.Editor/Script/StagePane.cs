@@ -31,7 +31,8 @@ public partial class StagePane : Control
     private readonly Button _play = new() { Text = "▶", TooltipText = "Play it on its stage from this line (F5), or from the start (Shift+F5)", FocusMode = FocusModeEnum.None };
     private readonly HSlider _time = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter, FocusMode = FocusModeEnum.None, Step = 1, CustomMinimumSize = new Vector2(60, 0) };
     private readonly Label _clock = new() { HorizontalAlignment = HorizontalAlignment.Right, CustomMinimumSize = new Vector2(84, 0) };
-    private readonly Button _swap = new() { FocusMode = FocusModeEnum.None }, _frameIt = new() { Text = "Frame", TooltipText = "Have all that the line's about in view from outside", FocusMode = FocusModeEnum.None };
+    private readonly Button _swap = new() { FocusMode = FocusModeEnum.None }, _frameIt = new() { Text = "Frame", TooltipText = "Have all that the line's about in view from outside", FocusMode = FocusModeEnum.None },
+        _shots = new() { Text = "Shots…", TooltipText = "Pick the line's shot from pictures of ones that fit it", FocusMode = FocusModeEnum.None };
     private readonly Label _says = new() { AutowrapMode = TextServer.AutowrapMode.WordSmart };
     private readonly OptionButton _stages = new() { FocusMode = FocusModeEnum.None, ClipText = true, SizeFlagsHorizontal = SizeFlags.ExpandFill, TooltipText = "What starts it, and so which chunk it plays in and what its marks count from" };
     private readonly HBoxContainer _where = new();
@@ -70,7 +71,7 @@ public partial class StagePane : Control
         _outside.KeyPressed += key => KeyPressed?.Invoke(key);
         _outside.Resized += ShowEmpty;
         var row = new HBoxContainer();
-        foreach (var control in new Control[] { _play, _time, _clock, _frameIt, _swap })
+        foreach (var control in new Control[] { _play, _time, _clock, _shots, _frameIt, _swap })
             row.AddChild(control);
         Strip.AddChild(row);
         MakeChanges();
@@ -91,6 +92,7 @@ public partial class StagePane : Control
         };
         _frameIt.Pressed += _outside.Frame;
         _swap.Pressed += Swap;
+        _shots.Pressed += PickShot;
         _time.ValueChanged += at =>
         {
             if (!_isFilling && !IsPlaying)
@@ -401,7 +403,7 @@ public partial class StagePane : Control
         if (!IsStaged || _director.Scene is not { } scene || scene == _standsOn || scene == _making || _models is not { } models)
             return;
         _making = scene;
-        var range = new ObjectDistance(_settings.ObjectDistance == 0 ? 1 : _settings.ObjectDistance, _settings.NearestDetail);
+        var range = RangeOf(_settings);
         var plugins = scene.Given.Plugins;
         var shadow = plugins.FindAsset(RecordId.Hex(RecordTypes.Texture, 0x0003), "png") is { } png ? Png.Texture(png) : null;
         var particles = new ParticlesView(plugins, new ParticleHead());
@@ -443,6 +445,8 @@ public partial class StagePane : Control
         }
     }
 
+    private static ObjectDistance RangeOf(Settings settings) => new(settings.ObjectDistance == 0 ? 1 : settings.ObjectDistance, settings.NearestDetail);
+
     private void Unmake()
     {
         (_making, _standsOn) = (null, null);
@@ -481,7 +485,7 @@ public partial class StagePane : Control
 
     private void ShowStaged()
     {
-        foreach (var control in new Control[] { _play, _time, _clock, _swap, _frameIt })
+        foreach (var control in new Control[] { _play, _time, _clock, _shots, _swap, _frameIt })
             control.Visible = IsStaged;
         // The box is over the scene, or over a plain colour with none.
         _ui.Backdrop = IsStaged ? Colors.Transparent : Plain;

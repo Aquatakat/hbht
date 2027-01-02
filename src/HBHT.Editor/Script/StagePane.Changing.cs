@@ -132,6 +132,34 @@ public partial class StagePane
             Say($"The camera is set{(plan.Way == ShotWay.Round ? "" : $", {_outside.Says(aim)}")}", done!);
     }
 
+    /// <summary>Offers the shots that the line could have, as pictures, and gives it the one that's picked.</summary>
+    public void PickShot()
+    {
+        if (!IsStaged)
+        {
+            Said?.Invoke(_script is { Mode: ScriptMode.Conversation } ? "A conversation has no stage: people talk where they are, and the game frames them." : "The scene needs a place first: pick a spot on the map.");
+            return;
+        }
+        if (_standsOn is not { } scene || Tools() is not { } tools)
+        {
+            if (_standsOn is null)
+                Said?.Invoke("It's still being worked out.");
+            return;
+        }
+        var (film, span, script) = (tools.Film, _look!.Span, _script!);
+        var node = script.NodeAt(StageDirector.NodeOf(_catalog!.Plugins, script.Id, tools.Key) ?? -1);
+        var speaker = node?.Speaker is { } named ? film.CastAt(script.Id, node.Index)?.At(named) ?? named : (RecordId?)null;
+        var form = new ScriptForm(_session!, script.Id);
+        // What a choice shows is its menu's, and a move that's still going is the step's that began it.
+        var on = tools.Plan.Line == tools.Key ? "" : $", on {form.Says(tools.Plan.Line)}, which has the camera here";
+        new ShotGallery(new ShotsAsked(form.Says(tools.Key), _catalog, _models!, RangeOf(_settings), scene, film, span, tools.Targets, speaker), shot =>
+        {
+            StageDone? done = null;
+            if (Do(() => done = tools.Edits.SetShot(tools.Plan, shot.Eye, shot.Aim), (tools.Key, ShotWay.Cut, shot.Eye.ToGodot(), shot.Aim.At.ToGodot())))
+                Say($"The shot is set{on}", done!);
+        }).Ask(GetWindow());
+    }
+
     private async Task MoveAsync(StageHandle held, System.Numerics.Vector3 to)
     {
         if (_outside.Tools is not { } tools)

@@ -1270,6 +1270,9 @@ public partial class ScriptView : VBoxContainer
             case ScriptGesture.Action:
                 AddEffect();
                 break;
+            case ScriptGesture.Shots:
+                _stage.PickShot();
+                break;
             case ScriptGesture.Run:
                 RunScript(key);
                 break;

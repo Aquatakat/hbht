@@ -64,16 +64,20 @@ public partial class StageScreen : Control
     /// <summary>What isn't seen sets no sky for what is, and does nothing.</summary>
     private void Rest() => ProcessMode = IsVisibleInTree() ? ProcessModeEnum.Inherit : ProcessModeEnum.Disabled;
 
-    public void Show(StageFilm film, int at)
+    /// <param name="seen">The frame as it's to be seen instead, as through another camera, or null for as it was.</param>
+    public void Show(StageFilm film, int at, StageFrame? seen = null)
     {
-        var frame = film.Frames[at];
-        _world.Show(film, at);
+        var frame = seen ?? film.Frames[at];
+        _world.Show(film, at, seen);
         var (eye, aim) = (frame.Eye.ToGodot(), frame.Aim.ToGodot());
         if (!eye.IsEqualApprox(aim))
             _camera.LookAtFromPosition(eye, aim, Vector3.Up);
         _fade.Visible = frame.Brightness < 1;
         _fade.Color = new Color(0, 0, 0, 1 - frame.Brightness);
     }
+
+    /// <summary>What was drawn last, without the fade.</summary>
+    public Image Picture() => _viewport.GetTexture().GetImage();
 
     /// <summary>The clouds go on as it's played.</summary>
     public void Step() => Scene.Zone.Sky.Step();

@@ -16,6 +16,8 @@ public enum ScriptGesture
     Choice,
     Test,
     Action,
+    /// <summary>The line's camera, picked from pictures of the shots that fit it.</summary>
+    Shots,
     Run,
     /// <summary>What can be done to each script that the line runs: a menu of its own for each.</summary>
     Called,
@@ -89,6 +91,8 @@ public static class ScriptMenu
             add.Add(new(ScriptGesture.Action, "Add action…", whyNotDo));
             add.Add(new(ScriptGesture.Run, step.IsCall ? "Run another script…" : "Run script…", whyNotDo));
         }
+        if (!isTest)
+            add.Add(new(ScriptGesture.Shots, "Shots…", limits.WhyNot("camera.cutTo", OpUse.Setup)));
         if (step.IsCall)
         {
             if (step.Calls.Count > 0)

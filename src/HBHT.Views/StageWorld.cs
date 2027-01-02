@@ -58,13 +58,14 @@ public partial class StageWorld : Node3D
     public ChunkStreamerView Scenery => _chunks;
 
     /// <summary>Has everyone where a frame has them.</summary>
-    public void Show(StageFilm film, int at)
+    /// <param name="seen">The frame as it's to be seen instead, as through another camera, whom nobody's hidden from. Null for as it was.</param>
+    public void Show(StageFilm film, int at, StageFrame? seen = null)
     {
         // The original draws a body halfway between two ticks, so the one before counts.
         if (at > 0)
-            Place(film, at - 1);
-        Place(film, at);
-        var frame = film.Frames[at];
+            Place(film, at - 1, seen is not null);
+        Place(film, at, seen is not null);
+        var frame = seen ?? film.Frames[at];
         var (aim, eye) = (frame.Aim, frame.Eye);
         for (var i = 0; i < _actors.Count; i++)
         {
@@ -80,7 +81,7 @@ public partial class StageWorld : Node3D
         _particles?.Head.Brightness = frame.Brightness;
     }
 
-    private void Place(StageFilm film, int at)
+    private void Place(StageFilm film, int at, bool hasAll)
     {
         _cast.Show(film, at);
         for (var i = 0; i < Math.Max(_cast.All.Count, _actors.Count); i++)
@@ -101,7 +102,7 @@ public partial class StageWorld : Node3D
                 _actors.Add(view);
                 AddChild(view);
             }
-            if (_isOutside)
+            if (_isOutside || hasAll)
                 _cast.Unhide(i);
             var who = i;
             _actors[i].HeldAgo = ago => film.Frames[Math.Max(0, at - ago)].Bodies is var then && who < then.Length ? then[who].Held : null;

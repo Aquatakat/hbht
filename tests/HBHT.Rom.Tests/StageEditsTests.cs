@@ -206,6 +206,61 @@ public sealed class StageEditsTests(Na10Import fixture)
         IsFine(s);
     });
 
+    /// <summary>Every shot that's found for a line is what the line then shows, in place of what it did with the camera, and what else used its marks keeps them.</summary>
+    [Fact]
+    public void AShotThatsFoundIsWhatTheLineShows() => With(Two, s =>
+    {
+        var script = s.Plugins.Get<ScriptRecord>(Talk);
+        var start = Start(s, Talk);
+        var scene = new StageScene(new StageGiven(s.Plugins, GameState.NewGame(s.Plugins).Save() with { Plugins = [] }, new Dictionary<RecordId, int>()), start);
+        IReadOnlyList<FoundShot> Found(string key, int[] focus)
+        {
+            var (film, span) = Film(s, key);
+            var people = ShotFinder.People(film, span, StageShot.Targets(film, span, script, StageDirector.NodeOf(s.Plugins, Talk, key)!.Value));
+            Assert.Equal(2, people.Count);
+            return new ShotFinder(people, scene.Zone.World, scene.Drawn, hasBox: true).Find([0, 1], focus);
+        }
+
+        var shots = Found("0", [1]);
+        Assert.Contains(shots, f => f.Size == ShotSize.Close);
+        Assert.Contains(shots, f => f is { Size: ShotSize.Shoulder, Over: 0 });
+        foreach (var shot in shots.DistinctBy(f => f.Size))
+        {
+            Edits(s).SetShot(Plan(s, "0"), shot.Eye, shot.Aim);
+            Assert.Equal(["actor.spawn", "actor.spawn", "camera.cutTo", "camera.lookAt"], Setup(s, "0").Select(o => (string?)o!["op"]));
+            IsShot(s, "0", shot.Eye, shot.Aim.At);
+            IsFine(s);
+            Assert.Equal(17, Shown(s, "0", RecordId.Parse("shots:script/other")).Eye.X - Origin(s).X, 2);
+            s.Undo();
+        }
+
+        // A glide and a turn round her are given up for it, and a choice's is its menu's.
+        var both = Found("2", [0, 1])[0];
+        Assert.Equal((RecordId.Parse("hbht:who/leader"), Brenna), (both.Aim.Who, both.Aim.And));
+        foreach (var (key, line) in new[] { ("2", "2"), ("3", "3"), ("5", "4") })
+        {
+            Edits(s).SetShot(Plan(s, key), both.Eye, both.Aim);
+            Assert.Equal(["camera.cutTo", "camera.lookAt"], Setup(s, line).Select(o => (string?)o!["op"]));
+            IsShot(s, key, both.Eye, both.Aim.At);
+            IsFine(s);
+        }
+
+        // How long later moves take stays, and one that a step before set going is given up where it's set going.
+        s.Edit("Two shots in one line", mod => mod.Change(Talk, r => r["nodes"]!.AsArray()[7]!["setup"] = JsonNode.Parse("""
+            [ { "op": "camera.cutTo", "mark": 3 }, { "op": "camera.time", "ticks": 40 }, { "op": "camera.moveTo", "mark": 1 } ]
+            """)));
+        Edits(s).SetShot(Plan(s, "7"), both.Eye, both.Aim);
+        Assert.Equal(["camera.cutTo", "camera.lookAt", "camera.time"], Setup(s, "7").Select(o => (string?)o!["op"]));
+        IsShot(s, "7", both.Eye, both.Aim.At);
+        s.Edit("A glide from a step that says nothing", mod => mod.Change(Talk, r =>
+        {
+            r["nodes"]!.AsArray()[0]!["text"] = "";
+            r["nodes"]!.AsArray()[0]!["setup"]!.AsArray().Add(JsonNode.Parse("""{ "op": "camera.moveTo", "mark": 1, "ticks": 90 }"""));
+        }));
+        Edits(s).SetShot(Plan(s, "1"), both.Eye, both.Aim);
+        IsShot(s, "1", both.Eye, both.Aim.At);
+    });
+
     /// <summary>A mark that others use is given to the line alone, or moved for them all, and one that's missing is made with the number that's named.</summary>
     [Fact]
     public void AMarkIsMovedForAllOrForOne() => With(Two, s =>

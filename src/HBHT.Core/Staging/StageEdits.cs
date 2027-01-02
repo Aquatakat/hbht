@@ -284,6 +284,48 @@ public sealed class StageEdits
         return marks.Done;
     }
 
+    /// <summary>
+    /// Has a line show a shot and keep to it, as one step: a cut, aimed, in place of whatever the line did with the camera. Whatever else uses its marks keeps them as they are. How long later moves take
+    /// by default is theirs, and stays.
+    /// </summary>
+    public StageDone SetShot(ShotPlan plan, Vector3 eye, ShotAim aim)
+    {
+        if (WhyNot is { } why)
+            throw new ModEditException(why);
+        var line = _form.Graph[plan.Line] ?? throw new ModEditException("There's no such line.");
+        var ops = line.Json["setup"] as JsonArray ?? [];
+        var gone = Enumerable.Range(0, ops.Count).Where(i => OpOf(ops[i]) is var op && op.StartsWith("camera.", StringComparison.Ordinal) && op != "camera.time").ToList();
+        var marks = new Marks(this);
+        NamedMark? Was(MarkUse use, params string[] kinds) => gone.Where(i => kinds.Contains(OpOf(ops[i]))).Select(i => UseOf(line.Key, i, use)).LastOrDefault(m => m is not null);
+        var (was, looked) = (Was(MarkUse.Camera, "camera.cutTo", "camera.moveTo"), Was(MarkUse.Aim, "camera.lookAt", "camera.turnTo"));
+        var place = marks.Put(was, MarkUse.Camera, eye, SharedMark.New);
+        int? spot = aim.Who is null ? marks.Put(looked, MarkUse.Aim, aim.At, SharedMark.New) : null;
+        foreach (var left in gone.SelectMany(i => new[] { UseOf(line.Key, i, MarkUse.Camera), UseOf(line.Key, i, MarkUse.Aim) }.OfType<NamedMark>()).DistinctBy(m => m.Mark))
+        {
+            // Of a cut and a move, or an aim at a spot, one's mark has no more use.
+            if (left.Mark != was?.Mark && (spot is null || left.Mark != looked?.Mark))
+                marks.Leave(User(left));
+        }
+        Session.Edit($"Set the shot of {_form.Says(line.Key)}", mod =>
+        {
+            marks.Do(mod);
+            mod.Change(_form.Script, r =>
+            {
+                var path = ScriptForm.PathOf(line.Key).Field("setup");
+                var now = (path.In(r) as JsonArray)?.Select(o => (JsonObject)o!.DeepClone()).ToList() ?? [];
+                var (who, and) = (aim.Who?.ToString(), aim.And?.ToString());
+                var at = gone.Count > 0 ? gone[0] : now.Count;
+                foreach (var i in gone.AsEnumerable().Reverse())
+                    now.RemoveAt(i);
+                // No one can be aimed at before they've come in.
+                at = Math.Max(at, now.FindLastIndex(o => OpOf(o) == "actor.spawn" && o["entity"]?.ToString() is { } entity && (entity == who || entity == and)) + 1);
+                now.InsertRange(at, [Aimed(null, "camera.cutTo", place, null, null), Aimed(null, "camera.lookAt", spot, who, and)]);
+                FormEdits.Set(r, Script, path, new JsonArray([.. now]));
+            });
+        });
+        return marks.Done;
+    }
+
     /// <summary>Writes a view in a line's setup.</summary>
     private static void Shoot(JsonObject script, ShotPlan plan, int place, int? spot, ShotAim aim)
     {
