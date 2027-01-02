@@ -305,7 +305,7 @@ public partial record ScriptOp
         bool Loops = false) : CameraAim;
 
     /// <summary>How long the camera moves after it take, until another says otherwise, across nodes. It starts at 60 (15).</summary>
-    /// <param name="Ticks">How many ticks later camera moves take.</param>
+    /// <param name="Ticks">How long later camera moves take, where they don't say themselves.</param>
     public sealed record CameraTime(int Ticks) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Setup;
@@ -850,7 +850,7 @@ public partial record ScriptOp
     }
 
     /// <summary>Waits this many ticks (57).</summary>
-    /// <param name="Ticks">How many ticks it waits.</param>
+    /// <param name="Ticks">How long it waits.</param>
     public sealed record ScriptWait(int Ticks) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect | OpUse.Errand;

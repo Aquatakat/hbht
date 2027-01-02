@@ -29,6 +29,18 @@ public static partial class FieldText
         _ => value.ToJsonString(PluginJson.Options),
     };
 
+    private const double TicksASecond = 60;
+
+    /// <summary>A value as a form shows it to be typed over: as <see cref="Of"/> has it, but for how long an op takes, which is in seconds.</summary>
+    public static string Shown(JsonNode? value, FieldType type) => type.IsTime && value is JsonValue v && v.GetValueKind() == JsonValueKind.Number ? Seconds(v) : Of(value, type);
+
+    /// <summary>Ticks as seconds. Two decimals tell every tick from the next.</summary>
+    internal static string Seconds(JsonNode ticks) => (double.Parse(ticks.ToJsonString(), CultureInfo.InvariantCulture) / TicksASecond).ToString("0.##", CultureInfo.InvariantCulture);
+
+    /// <summary>The value of what's typed over what <see cref="Shown"/> has: seconds are to the nearest tick.</summary>
+    public static JsonNode? ReadShown(string text, FieldType type) => type.IsTime && text.Trim().Length > 0
+        ? Whole(Math.Round(double.Parse(Number(text.Trim()).ToJsonString(), CultureInfo.InvariantCulture) * TicksASecond).ToString("0", CultureInfo.InvariantCulture), type) : Read(text, type);
+
     private static string Amount(JsonNode amount) => amount is JsonValue v && v.TryGetValue(out string? share) ? share : amount.ToJsonString();
 
     /// <summary>The value that text is, or null for none, which an empty one is for all but text. One that can't be a value of the type throws.</summary>

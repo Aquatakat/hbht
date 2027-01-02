@@ -422,4 +422,51 @@ public sealed class ScriptEditsTests
         var below = new ScriptGraph(joined);
         Assert.Equal((ScriptHang.Below, false), (below.CardOf("5")!.Hang, below.CardOf("5")!.IsShared));
     }
+
+    /// <summary>A new camera move takes as long as the last one before it, or what the default is where that one goes by it, and says so itself.</summary>
+    [Theory]
+    [InlineData("0", 60)]
+    [InlineData("1", 180)]
+    [InlineData("2", 40)]
+    [InlineData("3", 90)]
+    [InlineData("4", 90)]
+    [InlineData("6", 180)]
+    public void ANewCameraMoveTakesAsLongAsTheOneBefore(string key, int ticks)
+    {
+        string Setup(int index, string ops, string rest) => Line(index, "Hm.", $"\"setup\": [{ops}], {rest}");
+        var script = Script(
+            Setup(0, """{ "op": "camera.cutTo", "mark": 9 }, { "op": "camera.moveTo", "mark": 1 }""", To(1)),
+            Setup(1, """{ "op": "camera.time", "ticks": 180 }, { "op": "camera.turnTo", "mark": 2 }, { "op": "track.start", "track": "a", "node": 6 }""", To(2)),
+            Setup(2, """{ "op": "camera.moveTo", "mark": 3, "ticks": 40 }, { "op": "camera.goRound", "mark": 3, "ticks": 2400, "loops": true }""", To(3)),
+            Setup(3, """{ "op": "camera.time", "ticks": 90 }""", To(4)),
+            Setup(4, """{ "op": "camera.wait" }""", To(3)),
+            Setup(6, """{ "op": "sound.play" }""", End));
+        var setup = (JsonArray)ScriptForm.PathOf(key).Field("setup").In(script)!;
+        foreach (var kind in new[] { "camera.moveTo", "camera.turnTo", "camera.goRound", "camera.time" })
+        {
+            setup.Add(Op($$"""{ "op": "{{kind}}", "mark": 5 }"""));
+            ScriptEdits.TimeCamera(script, key, setup.Count - 1);
+            Assert.Equal(ticks, (int)setup[^1]!["ticks"]!);
+            setup.RemoveAt(setup.Count - 1);
+        }
+        // A cut takes no time, and one that says its own keeps it.
+        setup.Add(Op("""{ "op": "camera.cutTo", "mark": 5 }"""));
+        setup.Add(Op("""{ "op": "camera.moveTo", "mark": 5, "ticks": 7 }"""));
+        ScriptEdits.TimeCamera(script, key, setup.Count - 2);
+        ScriptEdits.TimeCamera(script, key, setup.Count - 1);
+        Assert.Null(setup[^2]!["ticks"]);
+        Assert.Equal(7, (int)setup[^1]!["ticks"]!);
+    }
+
+    [Fact]
+    public void AnOpOfTheSetupIsRemovedByItselfAndALineWithNothingLeftGoes()
+    {
+        var script = Script(Line(0, "Hm.", $$"""{{To(1)}}, "setup": [{ "op": "camera.time", "ticks": 90 }, { "op": "camera.wait" }]"""),
+            $$"""{ "index": 1, "kind": "Line", "setup": [{ "op": "camera.time", "ticks": 30 }], {{To(2)}} }""", Line(2, "Bye.", End));
+        Assert.Equal("0", ScriptEdits.RemoveSetup(script, "0", 0));
+        Assert.Equal("camera.wait", (string?)Assert.Single(new ScriptGraph(script)["0"]!.Setup)["op"]);
+        _ = ScriptEdits.RemoveSetup(script, "1", 0);
+        Assert.Equal("0:Hm.>2 2:Bye.(script.end)", Read(script));
+        Assert.Throws<ModEditException>(() => ScriptEdits.RemoveSetup(script, "0", 4));
+    }
 }

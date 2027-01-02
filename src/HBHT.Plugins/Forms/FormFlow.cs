@@ -310,7 +310,7 @@ public sealed class FormFlow
     }
 
     /// <summary>What a field's value reads as in its box.</summary>
-    private string TextOf(FormField field) => _ruler.TypedIn(field) ?? (field.Type is { } type ? FieldText.Of(field.Value, type) : "");
+    private string TextOf(FormField field) => _ruler.TypedIn(field) ?? (field.Type is { } type ? FieldText.Shown(field.Value, type) : "");
 
     /// <summary>How many half columns a field's box has a use for, and whether it's of several lines.</summary>
     private (int Halves, bool IsLong) Want(FormRow row, FormColumns columns)

@@ -1177,11 +1177,11 @@ public partial class ScriptView : VBoxContainer
         menu.Popup(new Rect2I((Vector2I)(_canvas.GetScreenPosition() + at), Vector2I.Zero));
     }
 
-    private void ShowMenu(string key, Vector2 at)
+    private void ShowMenu(string key, CardPiece? piece, Vector2 at)
     {
         var step = _graph![key]!;
         var menu = new PopupMenu();
-        foreach (var (n, group) in ScriptMenu.Of(_form!, key).Index())
+        foreach (var (n, group) in ScriptMenu.Of(_form!, key, piece?.Op is not null).Index())
         {
             if (n > 0)
                 menu.AddSeparator();
@@ -1200,7 +1200,7 @@ public partial class ScriptView : VBoxContainer
                 menu.SetItemTooltip(menu.ItemCount - 1, PickList.Wrapped(why, 60));
             }
         }
-        menu.IdPressed += id => Act((ScriptGesture)id, key);
+        menu.IdPressed += id => Act((ScriptGesture)id, key, piece?.Op);
         PopUp(menu, at);
     }
 
@@ -1226,7 +1226,7 @@ public partial class ScriptView : VBoxContainer
     private static Key With(Key key, KeyModifierMask mask) => (Key)((KeyModifierMask)key | mask);
 
     /// <summary>Does what was picked from a line's menu.</summary>
-    private void Act(ScriptGesture gesture, string key)
+    private void Act(ScriptGesture gesture, string key, int? setup)
     {
         switch (gesture)
         {
@@ -1270,7 +1270,7 @@ public partial class ScriptView : VBoxContainer
                 Do(() => _form!.AddTrack(key));
                 break;
             case ScriptGesture.RemoveAction:
-                Do(() => _form!.RemoveEffect(key));
+                Do(() => setup is { } op ? _form!.RemoveSetup(key, op) : _form!.RemoveEffect(key));
                 break;
             case ScriptGesture.GoesSo:
                 PickWay(key, 0);
@@ -1432,7 +1432,7 @@ public partial class ScriptView : VBoxContainer
                     NoteOn();
                 return true;
             case Key.Menu when Here is { } at:
-                ShowMenu(at, (_canvas.ScreenOf(at, PieceKind.Text) ?? default).Position);
+                ShowMenu(at, null, (_canvas.ScreenOf(at, PieceKind.Text) ?? default).Position);
                 return true;
             default:
                 return false;

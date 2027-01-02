@@ -235,4 +235,28 @@ public sealed class ScriptLimitsTests : IDisposable
         // One that's made later is in the last.
         Assert.Contains("later", TypeGroups.Of(["script", "later"])[^1].Types);
     }
+
+    /// <summary>A form has an op's time in seconds and the record has it in ticks, every one of them its own.</summary>
+    [Fact]
+    public void AnOpsTimeIsTypedInSeconds()
+    {
+        var session = Session();
+        var scene = new ScriptForm(session, Id("scene"));
+        var setup = ScriptForm.PathOf("0").Field("setup");
+        var at = scene.Form.Add(setup, "camera.moveTo");
+        var ticks = at.Field("ticks");
+        var form = new RecordForm(session, Id("scene"));
+        Assert.Equal("60", ticks.In(form.Json)!.ToJsonString());
+        form.Write(ticks, "1.5");
+        Assert.Equal("90", ticks.In(form.Json)!.ToJsonString());
+        var type = FormEdits.TypeOf(form.Json, form.Type, ticks)!;
+        Assert.Equal("1.5 seconds", form.Words.Of(ticks.In(form.Json), type));
+        Assert.All(Enumerable.Range(0, 5000), n => Assert.Equal($"{n}", FieldText.ReadShown(FieldText.Shown(n, type), type)!.ToJsonString()));
+        Assert.Null(FieldText.ReadShown("", type));
+        Assert.Throws<ModEditException>(() => FieldText.ReadShown("soon", type));
+        // It can be taken out again, by itself.
+        Assert.Null(Assert.Single(ScriptMenu.Of(scene, "0", isOnSetup: true).SelectMany(g => g), i => i.Gesture == ScriptGesture.RemoveAction).WhyNot);
+        scene.RemoveSetup("0", 3);
+        Assert.Equal(3, scene.Graph["0"]!.Setup.Count);
+    }
 }

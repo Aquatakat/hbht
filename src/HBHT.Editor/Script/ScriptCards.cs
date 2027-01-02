@@ -47,6 +47,9 @@ public sealed class CardPiece(PieceKind kind, TextParagraph text, Color colour, 
 
     public Rect2 At => at;
 
+    /// <summary>For <see cref="PieceKind.Setup"/>, which op of the setup it is.</summary>
+    public int? Op { get; set; }
+
     /// <summary>For <see cref="PieceKind.Exit"/>, the way out.</summary>
     public ScriptExit? Exit { get; init; }
 
@@ -264,8 +267,8 @@ public sealed class ScriptCards(ScriptForm form, Font font)
         }
         var isTyped = Typing?.Key == step.Key;
         var says = isTyped ? Typing!.Value.Text : ScriptText.Typed(step.Text).Trim();
-        foreach (var before in step.Setup)
-            at.Say(PieceKind.Setup, form.Does(before), ((string?)before["op"])?.StartsWith("track.", StringComparison.Ordinal) == true ? Beside : IsStaging(before) ? Dim : Does, SmallSize, tip: "This is done as the talk comes to this line.", icon: Icons.OfOp((string?)before["op"] ?? ""));
+        foreach (var (n, before) in step.Setup.Index())
+            at.Say(PieceKind.Setup, form.Does(before), ((string?)before["op"])?.StartsWith("track.", StringComparison.Ordinal) == true ? Beside : IsStaging(before) ? Dim : Does, SmallSize, tip: "This is done as the talk comes to this line.", icon: Icons.OfOp((string?)before["op"] ?? "")).Op = n;
         if (says.Length > 0 || isTyped || step.Speaker is not null)
         {
             if (step.Speaker is not null || graph.Speakers.Count > 0 || isTyped)

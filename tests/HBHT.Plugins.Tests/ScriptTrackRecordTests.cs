@@ -190,7 +190,7 @@ public sealed class ScriptTrackRecordTests : IDisposable
         string Does(string op) => words.Of((JsonObject)JsonNode.Parse(op)!, FieldType.Of(typeof(ScriptOp)));
         Assert.Equal("Start a side track: “a”", Does(Start));
         Assert.Equal("Wait for the signal “go”", Does("""{ "op": "track.wait", "signal": "go" }"""));
-        Assert.Equal("Take the camera round The party's leader and Companion 1, by 90°, over 60 ticks", Does("""{ "op": "camera.goRound", "entity": "hbht:who/leader", "and": "hbht:who/companion/1", "degrees": 90, "ticks": 60 }"""));
+        Assert.Equal("Take the camera round The party's leader and Companion 1, by 90°, over 1 second", Does("""{ "op": "camera.goRound", "entity": "hbht:who/leader", "and": "hbht:who/companion/1", "degrees": 90, "ticks": 60 }"""));
         Assert.Contains("track.start", OpWords.Allowed(OpUse.Setup));
         Assert.Contains("track.wait", OpWords.Allowed(OpUse.Effect));
     }

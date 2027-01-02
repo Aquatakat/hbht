@@ -501,8 +501,8 @@ public sealed class RecordForm
         return change;
     }
 
-    /// <summary>Puts what's typed in a field (<see cref="FieldText.Read"/>).</summary>
-    public SessionChange Write(FieldPath path, string text) => Set(path, FieldText.Read(text, FormEdits.TypeOf(Json, Type, path) ?? throw new ModEditException($"There's no field {path}.")));
+    /// <summary>Puts what's typed in a field (<see cref="FieldText.ReadShown"/>).</summary>
+    public SessionChange Write(FieldPath path, string text) => Set(path, FieldText.ReadShown(text, FormEdits.TypeOf(Json, Type, path) ?? throw new ModEditException($"There's no field {path}.")));
 
     /// <summary>Names a record in a link, making it first where it's a new one.</summary>
     public SessionChange Link(FieldPath path, LinkPick link)
@@ -527,7 +527,11 @@ public sealed class RecordForm
     public FieldPath Add(FieldPath list, string? kind = null, LinkPick? link = null)
     {
         var at = list;
-        Edit($"Add to {InWords(list)}", list, r => at = FormEdits.Add(r, Type, list, Names, kind, link?.Id), link);
+        Edit($"Add to {InWords(list)}", list, r =>
+        {
+            at = FormEdits.Add(r, Type, list, Names, kind, link?.Id);
+            TimeCamera(r, at);
+        }, link);
         return at;
     }
 
@@ -573,7 +577,18 @@ public sealed class RecordForm
 
     /// <summary>Makes an object another of its type's kinds, with what both have kept.</summary>
     public SessionChange SetKind(FieldPath path, string kind, LinkPick? link = null) =>
-        Edit($"Change {(At(path)?.Type is { } t && t.Kinds.Count > 0 ? InWords(path) : "")}", path, r => FormEdits.SetKind(r, Type, path, kind, link?.Id), link);
+        Edit($"Change {(At(path)?.Type is { } t && t.Kinds.Count > 0 ? InWords(path) : "")}", path, r =>
+        {
+            FormEdits.SetKind(r, Type, path, kind, link?.Id);
+            TimeCamera(r, path);
+        }, link);
+
+    /// <summary>Has a camera move that's new in a script's setup say how long it takes (<see cref="ScriptEdits.TimeCamera"/>).</summary>
+    private void TimeCamera(JsonObject record, FieldPath op)
+    {
+        if (Type.Type == typeof(ScriptRecord) && op is { At: { } at, Parent: { Name: "setup", Parent: { } node } })
+            ScriptEdits.TimeCamera(record, node.Name, at);
+    }
 
     /// <summary>Sets a field, or a section with everything in it, back to what it is without the mod.</summary>
     public SessionChange SetBack(FieldPath path) => path.IsRoot ? Session.Remove(Record) : Session.SetBack(Record, path.Text, mod => MapEdits.PutCellsBack(mod, Record, path));

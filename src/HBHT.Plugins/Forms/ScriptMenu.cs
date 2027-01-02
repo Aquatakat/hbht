@@ -47,7 +47,8 @@ public sealed record ScriptMenuItem(ScriptGesture Gesture, string Text, string? 
 public static class ScriptMenu
 {
     /// <summary>The menu, in groups to have a line between them.</summary>
-    public static IReadOnlyList<IReadOnlyList<ScriptMenuItem>> Of(ScriptForm form, string key)
+    /// <param name="isOnSetup">Whether it was asked for on an op of the line's setup, which is then the action to remove.</param>
+    public static IReadOnlyList<IReadOnlyList<ScriptMenuItem>> Of(ScriptForm form, string key, bool isOnSetup = false)
     {
         List<ScriptMenuItem> play = [new(ScriptGesture.Play, "Play from here")];
         if (form.Graph[key] is not { } step)
@@ -97,7 +98,7 @@ public static class ScriptMenu
         add.Add(new(ScriptGesture.Track, "Start a side track", limits.WhyNot("track.start", OpUse.Setup)));
         if (!isTest)
         {
-            add.Add(new(ScriptGesture.RemoveAction, "Remove action", step.Effect is null ? "This line has no action yet. Use Add action… to give it one."
+            add.Add(new(ScriptGesture.RemoveAction, "Remove action", isOnSetup ? null : step.Effect is null ? "This line has no action yet. Use Add action… to give it one."
                 : step.Does == "script.end" ? "Its only action is to end the script. To carry on instead, use Set next line…." : null));
         }
 

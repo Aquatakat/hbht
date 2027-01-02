@@ -669,6 +669,68 @@ public static class ScriptEdits
         return step.Key;
     }
 
+    /// <summary>Takes one op out of a node's setup. A line that then says and does nothing goes itself. Returns the key of the node to go on from.</summary>
+    public static string? RemoveSetup(JsonObject script, string key, int at)
+    {
+        var node = Step(script, key).Json;
+        if (node["setup"] is not JsonArray setup || at < 0 || at >= setup.Count)
+            throw new ModEditException("It isn't there any more.");
+        setup.RemoveAt(at);
+        if (setup.Count > 0)
+            return key;
+        node.Remove("setup");
+        return Step(script, key) is { Kind: ScriptNodeKind.Line, Text.Length: 0, Speaker: null, Note: null, Selects: null, Effect: null, Links.Count: > 0 } && key != ScriptGraph.Start ? Remove(script, key) : key;
+    }
+
+    // What a camera's time is until a script sets one (ScriptOp.CameraTime).
+    private const int FirstCameraTime = 60;
+
+    /// <summary>
+    /// Has a camera move that's new in a node's setup take as long as the one before it on the way there, and say so itself, so that it stays as it is whatever's done to the one before. Where that one goes
+    /// by the script's default, it's what the default is there. The default itself starts the same way. Any other op, and a move that says how long it takes, is left as it is.
+    /// </summary>
+    public static void TimeCamera(JsonObject script, string key, int at)
+    {
+        if (Step(script, key) is var step && step.Setup.ElementAtOrDefault(at) is { } op && (string?)op["op"] is { } kind && (kind == "camera.time" ? op["ticks"]?.ToString() is null or "0" : IsTimed(kind) && op["ticks"] is null))
+            op["ticks"] = CameraTimeBefore(new ScriptGraph(script), key, at);
+    }
+
+    private static bool IsTimed(string? op) => op is "camera.moveTo" or "camera.turnTo" or "camera.goRound";
+
+    /// <summary>How long the last camera move before a place in a node's setup takes, by the shortest way back. One that loops has a pace rather than a length, so it's passed over.</summary>
+    private static int CameraTimeBefore(ScriptGraph graph, string key, int at)
+    {
+        // By way of a move that goes by the default, only what sets that counts.
+        var (seen, next) = (new HashSet<(string, bool)>(), new Queue<(string Key, int At, bool IsByDefault)>([(key, at, false)]));
+        while (next.TryDequeue(out var from))
+        {
+            if (graph[from.Key] is not { } step)
+                continue;
+            var isByDefault = from.IsByDefault;
+            for (var i = Math.Min(from.At, step.Setup.Count) - 1; i >= 0; i--)
+            {
+                var (op, kind) = (step.Setup[i], (string?)step.Setup[i]["op"]);
+                if (kind != "camera.time" && (isByDefault || !IsTimed(kind) || op["loops"]?.ToString() == "true"))
+                    continue;
+                if (int.TryParse(op["ticks"]?.ToString(), out var ticks))
+                    return ticks;
+                isByDefault = true;
+            }
+            foreach (var (before, _) in graph.Into(from.Key))
+                Go(before, int.MaxValue);
+            // A side track begins as things are where it's started.
+            foreach (var starter in graph.Steps.Where(s => s.Starts.Any(t => t.Node == from.Key)))
+                Go(starter.Key, starter.Setup.ToList().FindIndex(o => (string?)o["op"] == "track.start" && o["node"]?.ToString() == from.Key));
+
+            void Go(string to, int until)
+            {
+                if (seen.Add((to, isByDefault)))
+                    next.Enqueue((to, until, isByDefault));
+            }
+        }
+        return FirstCameraTime;
+    }
+
     /// <summary>Takes out what a node does. One that then says and does nothing goes itself. Returns the key of the node to go on from.</summary>
     public static string? RemoveEffect(JsonObject script, string key)
     {

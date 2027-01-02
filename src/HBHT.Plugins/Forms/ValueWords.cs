@@ -78,6 +78,8 @@ public sealed class ValueWords(PluginCatalog catalog)
                 return list.Count == 0 ? "none" : depth >= Deepest ? $"{list.Count} in a list" : Join(list.Select(e => Say(e, type.Element!, depth + 1)), list.Count, depth == 0 ? 5 : 3);
             case FieldKind.Object when value is JsonObject o:
                 return depth >= Deepest ? "…" : Object(o, type, depth);
+            case FieldKind.Whole when type.IsTime:
+                return FieldText.Shown(value, type) is "1" ? "1 second" : $"{FieldText.Shown(value, type)} seconds";
             default:
                 return FieldText.Of(value, type);
         }

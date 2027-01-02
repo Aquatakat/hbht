@@ -97,7 +97,7 @@ public sealed class TextEditor : FieldEditor
 
     protected override void Show()
     {
-        var (typing, now) = (IsTyping && Form.TypedAt(Field.Path) is not null, FieldText.Of(Field.Value, Field.Type ?? FieldType.Of(typeof(string))));
+        var (typing, now) = (IsTyping && Form.TypedAt(Field.Path) is not null, FieldText.Shown(Field.Value, Field.Type ?? FieldType.Of(typeof(string))));
         _shown = now;
         if (!typing)
             now = Form.TypedAt(Field.Path) ?? now;
@@ -107,10 +107,11 @@ public sealed class TextEditor : FieldEditor
             _box.Text = now;
             _box.CaretColumn = Math.Min(caret, now.Length);
         }
-        _box.PlaceholderText = Field.Type is null ? "" : Field.Default is { } normal ? FieldText.Of(normal, Field.Type) : Field.Type.Kind switch
+        _box.PlaceholderText = Field.Type is null ? "" : Field.Default is { } normal ? FieldText.Shown(normal, Field.Type) : Field.Type.Kind switch
         {
             _ when Field.IsMissing => "",
             _ when Field.Blank is { } blank => blank,
+            FieldKind.Whole when Field.Type is { IsTime: true, IsNullable: true } => "default",
             FieldKind.Whole or FieldKind.Number => Field.Type.IsNullable ? "none" : "0",
             _ => "none",
         };

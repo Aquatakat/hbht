@@ -269,6 +269,9 @@ public sealed class ScriptForm
     /// <summary>Starts a side track as a node is reached (<see cref="ScriptEdits.AddTrack"/>) and returns the key of its first line.</summary>
     public string AddTrack(string key, string? track = null) => Edit($"Start a side track at {Says(key)}", r => ScriptEdits.AddTrack(r, key, Names, track));
 
+    /// <summary>Takes one op out of a node's setup (<see cref="ScriptEdits.RemoveSetup"/>).</summary>
+    public string? RemoveSetup(string key, int at) => Edit($"Remove action {(Graph[key]?.Setup.ElementAtOrDefault(at) is { } op ? $"“{Does(op)}”" : "nothing")}", r => ScriptEdits.RemoveSetup(r, key, at));
+
     /// <summary>Takes out what a node does (<see cref="ScriptEdits.RemoveEffect"/>).</summary>
     public string? RemoveEffect(string key) => Edit($"Remove action {(Graph[key]?.Effect is { } op ? $"“{Does(op)}”" : "nothing")}", r => ScriptEdits.RemoveEffect(r, key));
 

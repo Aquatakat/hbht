@@ -64,6 +64,7 @@ public sealed class FieldType
         KeyOf = property?.KeyOf;
         Place = property?.Member?.GetCustomAttribute<OpPlaceAttribute>()?.Use ?? OpUse.None;
         Words = property?.Member?.GetCustomAttribute<OneOfAttribute>()?.Words;
+        IsTime = property?.Name == "ticks" && typeof(ScriptOp).IsAssignableFrom(property.Member?.DeclaringType);
         Kinds = RecordSchema.DerivedTypes(type);
         KindField = Kinds.Count > 0 ? RecordSchema.DiscriminatorField(type) : null;
         if (type == typeof(RecordId))
@@ -203,6 +204,9 @@ public sealed class FieldType
 
     /// <summary>For text that's one of some words the game knows, what words those are (<see cref="Vocabulary"/>); null for any text.</summary>
     public string? Words { get; }
+
+    /// <summary>Whether it's how long an op takes, which the record has in ticks and a form in seconds (<see cref="FieldText.Shown"/>).</summary>
+    public bool IsTime { get; }
 
     /// <summary>An enum's members.</summary>
     public IReadOnlyList<string> Members { get; } = [];

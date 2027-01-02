@@ -20,8 +20,9 @@ public static partial class FieldWords
     /// <summary>A field's name as a label: "Stop reach" for <c>stopReach</c>.</summary>
     public static string Label(string name) => Labels.GetOrAdd(name, static n => Capital(Named.GetValueOrDefault(n) ?? Split(n)));
 
-    /// <summary>A field's name as a label, by what it's a field of: a trigger is on an event, and an effect or a sound on someone.</summary>
-    public static string Label(Type? holder, string name) => name == "on" && (holder == typeof(ShotEffect) || holder == typeof(CinematicSound)) ? "On whom" : Label(name);
+    /// <summary>A field's name as a label, by what it's a field of: a trigger is on an event, and an effect or a sound on someone. An op's ticks are shown in seconds.</summary>
+    public static string Label(Type? holder, string name) => name == "on" && (holder == typeof(ShotEffect) || holder == typeof(CinematicSound)) ? "On whom"
+        : name == "ticks" && typeof(ScriptOp).IsAssignableFrom(holder) ? "Seconds" : Label(name);
 
     /// <summary>A record type as a person calls it: "weapon skill" for <c>weaponskill</c>.</summary>
     public static string TypeName(string type) => Named.GetValueOrDefault(type) ?? type;

@@ -98,8 +98,8 @@ public partial class ScriptCanvas : Control
     /// <summary>A node was double-clicked, to write in it.</summary>
     public event Action<string>? Entered;
 
-    /// <summary>A node's menu was asked for, at a place on the canvas.</summary>
-    public event Action<string, Vector2>? MenuWanted;
+    /// <summary>A node's menu was asked for, on a piece of it or none, at a place on the canvas.</summary>
+    public event Action<string, CardPiece?, Vector2>? MenuWanted;
 
     /// <summary>A way out was dragged to a node.</summary>
     public event Action<string, int, string>? Dragged;
@@ -698,7 +698,7 @@ public partial class ScriptCanvas : Control
             case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right } menu when At(menu.Position) is { } asked:
                 GrabFocus();
                 Picked?.Invoke(asked.Row.Step.Key);
-                MenuWanted?.Invoke(asked.Row.Step.Key, menu.Position);
+                MenuWanted?.Invoke(asked.Row.Step.Key, asked.Piece, menu.Position);
                 break;
             case InputEventMouseMotion motion:
                 if (_held is { } held)
