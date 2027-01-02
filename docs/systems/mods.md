@@ -34,7 +34,7 @@ The boot node shows it in the game's place, as it does the import and update pag
 
 **Each change is kept as it's made.** Behind the page, `ModsPage.CheckAsync` loads what's on as the game would, and each mod's problems are shown in its row. With any, Back is off and a button turns off the mods that have them. Leaving with other mods than it came with has the game load its plugins again (`Game.ForgetPlugins`, with the sounds), so nothing restarts. What else is kept about plugins is kept by their `PluginSet`, and goes with it.
 
-**With a controller** everything works but the system's file window, in whose place the page offers any archive in the plugins folder whose version isn't installed. Godot's own menu actions have no A and B, which `PageFrame` adds. Left and right are set for each row, as Godot's own search goes to other rows. A question is asked in the page's place, not in a window over it, so the focus can't leave it.
+**With a controller** everything works but the system's file window, in whose place the page offers any archive in the plugins folder whose version isn't installed. Godot's own menu actions have no A and B, which `PageFrame` adds. Left and right are set for each row, as Godot's own search goes to other rows. A question is asked in the page's place, not in a window over it, so the focus can't leave it. The user tried it with a controller at the PC, and how it feels and its size are right (Jan 1, 2027). It hasn't been seen on a television.
 
 What's removed or replaced goes to the Recycle Bin. By command it's deleted.
 
