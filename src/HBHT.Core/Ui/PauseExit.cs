@@ -67,6 +67,9 @@ public enum PauseExitCode
 
     /// <summary>The title menu's Update: the program updates itself to the newer release it found (docs/systems/updates.md). The port's own.</summary>
     Update = 12,
+
+    /// <summary>The title menu's Mods, the port's: the program shows the mods page (docs/systems/mods.md#the-mods-page).</summary>
+    Mods = 13,
 }
 
 /// <summary>
@@ -97,6 +100,9 @@ public sealed record PauseExit(PauseExitCode Code, CinematicRecord? Cinematic = 
     public static readonly PauseExit Skip = new(PauseExitCode.Skip);
 
     public static readonly PauseExit Update = new(PauseExitCode.Update);
+
+    /// <summary>The title menu's Mods.</summary>
+    public static readonly PauseExit Mods = new(PauseExitCode.Mods);
 
     /// <summary>The Theatre chose <paramref name="cinematic"/>.</summary>
     public static PauseExit Theatre(CinematicRecord cinematic) => new(PauseExitCode.Theatre, cinematic);

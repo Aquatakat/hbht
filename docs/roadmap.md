@@ -19,7 +19,6 @@ The larger tasks, in order. Sizes, where one was given, are relative: S, M, L.
 | **The rest of the editor:** the World tab and the journal over the editor's game, as the Party tab is, which it shows only with [made-up values](systems/editor.md#a-menus-page), and using doors, tripwires and teleporters from their map object pages. Then the [smaller items](#the-editor) | |
 | **More of the bugfix mod:** the content fixes the user chooses ([bugfix-mod](systems/bugfix-mod.md)), and the cut content that's restored beside them ([restored-mod](systems/restored-mod.md)). What the hunt through the game's story data found, and the user chose, is in. Left: what playing its restored scenes finds ([user checks](user-checks.md)) | S |
 | **The wording audit,** [below](#wording-audit). For later | |
-| **A mod manager,** [below](#a-mod-manager). For later | |
 | **Kinds of weather as records,** so that a mod can add one with its own look ([hardcoded content](hardcoded-content.md#whats-left)). For later, the user's call | M |
 | **A faithful mode,** a setting for the original's screen and overscan bars ([ui](systems/ui.md#a-faithful-mode-later)). Phase 6. Quality-of-life options, such as visible stealth feedback, would go there too | |
 | **Total conversions,** [below](#total-conversions). Much later, the user's call | L |
@@ -35,12 +34,9 @@ The user's request, Dec 29, 2026, for later. Claude wrote most of the text that 
 - **First step:** collect the habits from the text itself and agree on a list with the user. The list then guides the rewrite and anything written afterwards.
 - Some tests compare messages word for word, and will need updating with them.
 
-### A mod manager
+### Mods installed
 
-The user's request, Jan 1, 2027, for later: somewhere for a player to manage their mods. Where it goes (in the game, in the editor or on its own) and what it does aren't decided.
-
-- Today a mod is installed by putting its folder in the `plugins` folder, and every mod there is loaded. The only way to turn one off is to move its folder out.
-- The game refuses to start while any mod is [broken](systems/plugins.md#when-a-mod-is-broken), so a manager that's to help then has to open without the mods loaded.
+What's left of the mod manager is in [mods](systems/mods.md#whats-left): changing mods in the middle of a game, which the user has put on the bench (Jan 1, 2027), and the editor saying that a mod is off.
 
 ### Total conversions
 

@@ -245,14 +245,9 @@ public partial class Editor : Control
     private async Task<bool> ImportFirstAsync(string plugins, Dictionary<string, string> args, string? png)
     {
         var page = new ImportPage(plugins, Play);
-        var center = new CenterContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
-        center.AddChild(page);
-        // In a window that it doesn't fit in, it scrolls, so that Import can be reached.
-        var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-        scroll.SetAnchorsPreset(LayoutPreset.FullRect);
-        scroll.AddChild(center);
+        var frame = new PageFrame(page);
         _main.Visible = false;
-        AddChild(scroll);
+        AddChild(frame);
         var imported = new TaskCompletionSource();
         page.Imported += () => imported.TrySetResult();
         if (args.TryGetValue("rom", out var rom))
@@ -275,7 +270,7 @@ public partial class Editor : Control
             return false;
         }
         await imported.Task;
-        scroll.QueueFree();
+        frame.QueueFree();
         _main.Visible = true;
         return true;
     }

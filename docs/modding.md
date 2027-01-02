@@ -965,6 +965,15 @@ The game's music isn't recorded. It's notes, played on samples as it goes, and y
 - **What touches a flag.** `hbht-cli flag sample:flag/asked` lists what sets, clears and reads a flag, yours or the base game's (`hbht-cli flag 978`): scripts with the nearest line, triggers with their event, map objects, the journal. The editor's Atlas tab shows the same with the graph around it.
 - **Playing a quest headless.** The playthrough bot plays the game from a new game to a goal with the installed plugins, yours included, walking, talking and fighting as a player would, and reports anywhere it couldn't: `hbht-cli playthrough plan --goal flag:sample:flag/returned` shows its plan, and `hbht-cli playthrough run --goal flag:sample:flag/returned --saves <folder>` plays it, saving along the way ([playthrough](systems/playthrough.md)).
 
+## Sharing a mod
+
+**File > Package the mod…** makes it into one file, such as `my_mod-1.0.0.hbhp`, or `hbht-cli mod package --mod my_mod` does. Players install that from **Mods** on the title menu, by dragging it onto that page, or with the installed game on Windows, by opening it. It's a zip, with your records, Lua, pictures, models and sounds, and any `.txt` or `.md` file, such as a licence. Your working files, such as a `.blend`, are left out.
+
+- **Say who made it and what it does:** `"author"` and `"description"` in `plugin.json`, or in the editor, the boxes under the mod's name (F9). Players see both on the Mods page.
+- **Raise the version** for each one you share. A player who has another version is asked whether to replace it.
+- **Name the mods it needs** in your post as well: a package doesn't bring them along.
+- **Players choose the order** that mods load in, as far as what each one needs allows. If yours has to come after another, name that one in `dependencies`, or in `loadAfter` if yours works without it.
+
 ## Traps
 
 - **A map object's gates are tested as its chunk loads**, as in 1.0, and a chunk stays loaded while the player is in it or next to it. So setting the flag a chest, a person or a light waits for doesn't bring them out beside the player: run `world.regate` too, and they're there as the conversation ends, and gone if their gates have shut, the speaker included.

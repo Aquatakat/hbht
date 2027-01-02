@@ -1,5 +1,6 @@
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
+using HBHT.Plugins.Saves;
 
 namespace HBHT.Core.Ui;
 
@@ -28,7 +29,7 @@ public enum SaveRequest
 /// </para>
 /// <para>
 /// The list is Save, Delete and Exit, or Load, Delete and Exit, with no Delete on "Create New Save". Saving over a
-/// game asks first, and so does deleting one; saving a new one and loading don't. After saving, "Game
+/// game asks first, and so does deleting one; saving a new one doesn't, nor does loading, but for a game saved with a mod that isn't on, the port's (<see cref="WithoutMods"/>). After saving, "Game
 /// successfully saved." with Continue leads back to the System tab's list, as the original's does, and deleting
 /// starts the list again from the first save. B, like Exit, goes back to the list.
 /// </para>
@@ -43,11 +44,15 @@ public sealed class SaveMenu
     /// <summary>The port's own line for an empty folder, in place of the original's about the Controller Pak.</summary>
     public const string NoSaves = "There are no saved games.";
 
+    /// <summary>The port's own answer to <see cref="WithoutMods"/>.</summary>
+    public const string LoadAnyway = "Load Anyway";
+
     private readonly Func<string, IReadOnlyList<SaveSlot>> _list;
     private readonly string _folder;
     private readonly MenuText _text;
     private readonly Func<RecordId, string?> _names;
     private readonly Func<RecordId, RecordId?> _portraits;
+    private readonly Func<SaveGame, IReadOnlyList<string>> _lacks;
 
     /// <param name="saving">The Save Game screen, or else Load Game.</param>
     /// <param name="folder">Where the saves are.</param>
@@ -56,9 +61,11 @@ public sealed class SaveMenu
     /// <param name="portraits">An entity's portrait.</param>
     /// <param name="list">Lists the saves in the folder; <see cref="SaveSlot.List"/> by default.</param>
     /// <param name="clock">What its question goes by, which goes on fading once this screen is gone.</param>
+    /// <param name="lacks">The mods a save was made with that aren't loaded, which loading it asks about; none by default.</param>
     public SaveMenu(bool saving, string folder, MenuText text, Func<RecordId, string?> names, Func<RecordId, RecordId?> portraits,
-        Func<string, IReadOnlyList<SaveSlot>>? list = null, IMenuClock? clock = null)
+        Func<string, IReadOnlyList<SaveSlot>>? list = null, IMenuClock? clock = null, Func<SaveGame, IReadOnlyList<string>>? lacks = null)
     {
+        _lacks = lacks ?? (_ => []);
         Clock = clock ?? (_own = new MenuClock());
         Overlay = new MenuOverlay(Clock);
         ShownFrom = ActionsFrom = Clock.Ticks;
@@ -74,7 +81,16 @@ public sealed class SaveMenu
 
     public static SaveMenu From(PluginSet plugins, bool saving, string folder, Func<string, IReadOnlyList<SaveSlot>>? list = null, IMenuClock? clock = null) =>
         new(saving, folder, MenuText.From(plugins),
-            id => plugins.TryGet<EntityRecord>(id)?.Name, id => plugins.TryGet<EntityRecord>(id)?.Portrait, list, clock);
+            id => plugins.TryGet<EntityRecord>(id)?.Name, id => plugins.TryGet<EntityRecord>(id)?.Portrait, list, clock,
+            save => [.. save.Plugins.Select(p => p.Id).Except(plugins.Plugins.Select(p => p.Manifest.Id))]);
+
+    /// <summary>
+    /// What loading a save without mods it was made with warns of, the port's: what they added is left out of the game, and out of the next save of it. It's short, as the box has room for
+    /// four lines, and has a mod's ID with spaces, as the game's font has no underscore and a save no name for it.
+    /// </summary>
+    public static string WithoutMods(IReadOnlyList<string> mods) => mods.Count == 1
+        ? $"Saved with a mod that isn't on: {mods[0].Replace('_', ' ')}. What it added will be lost."
+        : $"Saved with {mods.Count} mods that aren't on. What they added will be lost.";
 
     public bool Saving { get; }
 
@@ -212,6 +228,10 @@ public sealed class SaveMenu
             case SaveAction.Save:
                 (Request, Target) = (SaveRequest.Save, SaveSlot.NewPath(_folder));
                 break;
+            case SaveAction.Load when Current is { } lacking && _lacks(lacking.Save) is { Count: > 0 } mods:
+                Ask(WithoutMods(mods), [LoadAnyway, Text(Cancel)]);
+                _asking = WithoutModsQuestion;
+                break;
             case SaveAction.Load when Current is { } slot:
                 (Request, Target) = (SaveRequest.Load, slot.Path);
                 break;
@@ -256,6 +276,9 @@ public sealed class SaveMenu
         _asking = -1;
     }
 
+    // Not one of the common lines, which the rest are.
+    private const int WithoutModsQuestion = -2;
+
     private int _asking;
 
     private void Answer(int choice)
@@ -266,6 +289,9 @@ public sealed class SaveMenu
         {
             case OverwriteQuestion when choice == 0:
                 (Request, Target) = (SaveRequest.Save, Current!.Path);
+                break;
+            case WithoutModsQuestion when choice == 0:
+                (Request, Target) = (SaveRequest.Load, Current!.Path);
                 break;
             case DeleteQuestion when choice == 0:
                 SaveSlot.Delete(Current!.Path);

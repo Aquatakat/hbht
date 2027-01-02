@@ -187,6 +187,14 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
             if (_test is not null)
                 GD.PushError(e.Message);
             _message.Text = e.Message;
+            // With mods on, they're the likeliest reason, and the page is where they're turned off. A run by a script is told and ends.
+            if (Mods is not null && _test is null && options.Screenshot is null && Plugins.Installed.ModChoices.AnyOn(DataPaths.Plugins))
+            {
+                _loadedPlugins = null;
+                _relaunch = null;
+                Mods(e.Message);
+                return;
+            }
             if (options.Screenshot is not null)
                 GetTree().Quit(1);
         }
@@ -1329,6 +1337,9 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
             case Transition.InstallUpdate:
                 InstallUpdate();
                 break;
+            case Transition.ShowMods:
+                ShowMods();
+                break;
             case Transition.ToTitle:
                 ToTitle();
                 break;
@@ -1410,6 +1421,9 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
 
     /// <summary>A newer release the check found, which the title menu offers.</summary>
     string? ITitleHost.NewerRelease => Views.ProgramUpdates.Newer?.Name;
+
+    /// <summary>A play test has the plugins it's handed, and no others to choose from.</summary>
+    bool ITitleHost.HasModsPage => Mods is not null && _test is null;
 
     /// <summary>A screen's refresh rate to the nearest hertz, or 60 if the system doesn't say.</summary>
     private static int RefreshRate(int screen) => DisplayServer.ScreenGetRefreshRate(screen) is var rate and > 0 ? (int)Math.Round(rate) : 60;
@@ -1521,6 +1535,23 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         }
         Update();
     }
+
+    /// <summary>
+    /// Shows the mods page in the game's place (docs/systems/mods.md#the-mods-page), which the boot node sets: for the title menu's Mods, with null, or as the mods stopped the game from
+    /// starting, with what was said.
+    /// </summary>
+    public Action<string?>? Mods { get; init; }
+
+    /// <summary>The title menu's Mods (<see cref="Transition.ShowMods"/>): the scene after the page is the title at its logo.</summary>
+    private void ShowMods()
+    {
+        _settings.Save(DataPaths.Settings);
+        _relaunch = new Relaunch(_launch, _pointLights, _spellFx, _battlePlan, _titlePlace) { ToTitle = true, TitleLogo = true };
+        Mods?.Invoke(null);
+    }
+
+    /// <summary>Has the next scene load the plugins again, as the player has other mods now, and the sounds with them.</summary>
+    public static void ForgetPlugins() => (_loadedPlugins, _bank) = (null, null);
 
     /// <summary>Quit Game's Return to Title (<see cref="Transition.ToTitle"/>): the scene starts again on a new game, at the title's logo.</summary>
     private void ToTitle() => StartAgain(toTitle: true, titleLogo: true);

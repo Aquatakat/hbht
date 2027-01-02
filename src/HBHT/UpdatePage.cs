@@ -37,13 +37,9 @@ public partial class UpdatePage : VBoxContainer
     {
         (_release, _kind, _app, _back) = (release, kind, app, back);
         CustomMinimumSize = new Vector2(680, 0);
-        Theme = new Theme { DefaultFontSize = 18 };
         AddThemeConstantOverride("separation", 0);
 
-        var heading = new Label { Text = $"Update to {release.Name}" };
-        heading.AddThemeFontOverride("font", Bold);
-        heading.AddThemeFontSizeOverride("font_size", 30);
-        AddChild(heading);
+        AddChild(Heading($"Update to {release.Name}"));
         Gap(10);
         // The user's words: the version was on the title menu a moment ago, and the import may need doing again after.
         AddChild(Wrapped("Your save files and settings will carry over to the new version."));
@@ -59,7 +55,7 @@ public partial class UpdatePage : VBoxContainer
             foreach (var change in changes)
             {
                 var line = Wrapped(change.Kind == NoteKind.Bullet ? "•  " + change.Text : change.Text);
-                line.AddThemeFontSizeOverride("font_size", change.Kind == NoteKind.Heading ? 17 : 16);
+                line.AddThemeFontSizeOverride("font_size", change.Kind == NoteKind.Heading ? 19 : 18);
                 if (change.Kind == NoteKind.Heading)
                     line.AddThemeFontOverride("font", Bold);
                 list.AddChild(line);
@@ -73,7 +69,7 @@ public partial class UpdatePage : VBoxContainer
             };
             list.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             scroll.AddChild(list);
-            AddChild(Boxed(scroll, new Color(0, 0, 0, 0.16f), new Color(1, 1, 1, 0.07f)));
+            AddChild(Card(scroll));
             Gap(24);
         }
 

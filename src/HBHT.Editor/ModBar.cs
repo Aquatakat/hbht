@@ -14,7 +14,7 @@ public partial class ModBar : HBoxContainer
     /// <summary>What a menu's line does.</summary>
     public enum Command
     {
-        New, Open, Save, Close, NewLua, Folder, Import, Undo, Redo, NewRecord, CopyRecord, Rename, BringIn, ReplaceFile, WriteOut, Remove,
+        New, Open, Save, Close, Package, NewLua, Folder, Import, Undo, Redo, NewRecord, CopyRecord, Rename, BringIn, ReplaceFile, WriteOut, Remove,
         Find, Back, Forward, CloseTab, NextTab, PreviousTab, SplitRight, SplitDown, NextGroup, TearOff, Changes, Problems, Details,
         Play, PlayAgain, PlayNewGame, StopPlaying, GameSaid,
         /// <summary>The first of a tab's pages (<see cref="PageSlot.All"/>), the others after it.</summary>
@@ -44,6 +44,7 @@ public partial class ModBar : HBoxContainer
         Add(file, "Open mod…", Command.Open, Ctrl | (KeyModifierMask)Key.O);
         Add(file, "Save", Command.Save, Ctrl | (KeyModifierMask)Key.S);
         Add(file, "Close mod", Command.Close);
+        Add(file, "Package the mod…", Command.Package);
         file.AddSeparator();
         Add(file, "New Lua file…", Command.NewLua);
         file.AddSeparator();
@@ -175,6 +176,7 @@ public partial class ModBar : HBoxContainer
         // Whether or not anything's unsaved yet: what's being typed is the mod's only as it's saved, and a line that's off doesn't hear its keys.
         Set(_file, Command.Save, "Save", mod is not null);
         Set(_file, Command.Close, "Close mod", mod is not null);
+        Set(_file, Command.Package, null, mod is not null);
         Set(_file, Command.NewLua, null, mod is not null);
         Set(_edit, Command.Undo, mod?.Undoable is { } undo ? $"Undo: {undo}" : "Undo", mod?.Undoable is not null);
         Set(_edit, Command.Redo, mod?.Redoable is { } redo ? $"Redo: {redo}" : "Redo", mod?.Redoable is not null);

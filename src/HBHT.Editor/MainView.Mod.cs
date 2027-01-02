@@ -356,6 +356,9 @@ public partial class MainView
                 else
                     Say($"Everything's saved.{NotSaved()}");
                 break;
+            case ModBar.Command.Package when session?.Mod is not null:
+                await PackageAsync(session);
+                break;
             case ModBar.Command.Undo:
                 session?.Undo();
                 break;
@@ -625,6 +628,49 @@ public partial class MainView
             Say("The new import is used once the mod is opened again.");
     }
 
+    private FileDialog? _packageDialog;
+
+    /// <summary>Makes the mod into one file to give away (docs/systems/mods.md#packages): saved first, and only with nothing wrong with it, as the game wouldn't start with it.</summary>
+    private async Task PackageAsync(ModSession session)
+    {
+        if (!await SaveAsync())
+            return;
+        // What an edit left to check is still being checked behind the page.
+        await session.CatchUpAsync();
+        if (_state is not { } state || state.Session != session || session.Mod is not { } mod)
+            return;
+        if (session.Check is { IsClean: false } check || state.WrongInLua.Count > 0)
+        {
+            OpenPanel(ModBar.Command.Problems);
+            Say("The mod isn't packaged, as the game can't start with a mod that has problems. They're listed below.");
+            return;
+        }
+        if (_packageDialog is null)
+        {
+            _packageDialog = new FileDialog { Access = FileDialog.AccessEnum.Filesystem, UseNativeDialog = true, FileMode = FileDialog.FileModeEnum.SaveFile, Title = "Package the mod, to share it", Filters = [$"*{HBHT.Plugins.Installed.ModArchive.Extension};HBHT mod"] };
+            _packageDialog.FileSelected += file => _ = Report(WritePackageAsync(file));
+            AddChild(_packageDialog);
+        }
+        _packageDialog.CurrentFile = ModPackage.NameFor(mod.Manifest);
+        _packageDialog.PopupCentered(new Vector2I(800, 500));
+    }
+
+    private async Task WritePackageAsync(string file)
+    {
+        if (_state?.Session.Mod is not { } mod)
+            return;
+        try
+        {
+            var package = await Task.Run(() => ModPackage.Write(mod.Directory, file));
+            Say($"Packaged {mod.Manifest.Name} {mod.Manifest.Version} as {package.Path}." + (package.LeftOut.Count == 0 ? ""
+                : $"\nLeft out, as the game doesn't use {(package.LeftOut.Count == 1 ? "it" : "them")}: {string.Join(", ", package.LeftOut.Take(8))}{(package.LeftOut.Count > 8 ? $" and {package.LeftOut.Count - 8} more" : "")}."));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Say($"The mod couldn't be packaged: {e.Message}");
+        }
+    }
+
     /// <summary>The import page in a window, into the plugins folder shown, which is loaded again once it's imported.</summary>
     private void ShowImport()
     {
@@ -634,7 +680,10 @@ public partial class MainView
             margin.AddThemeConstantOverride("margin_" + side, 16);
         margin.AddChild(page);
         var window = new Window { Title = "Import a ROM", Exclusive = true, Transient = true, WrapControls = true, Visible = false };
-        window.AddChild(margin);
+        var ground = new PanelContainer();
+        ground.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = HBHT.Views.PageStyle.Forest });
+        ground.AddChild(margin);
+        window.AddChild(ground);
         // Not while the importer runs.
         window.CloseRequested += () =>
         {

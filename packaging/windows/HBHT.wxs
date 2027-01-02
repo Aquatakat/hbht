@@ -49,6 +49,13 @@
         <Shortcut Id="EditorShortcut" Name="HBHT Editor" Target="[INSTALLFOLDER]hbht-editor.exe" WorkingDirectory="INSTALLFOLDER" />
         <RegistryValue Root="HKCU" Key="Software\Aquatakat\HBHT" Name="Shortcuts" Type="integer" Value="1" KeyPath="yes" />
       </Component>
+      <!-- A mod's package (.hbhp, docs/systems/mods.md#packages) opens with the game, on its mods page. -->
+      <Component Id="ModFiles" Directory="INSTALLFOLDER">
+        <RegistryValue Root="HKLM" Key="Software\Classes\.hbhp" Type="string" Value="HBHT.Mod" KeyPath="yes" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\HBHT.Mod" Type="string" Value="HBHT mod" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\HBHT.Mod\DefaultIcon" Type="string" Value="&quot;[INSTALLFOLDER]hbht.exe&quot;,0" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\HBHT.Mod\shell\open\command" Type="string" Value="&quot;[INSTALLFOLDER]hbht.exe&quot; -- --install &quot;%1&quot;" />
+      </Component>
     </ComponentGroup>
   </Fragment>
 </Wix>

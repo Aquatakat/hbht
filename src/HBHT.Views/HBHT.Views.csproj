@@ -17,4 +17,9 @@
     <ProjectReference Include="..\HBHT.Plugins\HBHT.Plugins.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The site's fonts, which the import, update and mods pages are in (PageStyle). Their licence is in THIRD-PARTY-NOTICES.txt. -->
+    <EmbeddedResource Include="Fonts\*.ttf" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>

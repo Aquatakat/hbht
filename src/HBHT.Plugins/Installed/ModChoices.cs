@@ -42,5 +42,13 @@ public sealed record ModChoices(IReadOnlyList<string> Order, IReadOnlyList<strin
         File.Move(partial, path, overwrite: true);
     }
 
+    /// <summary>Whether any mod in a plugins folder is on.</summary>
+    public static bool AnyOn(string pluginsDirectory)
+    {
+        var choices = Read(pluginsDirectory);
+        return Directory.Exists(pluginsDirectory) && Directory.EnumerateDirectories(pluginsDirectory).Any(d => !string.Equals(Path.GetFileName(d), BasePlugin.Folder, StringComparison.OrdinalIgnoreCase)
+            && File.Exists(Path.Combine(d, PluginManifest.FileName)) && choices.IsOn(Path.GetFileName(d)));
+    }
+
     public bool IsOn(string folder) => !Off.Contains(folder, StringComparer.Ordinal);
 }

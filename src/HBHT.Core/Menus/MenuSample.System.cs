@@ -12,8 +12,8 @@ public static partial class MenuSituations
     [
         new("trek", "In the pause menu", _ => Listed(SystemPlace.Trek, SystemItem.LoadGame, SystemItem.SaveGame, SystemItem.Options, SystemItem.Theater, SystemItem.Credits, SystemItem.Help, SystemItem.Quit)),
         new("battle", "In a battle", _ => Listed(SystemPlace.Battle, SystemItem.Options, SystemItem.Flee, SystemItem.Quit)),
-        new("title", "On the title", _ => Listed(SystemPlace.Title, SystemItem.NewGame, SystemItem.LoadGame, SystemItem.Options, SystemItem.Quit)),
-        new("update", "On the title, with a newer release", _ => Listed(SystemPlace.Title, SystemItem.NewGame, SystemItem.LoadGame, SystemItem.Options, SystemItem.Quit, SystemItem.Update)),
+        new("title", "On the title", _ => Listed(SystemPlace.Title, SystemItem.NewGame, SystemItem.LoadGame, SystemItem.Options, SystemItem.Mods, SystemItem.Quit)),
+        new("update", "On the title, with a newer release", _ => Listed(SystemPlace.Title, SystemItem.NewGame, SystemItem.LoadGame, SystemItem.Options, SystemItem.Mods, SystemItem.Quit, SystemItem.Update)),
         new("short-pause", "In the short pause", _ => Listed(SystemPlace.ShortPause, SystemItem.Skip, SystemItem.Options, SystemItem.Quit)),
         new("page", "Under one of its pages", _ => Listed(SystemPlace.Trek, SystemPage.Options, 0, SystemItem.Options)),
         new("beside", "On the way to the Party tab", _ => Listed(SystemPlace.Trek, SystemPage.List, 0.3f, SystemItem.LoadGame, SystemItem.SaveGame, SystemItem.Options, SystemItem.Theater, SystemItem.Credits, SystemItem.Help, SystemItem.Quit)),

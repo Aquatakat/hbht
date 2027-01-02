@@ -670,7 +670,7 @@ public class SystemMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
         var party = TradeData.PartyOf(TradeData.Catalog(), ItemData.Flags(), Characters.Create(Characters.Alaron()));
         var system = SystemMenu.ForTrek(fixture.Plugins, new Settings(), party, _saves);
 
-        Assert.Equal(Enum.GetValues<SystemItem>().Where(i => i is not (SystemItem.Flee or SystemItem.NewGame or SystemItem.Skip or SystemItem.Update)), system.Items.Rows);
+        Assert.Equal(Enum.GetValues<SystemItem>().Where(i => i is not (SystemItem.Flee or SystemItem.NewGame or SystemItem.Skip or SystemItem.Update or SystemItem.Mods)), system.Items.Rows);
         Assert.Equal("L160", system.Label(SystemItem.LoadGame));
         Assert.Equal("L377", system.Label(SystemItem.SaveGame));
         Assert.Equal("Credits", system.Label(SystemItem.Credits));
@@ -957,6 +957,27 @@ public class SystemMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
 
         Assert.Equal((SaveRequest.Load, path), (screen.Request, screen.Target));
         Assert.Null(screen.Choice);
+    }
+
+    /// <summary>A game saved with a mod that isn't loaded is loaded only once the player has said to, as what came from the mod is left out.</summary>
+    [Fact]
+    public void LoadingAGameSavedWithAModThatIsntOnAsksFirst()
+    {
+        var path = Write("one", 0);
+        IReadOnlyList<string> lacks = ["better_bows"];
+        var screen = new SaveMenu(false, _saves, new MenuText(Lines), _ => null, _ => null, lacks: _ => lacks);
+        screen.Accept();
+        Assert.Equal(SaveRequest.None, screen.Request);
+        Assert.Equal("Saved with a mod that isn't on: better bows. What it added will be lost.", screen.Choice!.Text);
+        Assert.Equal([SaveMenu.LoadAnyway, $"L{SaveMenu.Cancel}"], screen.Choice.Choices.Rows);
+        screen.MoveCursor(1);
+        screen.Accept();
+        Assert.Equal((SaveRequest.None, null), (screen.Request, screen.Choice));
+        screen.Accept();
+        screen.Accept();
+        Assert.Equal((SaveRequest.Load, path), (screen.Request, screen.Target));
+
+        Assert.Contains("2 mods that aren't on", SaveMenu.WithoutMods(["a", "b"]), StringComparison.Ordinal);
     }
 
     [Fact]

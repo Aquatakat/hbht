@@ -47,6 +47,9 @@ public enum SystemItem
 
     /// <summary>The title's, under its version, once a newer release is found: the program updates itself to it (docs/systems/updates.md). The port's.</summary>
     Update,
+
+    /// <summary>The title's, above Quit Game: the mods page, in the game's place (docs/systems/mods.md#the-mods-page). The port's.</summary>
+    Mods,
 }
 
 /// <summary>The options menu's pages.</summary>

@@ -83,6 +83,9 @@ public abstract record Transition
     /// <summary>The title menu's Update (<see cref="PauseExit.Update"/>): the game ends, and the program updates itself (docs/systems/updates.md).</summary>
     public sealed record InstallUpdate : Transition;
 
+    /// <summary>The title menu's Mods (<see cref="PauseExit.Mods"/>): the game ends, and the program shows the mods page, which comes back to the title (docs/systems/mods.md#the-mods-page).</summary>
+    public sealed record ShowMods : Transition;
+
     /// <summary>Quit Game's Return to Title (<see cref="PauseExit.ToTitle"/>): this game ends, and the title shows over a new one, at its logo.</summary>
     public sealed record ToTitle : Transition;
 

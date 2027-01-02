@@ -54,16 +54,13 @@ public partial class ImportPage : VBoxContainer
     {
         (_pluginsDirectory, _playGame) = (pluginsDirectory, play);
         CustomMinimumSize = new Vector2(680, 0);
-        // Everything on the page a size up from the editor's 16, and the sections spaced by the gaps below rather than evenly.
-        Theme = new Theme { DefaultFontSize = 18 };
+        // The page's own look, in the editor's window too, and the sections spaced by the gaps below rather than evenly.
+        Theme = MakeTheme();
         AddThemeConstantOverride("separation", 0);
 
         // Out of date rather than missing: the import has to be done again.
         var outOfDate = BasePlugin.IsImported(pluginsDirectory) && BasePlugin.Diagnose(pluginsDirectory) is not null;
-        var heading = new Label { Text = outOfDate ? "Update your import" : "Import the game" };
-        heading.AddThemeFontOverride("font", Bold);
-        heading.AddThemeFontSizeOverride("font_size", 30);
-        AddChild(heading);
+        AddChild(Heading(outOfDate ? "Update your import" : "Import the game"));
         Gap(10);
         if (outOfDate)
         {
@@ -105,7 +102,7 @@ public partial class ImportPage : VBoxContainer
         options.AddChild(rule);
         _restore.ButtonGroup = _leaveCut.ButtonGroup = new ButtonGroup();
         Choice(options, _restore, _leaveCut, "Adds a mod with finished scenes that are in the original but never play, such as your companions' goodbyes at the end.");
-        AddChild(Boxed(options, new Color(0, 0, 0, 0.16f), new Color(1, 1, 1, 0.07f)));
+        AddChild(Card(options));
         Gap(24);
 
         // The importer's steps and what went wrong beside the button that started it.
@@ -125,8 +122,8 @@ public partial class ImportPage : VBoxContainer
         AddChild(buttons);
         _editsGap = Gap(20);
         _editsGap.Visible = false;
-        _edits.AddThemeFontSizeOverride("font_size", 16);
-        _editsBox = Boxed(_edits, new Color(0.35f, 0.55f, 0.85f, 0.14f), Accent, accentEdge: true);
+        _edits.AddThemeFontSizeOverride("font_size", 18);
+        _editsBox = Boxed(_edits, Leather with { A = 0.2f }, Accent, accentEdge: true);
         _editsBox.Visible = false;
         AddChild(_editsBox);
         AddChild(_dialog);

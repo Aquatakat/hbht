@@ -35,6 +35,9 @@ public interface ITitleHost
     /// if there's none (docs/systems/updates.md).
     /// </summary>
     string? NewerRelease { get; }
+
+    /// <summary>Whether the program has a page for the player's mods, which the title menu's Mods goes to (docs/systems/mods.md#the-mods-page).</summary>
+    bool HasModsPage => false;
 }
 
 /// <summary>A one-off the pause menu asks its host for.</summary>

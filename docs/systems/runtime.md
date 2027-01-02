@@ -27,7 +27,7 @@ Anything new that the game writes has to go by `DataPaths`, or a play test write
 
 ## With no import
 
-At startup, before the game is made, the program's `Boot` node asks `BasePlugin.Diagnose` whether the base plugin is there and current. If it isn't, it shows the editor's import page alone in the game's window instead, and the page's **Play** reloads the scene once it has imported, which brings `Boot` back to start the game in the same window ([editor](editor.md#the-import-page), [releases](releases.md#one-program)). A screenshot run with no import saves the import page. The game never meets an import it can't load this way; if loading fails anyway, it shows the error in its window.
+At startup, before the game is made, the program's `Boot` node asks `BasePlugin.Diagnose` whether the base plugin is there and current. If it isn't, it shows the editor's import page alone in the game's window instead, and the page's **Play** reloads the scene once it has imported, which brings `Boot` back to start the game in the same window ([editor](editor.md#the-import-page), [releases](releases.md#one-program)). A screenshot run with no import saves the import page. The game never meets an import it can't load this way; if loading fails anyway, it shows the error in its window, or with mods on, [the mods page](mods.md#the-mods-page).
 
 ## How a tick runs
 

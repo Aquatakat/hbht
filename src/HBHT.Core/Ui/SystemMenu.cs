@@ -176,6 +176,13 @@ public sealed partial class SystemMenu
         Items.Rows = [.. Items.Rows, SystemItem.Update];
     }
 
+    /// <summary>Adds Mods to the title's list, above Quit Game, for a program that has a page for them (<see cref="ITitleHost.HasModsPage"/>).</summary>
+    public void OfferMods()
+    {
+        if (Title && !Items.Rows.Contains(SystemItem.Mods))
+            Items.Rows = [.. Items.Rows.TakeWhile(r => r != SystemItem.Quit), SystemItem.Mods, .. Items.Rows.SkipWhile(r => r != SystemItem.Quit)];
+    }
+
     public Settings Settings { get; }
 
     /// <summary>Where it's up.</summary>
@@ -262,6 +269,7 @@ public sealed partial class SystemMenu
         SystemItem.Quit => "Quit Game",
         SystemItem.Skip => "Skip",
         SystemItem.Update => $"Update to {UpdateTo}",
+        SystemItem.Mods => "Mods",
         _ => throw new ArgumentOutOfRangeException(nameof(item)),
     };
 

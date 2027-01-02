@@ -125,6 +125,25 @@ public class TitleMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugins
         Assert.Equal(PauseExit.Update, menu.Ended);
     }
 
+    /// <summary>Mods is above Quit Game for a program with a page for them, and ends the menu; the pause menu never has it.</summary>
+    [Fact]
+    public void ModsIsAboveQuitGameAndEndsTheMenu()
+    {
+        var party = TradeData.PartyOf(TradeData.Catalog(), ItemData.Flags(), Characters.Create(Characters.Alaron()));
+        var menu = SystemMenu.ForTitle(fixture.Plugins, new Settings(), party, Path.GetTempPath(), _ => []);
+        menu.OfferMods();
+        menu.OfferMods();
+        Assert.Equal([SystemItem.NewGame, SystemItem.LoadGame, SystemItem.Options, SystemItem.Mods, SystemItem.Quit], menu.Items.Rows);
+        Assert.Equal("Mods", menu.Label(SystemItem.Mods));
+        menu.Items.Point(3);
+        Assert.Equal(PauseExit.Mods, menu.Accept());
+        Assert.Equal(PauseExit.Mods, menu.Ended);
+
+        var pause = SystemMenu.ForTrek(fixture.Plugins, new Settings(), party, Path.GetTempPath(), _ => []);
+        pause.OfferMods();
+        Assert.DoesNotContain(SystemItem.Mods, pause.Items.Rows);
+    }
+
     [Fact]
     public void ThePauseMenuNeverOffersAnUpdate()
     {

@@ -4,12 +4,13 @@ using Godot;
 
 namespace HBHT.Editor;
 
-/// <summary>What the mod says of itself (<see cref="ModDetails"/>): its name and version to type, and the mods installed to tick as those it needs. Each change is a step that undoes.</summary>
+/// <summary>What the mod says of itself (<see cref="ModDetails"/>): its name, version, author and description to type, and the mods installed to tick as those it needs. Each change is a step that undoes.</summary>
 public partial class ModView : ScrollContainer
 {
     private static readonly Color Dim = new(1, 1, 1, 0.6f), Wrong = new(1, 0.6f, 0.45f);
 
-    private readonly LineEdit _name = Box("What players and other authors know it by."), _version = Box("Yours to count by, such as 1.0.0.");
+    private readonly LineEdit _name = Box("What players and other authors know it by."), _version = Box("Yours to count by, such as 1.0.0."),
+        _author = Box("Who made it. Players see it on the game's Mods page."), _description = Box("What it does, in a sentence or two. Players see it on the game's Mods page.");
     private readonly Label _id = new() { ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, MouseFilter = MouseFilterEnum.Pass, Modulate = Dim };
     private readonly Label _refused = new() { AutowrapMode = TextServer.AutowrapMode.WordSmart, Modulate = Wrong, Visible = false };
     private readonly VBoxContainer _needs = new();
@@ -25,7 +26,7 @@ public partial class ModView : ScrollContainer
         var about = new GridContainer { Columns = 2, CustomMinimumSize = new Vector2(300, 0), SizeFlagsHorizontal = SizeFlags.ExpandFill, Theme = EditorTheme.Form };
         about.AddThemeConstantOverride("h_separation", 12);
         about.AddThemeConstantOverride("v_separation", 4);
-        foreach (var (label, control) in new (string, Control)[] { ("Name", _name), ("Version", _version), ("ID", _id) })
+        foreach (var (label, control) in new (string, Control)[] { ("Name", _name), ("Version", _version), ("Author", _author), ("Description", _description), ("ID", _id) })
         {
             about.AddChild(new Label { Text = label });
             control.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -42,6 +43,8 @@ public partial class ModView : ScrollContainer
         AddChild(sides);
         Take(_name, (details, text) => details.SetName(text), m => m.Name);
         Take(_version, (details, text) => details.SetVersion(text), m => m.Version);
+        Take(_author, (details, text) => details.SetAuthor(text), m => m.Author ?? "");
+        Take(_description, (details, text) => details.SetDescription(text), m => m.Description ?? "");
         VisibilityChanged += CatchUp;
     }
 
@@ -85,7 +88,7 @@ public partial class ModView : ScrollContainer
     /// <summary>Takes what's being typed, as leaving the box would.</summary>
     public void CommitTyping()
     {
-        foreach (var box in new[] { _name, _version }.Where(b => b.HasFocus()))
+        foreach (var box in new[] { _name, _version, _author, _description }.Where(b => b.HasFocus()))
             box.EmitSignal(LineEdit.SignalName.TextSubmitted, box.Text);
     }
 
@@ -107,7 +110,7 @@ public partial class ModView : ScrollContainer
             return;
         _isStale = false;
         _filling = true;
-        foreach (var (box, text) in new[] { (_name, mod.Manifest.Name), (_version, mod.Manifest.Version) })
+        foreach (var (box, text) in new[] { (_name, mod.Manifest.Name), (_version, mod.Manifest.Version), (_author, mod.Manifest.Author ?? ""), (_description, mod.Manifest.Description ?? "") })
         {
             // What was refused stays until it's put right.
             if (box.Text != text && !(_refused.Visible && box.HasFocus()))

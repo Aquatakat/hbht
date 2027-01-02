@@ -677,13 +677,13 @@ It says only what it's sure of, as a false alarm costs more than a mistake the t
 
 ## The mod's own page
 
-`ModView`, over `ModDetails`: the mod's name and version to type, and the mods installed to tick as those it needs, the base game always among them. Each change is a step that undoes (`ModProject.SetManifest`). A mod that needs this one can't be ticked. What the mod says of one that's unticked stays, and is a problem each for as long as it does: the panel says how many of its records, and leads to the problems.
+`ModView`, over `ModDetails`: the mod's name, version, author and description to type, and the mods installed to tick as those it needs, the base game always among them. Each change is a step that undoes (`ModProject.SetManifest`). A mod that needs this one can't be ticked. What the mod says of one that's unticked stays, and is a problem each for as long as it does: the panel says how many of its records, and leads to the problems.
 
 Where a link names a record of a mod that's installed and isn't needed, the problem at the field offers to have the mod need it, and so does the page of such a record (`ModDetails.Lacking`).
 
 ## Working on a mod
 
-- **File** has New mod, Open mod, Save (Ctrl+S) and Close mod. A new mod's ID is made from its name until the author types one, and it isn't on disk until it's saved. Beside the menus are the mod's name, whether it has unsaved changes, how many records it changes and what's known of its problems. Opening another mod, closing it or quitting asks about unsaved changes, about JSON typed and not applied, and about what's typed in a field and was refused.
+- **File** has New mod, Open mod, Save (Ctrl+S), Close mod and [Package the mod](mods.md#packages). A new mod's ID is made from its name until the author types one, and it isn't on disk until it's saved. Beside the menus are the mod's name, whether it has unsaved changes, how many records it changes and what's known of its problems. Opening another mod, closing it or quitting asks about unsaved changes, about JSON typed and not applied, and about what's typed in a field and was refused.
 - **Edit** has Undo (Ctrl+Z) and Redo (Ctrl+Y or Ctrl+Shift+Z), which say what they'd undo, New record, copying the open one, [renaming](#renaming) it (F2), and taking out the open record, or the mod's changes to it. Undoing goes to the tab that has what it changed, in whichever window, or opens one, unless some of it is in sight; where the step changed one of a chunk's map objects, that's what opens.
 - **Every window has the keys.** A key pressed in a torn-off window goes to the main one's menus (`ModBar.Press`), and a question comes up over the window in use (`Workspace.WindowInUse`).
 - **After an edit, everything stays where it was:** the records, the history, the list, the pages, what's unfolded and scrolled, a graph's place and a map's camera. A panel over the editor's game is made again, as the game is. A script that's being played goes on.

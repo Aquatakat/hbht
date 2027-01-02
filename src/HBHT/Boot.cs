@@ -13,7 +13,7 @@ namespace HBHT;
 /// <summary>
 /// The program's main node (docs/systems/releases.md#one-program): HBHT is one program, which starts as the game, as the editor
 /// with <c>--edit</c> (which <c>hbht-editor</c> passes), or on the editor's import page when there's no current import, whose Play
-/// starts the game in the same window (runtime.md#with-no-import). The title menu's Update brings it back to show the update page, and
+/// starts the game in the same window (runtime.md#with-no-import). The title menu's Mods, or mods the game can't start with, bring it back to show the mods page (mods.md). The title menu's Update brings it back to show the update page, and
 /// <c>--finish-update</c> is a folder install's new program putting itself in place (updates.md).
 /// </summary>
 /// <remarks>
@@ -26,6 +26,12 @@ public partial class Boot : Node
     /// <summary>The option that starts the editor, with no value.</summary>
     public const string EditOption = "edit";
 
+    /// <summary>The option that shows the mods page first, with no value.</summary>
+    public const string ModsOption = "mods";
+
+    /// <summary>The option that shows the mods page first and offers to install a file, which is how Windows opens a <c>.hbhp</c> (packaging/windows/HBHT.wxs).</summary>
+    public const string InstallOption = "install";
+
     /// <summary>The editor's window: larger and wider than the game's, as it was as a program of its own.</summary>
     private static readonly Vector2I EditorWindow = new(1600, 900);
 
@@ -34,6 +40,13 @@ public partial class Boot : Node
 
     /// <summary>The title menu's Update has reloaded the scene, for the update page.</summary>
     private static bool _updating;
+
+    /// <summary>The title menu's Mods has reloaded the scene, for the mods page, or the mods stopped the game from starting, with what was said.</summary>
+    private static bool _mods;
+    private static string? _modsFailed;
+
+    /// <summary>Whether the page that <see cref="ModsOption"/> asks for has been shown.</summary>
+    private static bool _modsSeen;
 
     /// <summary>Whether this run has cleared what an update left beside the program.</summary>
     private static bool _cleaned;
@@ -68,6 +81,8 @@ public partial class Boot : Node
             GD.Print($"{problem}\nShowing the import page.");
             StartImport();
         }
+        else if (_mods || (args.ContainsKey(ModsOption) || args.ContainsKey(InstallOption)) && !_modsSeen)
+            StartMods();
         else
             StartGame();
     }
@@ -82,6 +97,12 @@ public partial class Boot : Node
             {
                 _updating = true;
                 GetTree().ReloadCurrentScene();
+            },
+            Mods = failure =>
+            {
+                (_mods, _modsFailed) = (true, failure);
+                // Afterwards, as a game that couldn't start says so while it's still being added.
+                Callable.From(() => GetTree().ReloadCurrentScene()).CallDeferred();
             },
         });
     }
@@ -111,11 +132,35 @@ public partial class Boot : Node
     {
         _updating = false;
         Input.MouseMode = Input.MouseModeEnum.Visible;
-        var center = new CenterContainer();
-        center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        center.AddChild(new UpdatePage(release, ProgramUpdates.Kind, app, () => GetTree().ReloadCurrentScene()));
+        ShowPage(new UpdatePage(release, ProgramUpdates.Kind, app, () => GetTree().ReloadCurrentScene()));
+    }
+
+    /// <summary>The mods page in the game's place, which comes back to the title, or starts the game where the mods had stopped it (docs/systems/mods.md#the-mods-page).</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void StartMods()
+    {
+        WindowIcon.Use(WindowIcon.Game);
+        Input.MouseMode = Input.MouseModeEnum.Visible;
+        var failure = _modsFailed;
+        (_mods, _modsFailed) = (false, null);
+        GD.Print("Showing the mods page.");
+        var page = new ModsPage(DataPaths.Plugins, failure, changed =>
+        {
+            if (changed)
+                GameNode.ForgetPlugins();
+            GetTree().ReloadCurrentScene();
+        });
+        ShowPage(page);
+        if (!_modsSeen && CommandLine.Parse(CommandLine.Args()).TryGetValue(InstallOption, out var file) && file.Length > 0)
+            page.Offer(file);
+        _modsSeen = true;
+    }
+
+    /// <summary>A page of the program's own in the whole window.</summary>
+    private void ShowPage(Control page)
+    {
         var layer = new CanvasLayer();
-        layer.AddChild(center);
+        layer.AddChild(new PageFrame(page));
         AddChild(layer);
         // --screenshot, as the import page takes it: the page after --wait seconds (2 by default), then the program quits.
         var args = CommandLine.Parse(CommandLine.Args());
@@ -126,6 +171,16 @@ public partial class Boot : Node
     private async Task Screenshot(string path, double seconds)
     {
         await ToSignal(GetTree().CreateTimer(seconds), SceneTreeTimer.SignalName.Timeout);
+        // --pad DpadDown,A presses a controller's buttons in turn first, by Godot's names for them, to try the page as a player with one does.
+        foreach (var button in CommandLine.Parse(CommandLine.Args()).GetValueOrDefault("pad", "").Split(',', StringSplitOptions.RemoveEmptyEntries))
+        {
+            foreach (var pressed in new[] { true, false })
+            {
+                Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = Enum.Parse<JoyButton>(button), Pressed = pressed });
+                await CommandLine.Frames(this, 3);
+            }
+            await ToSignal(GetTree().CreateTimer(0.5), SceneTreeTimer.SignalName.Timeout);
+        }
         await CommandLine.Frames(this, 2);
         var error = CommandLine.Save(GetViewport().GetTexture().GetImage(), path);
         GetTree().Quit(error == Error.Ok ? 0 : 1);

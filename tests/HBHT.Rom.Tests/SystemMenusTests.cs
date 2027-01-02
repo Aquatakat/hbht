@@ -75,7 +75,10 @@ public sealed class SystemMenusTests(Na10Import fixture) : IDisposable
                     var menu = MenuFor(place);
                     var isBoxed = place is SystemPlace.Title or SystemPlace.ShortPause;
                     if (place == SystemPlace.Title)
+                    {
                         (menu.Version, menu.NewerRelease) = ("HBHT beta 4", () => hasUpdate ? "beta 5" : null);
+                        menu.OfferMods();
+                    }
                     menu.Step();
                     var run = Show(Set, new SystemModel(menu), width, height);
                     var (rows, count) = (menu.Items.Rows, menu.Items.Rows.Count);

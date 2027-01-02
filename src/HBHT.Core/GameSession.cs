@@ -747,6 +747,8 @@ public sealed partial class GameSession
                 {
                     menu.Version = title.Release is { } release ? $"HBHT {release}" : null;
                     menu.NewerRelease = () => title.NewerRelease;
+                    if (title.HasModsPage)
+                        menu.OfferMods();
                 }
                 return menu;
             },
@@ -837,6 +839,11 @@ public sealed partial class GameSession
         if (exit.Code == PauseExitCode.Update)
         {
             Send(new Transition.InstallUpdate());
+            return;
+        }
+        if (exit.Code == PauseExitCode.Mods)
+        {
+            Send(new Transition.ShowMods());
             return;
         }
         if (exit.Name is { } name)

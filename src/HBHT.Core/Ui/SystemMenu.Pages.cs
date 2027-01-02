@@ -58,6 +58,8 @@ public sealed partial class SystemMenu
                     return menu.Ended = PauseExit.Quit;
                 case SystemItem.Update:
                     return menu.Ended = PauseExit.Update;
+                case SystemItem.Mods:
+                    return menu.Ended = PauseExit.Mods;
                 case SystemItem.Quit:
                     menu.AskQuit();
                     return null;
