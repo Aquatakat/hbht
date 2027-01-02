@@ -62,6 +62,14 @@ internal sealed partial class ShotGallery : AcceptDialog
 
     private readonly OptionButton _move = new() { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, FocusMode = Control.FocusModeEnum.None };
     private readonly SpinBox _seconds = new() { MinValue = 1, MaxValue = 60, Step = 0.5, Suffix = "s", CustomMinimumSize = new Vector2(92, 0), TooltipText = "How long the move takes" };
+    // How high and how far off they're to be, for the next line too. With no height set, they're of all sorts.
+    private static ShotWish _wish = new();
+
+    private readonly HSlider _pitch = new() { MinValue = -40, MaxValue = 70, Step = 1, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, FocusMode = Control.FocusModeEnum.None },
+        _far = new() { MinValue = 0.5, MaxValue = 2, Step = 0.05, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, FocusMode = Control.FocusModeEnum.None };
+    private readonly Label _pitchSays = new() { CustomMinimumSize = new Vector2(92, 0) }, _farSays = new() { CustomMinimumSize = new Vector2(92, 0) };
+    private readonly Button _asFound = new() { Text = "Reset", TooltipText = "Have the heights and distances be as suggested", FocusMode = Control.FocusModeEnum.None };
+    private double _soon;
     private FoundShot? _over;
     private double _played;
     private StageScreen? _screen;
@@ -83,6 +91,7 @@ internal sealed partial class ShotGallery : AcceptDialog
         side.AddChild(_name);
         side.AddChild(new HSeparator());
         side.AddChild(MakeMove());
+        side.AddChild(MakeWish());
         side.AddChild(new HSeparator());
         side.AddChild(MakePeople());
         side.AddChild(new HSeparator());
@@ -200,6 +209,48 @@ internal sealed partial class ShotGallery : AcceptDialog
         row.AddChild(_move);
         row.AddChild(_seconds);
         return row;
+    }
+
+    private GridContainer MakeWish()
+    {
+        var rows = new GridContainer { Columns = 4 };
+        rows.AddChild(new Label { Text = "Angle", MouseFilter = Control.MouseFilterEnum.Stop, TooltipText = "How far above or below the camera is, for all of the shots.\nUntil you set it, there are some of each." });
+        rows.AddChild(_pitch);
+        rows.AddChild(_pitchSays);
+        rows.AddChild(_asFound);
+        rows.AddChild(new Label { Text = "Distance", MouseFilter = Control.MouseFilterEnum.Stop, TooltipText = "How far off the camera is, for all of the shots: 2× is twice as far as suggested." });
+        rows.AddChild(_far);
+        rows.AddChild(_farSays);
+        ShowWish();
+        _pitch.ValueChanged += to => Wishes(_wish with { Pitch = (float)to });
+        _far.ValueChanged += to => Wishes(_wish with { Far = (float)to });
+        _asFound.Pressed += () => Wishes(new ShotWish());
+        return rows;
+
+        // Once the slider's still for a moment, as each picture takes a frame.
+        void Wishes(ShotWish wish)
+        {
+            _wish = wish;
+            ShowWish();
+            _soon = 0.25;
+        }
+    }
+
+    private void ShowWish()
+    {
+        _pitch.SetValueNoSignal(_wish.Pitch ?? 0);
+        _far.SetValueNoSignal(_wish.Far);
+        _pitchSays.Text = _wish.Pitch switch { null => "Mixed", 0 => "Level", > 0 and var up => $"{up:0}° above", { } down => $"{-down:0}° below" };
+        _farSays.Text = _wish.Far == 1 ? "As suggested" : $"{_wish.Far:0.##}×";
+        _asFound.Disabled = _wish == new ShotWish();
+    }
+
+    /// <summary>Has the shots be so high and so far off, as the sliders would.</summary>
+    internal void Wish(float? pitch, float far)
+    {
+        _wish = new ShotWish(pitch, far);
+        ShowWish();
+        TakeAgain();
     }
 
     private void TakeAgain() => Taken = BackgroundTask.Report(ShowAsync());
@@ -325,7 +376,7 @@ internal sealed partial class ShotGallery : AcceptDialog
             return;
         var round = ++_round;
         List<int> framed = [.. _ticks.Where(t => t.Value.Framed.ButtonPressed).Select(t => t.Key)], focus = [.. _ticks.Where(t => t.Value.Focus.ButtonPressed).Select(t => t.Key)];
-        var shots = _finder.Find(framed, focus, _sides is var (left, right) ? new ShotSides(left.Eyes, right.Eyes) : null, _crosses.ButtonPressed, Moves[_lastMove].Move);
+        var shots = _finder.Find(framed, focus, _sides is var (left, right) ? new ShotSides(left.Eyes, right.Eyes) : null, _crosses.ButtonPressed, Moves[_lastMove].Move, wish: _wish);
         foreach (var old in _groups.GetChildren())
             old.QueueFree();
         _cells.Clear();
@@ -334,7 +385,8 @@ internal sealed partial class ShotGallery : AcceptDialog
             _groups.AddChild(new Label
             {
                 Text = _people.Count == 0 ? "There's nobody on the stage at this line yet." : focus.Count == 0 ? "Tick who the shot is to focus on."
-                    : _lastMove > 0 && _finder.Find(framed, focus, _sides is var (l, r) ? new ShotSides(l.Eyes, r.Eyes) : null, _crosses.ButtonPressed).Count > 0 ? "Nothing that moves this way has a clear view all the way. Pick another movement, or Still."
+                    : _lastMove > 0 && _finder.Find(framed, focus, _sides is var (l, r) ? new ShotSides(l.Eyes, r.Eyes) : null, _crosses.ButtonPressed, wish: _wish).Count > 0 ? "Nothing that moves this way has a clear view all the way. Pick another movement, or Still."
+                    : _wish != new ShotWish() && _finder.Find(framed, focus, _sides is var (a, b) ? new ShotSides(a.Eyes, b.Eyes) : null, _crosses.ButtonPressed, Moves[_lastMove].Move).Count > 0 ? "Nothing fits from that angle and distance. Move the sliders, or press Reset."
                     : _sides is not null && !_crosses.ButtonPressed ? "No shot on this side of the 180° line has all of them in it with nothing in the way. Show shots that cross it, or untick someone under In frame."
                     : "No shot has all of them in it with nothing in the way. Untick someone under In frame, or focus on fewer.",
                 AutowrapMode = TextServer.AutowrapMode.WordSmart,
@@ -407,6 +459,8 @@ internal sealed partial class ShotGallery : AcceptDialog
     /// <summary>Plays the one that's pointed at, over and over, with a second's rest at its end.</summary>
     public override void _Process(double delta)
     {
+        if (_soon > 0 && (_soon -= delta) <= 0)
+            TakeAgain();
         if (_over is not { Motion: not null } shot || _cover.Visible)
             return;
         _played = (_played + delta * 60) % (_lastSeconds * 60 + 60);

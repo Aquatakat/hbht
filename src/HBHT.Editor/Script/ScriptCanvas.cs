@@ -104,6 +104,12 @@ public partial class ScriptCanvas : Control
     /// <summary>A way out was dragged to a node.</summary>
     public event Action<string, int, string>? Dragged;
 
+    /// <summary>A side track's ✕ was dragged to a node, for it to stop there. First its first node.</summary>
+    public event Action<string, string>? Stopped;
+
+    /// <summary>A line's shot was dragged to another, and whether it's to be a copy.</summary>
+    public event Action<string, string, bool>? ShotDropped;
+
     /// <summary>A key was pressed with the cards in front. Whether it was for them.</summary>
     public event Func<InputEventKey, bool>? KeyPressed;
 
@@ -196,6 +202,7 @@ public partial class ScriptCanvas : Control
                     _rows[step.Key] = (view, row);
             }
         }
+        FindStops(graph);
         var first = before.Count == 0;
         var hold = Here is { } chosen && _rows.TryGetValue(chosen, out var at) && before.TryGetValue(chosen, out var there) ? at.Card.Place + new Vector2(0, at.Row.Y) - there : default;
         foreach (var view in _views)
@@ -242,7 +249,17 @@ public partial class ScriptCanvas : Control
             _scroll = flight.From.Lerp(flight.To, eased) - Size / _zoom / 2;
             _flight = time < 1 ? flight with { Time = time } : null;
         }
-        SetProcess(_glide < 1 || _flight is not null);
+        var isDragging = _held is { Port: not null } && _moved;
+        if (isDragging)
+        {
+            // What's dragged to an edge goes on past it, faster the further out it is.
+            const float Edge = 40, Speed = 14;
+            var at = _held!.Value.At;
+            var by = new Vector2(Math.Min(0, at.X - Edge) + Math.Max(0, at.X - Size.X + Edge), Math.Min(0, at.Y - Edge) + Math.Max(0, at.Y - Size.Y + Edge)).Clamp(-Edge * 2, Edge * 2);
+            if (_layout is { } all && by != Vector2.Zero)
+                _scroll = (_scroll + by * Speed * (float)delta / _zoom).Clamp(new Vector2(-28, -32), new Vector2(Math.Max(-28, all.Width - Size.X / _zoom + 40), Math.Max(-32, all.Height - Size.Y / _zoom + 60)));
+        }
+        SetProcess(_glide < 1 || _flight is not null || isDragging);
         PlaceText();
         Redraw();
     }
@@ -378,9 +395,12 @@ public partial class ScriptCanvas : Control
             var column = _views.Where(v => Math.Abs(v.Place.X - view.Place.X) < 1 && v != view);
             return way.Y > 0 ? column.Where(v => v.Place.Y > view.Place.Y).MinBy(v => v.Place.Y)?.Rows[0].Step.Key : column.Where(v => v.Place.Y < view.Place.Y).MaxBy(v => v.Place.Y)?.Rows[^1].Step.Key;
         }
+        // A side track is beside the line that starts it.
         if (way.X < 0)
-            return card.Under is { } under ? _views[under.Place].Rows[^1].Step.Key : null;
-        return card.Hung.FirstOrDefault(h => h.Hang is ScriptHang.Beside or ScriptHang.Track)?.Head.Key ?? card.Exits.FirstOrDefault(e => e.Goes == ScriptGoes.On && Graph![e.To] is not null)?.To;
+            return card.Under is { } under ? (_views[under.Place].Rows.FirstOrDefault(r => r.Steps.Any(s => s.Starts.Any(t => t.Node == card.Head.Key))) ?? _views[under.Place].Rows[^1]).Step.Key : null;
+        if (row.Steps.SelectMany(s => s.Starts).Select(t => t.Node).FirstOrDefault(n => Graph!.CardOf(n)?.Under == card) is { } started)
+            return started;
+        return card.Hung.FirstOrDefault(h => h.Hang == ScriptHang.Beside)?.Head.Key ?? card.Exits.FirstOrDefault(e => e.Goes == ScriptGoes.On && Graph![e.To] is not null)?.To;
     }
 
     /// <summary>What's at a place on the canvas.</summary>
@@ -449,16 +469,58 @@ public partial class ScriptCanvas : Control
     /// <summary>Dashes from the row that starts a side track to the track, as nothing goes that way: both go on.</summary>
     private void DrawTracks()
     {
-        foreach (var view in _views.Where(v => v.Card.Hang == ScriptHang.Track))
+        foreach (var way in _layout!.Tracks.OrderBy(w => IsLit(w.Track)))
         {
-            var by = _views[view.Card.Under!.Place];
-            var row = by.Rows.FirstOrDefault(r => r.Steps.Any(s => s.Starts.Any(t => t.Node == view.Card.Head.Key))) ?? by.Rows[^1];
-            var (from, to) = (by.At + new Vector2(ScriptCards.Width, row.Y + 18), view.At + new Vector2(0, 18));
-            var turn = new Vector2(from.X + (to.X - from.X) / 2, from.Y);
-            foreach (var (a, b) in new[] { (from, turn), (turn, turn with { Y = to.Y }), (turn with { Y = to.Y }, to) })
-                DrawDashedLine(a, b, ScriptCards.Beside with { A = 0.8f }, Math.Max(1.6f, 1.2f / _zoom), 5, antialiased: true);
+            var (by, view) = (_views[way.From.Place], _views[way.Track.Place]);
+            var (from, to, isLit) = (by.At + new Vector2(ScriptCards.Width, way.Down), view.At + new Vector2(0, _layout.Gaps.TrackHead), IsLit(way.Track));
+            var (colour, width) = (Back.Lerp(ScriptCards.Beside, isLit ? 1 : 0.65f), Math.Max(isLit ? 2.4f : 1.6f, 1.2f / _zoom));
+            var lane = to.X - way.Aside;
+            Vector2[] path = Math.Abs(from.Y - to.Y) < 1.5f ? [from, to] : [from, new Vector2(lane, from.Y), new Vector2(lane, to.Y), to];
+            foreach (var (a, b) in path.Zip(path.Skip(1)))
+                DrawDashedLine(a, b, colour, width, 5, antialiased: true);
+            DrawColoredPolygon([to, to + new Vector2(-8, -4), to + new Vector2(-8, 4)], colour);
+        }
+        foreach (var (n, stop) in _stops.Index())
+        {
+            var (view, at) = (_views[stop.Track.Place], _rows[stop.Key]);
+            if (at.Row.DownTo(stop.Op) is not { } down)
+                continue;
+            var isLit = IsLit(stop.Track);
+            // One in another column is told by its name, but for the track that's chosen.
+            if (!isLit && Math.Abs(at.Card.Place.X + _layout.Gaps.Step - view.Place.X) > 1)
+                continue;
+            var (from, to) = (StopPortOf(view), at.Card.At + new Vector2(ScriptCards.Width, down));
+            var colour = Back.Lerp(ScriptCards.Beside, isLit ? 0.9f : 0.38f);
+            var lane = to.X + 10 + n % 3 * 5;
+            Vector2[] path = [from, new Vector2(lane, from.Y), new Vector2(lane, to.Y), to + new Vector2(4, 0)];
+            DrawPolyline(Rounded(path), colour, Math.Max(isLit ? 2 : 1.3f, 1.2f / _zoom), antialiased: true);
+            Cross(to + new Vector2(3, 0), 4, colour, isLit ? 2.4f : 1.8f);
         }
     }
+
+    /// <summary>Whether a side track's lines stand out: as it's chosen, or what starts or stops it is.</summary>
+    private bool IsLit(ScriptCard track) => Here is { } key && Graph!.CardOf(key) is { } card
+        && (card.InTrack == track || Graph[key]!.Starts.Any(t => t.Node == track.Head.Key) || _stops.Exists(s => s.Track == track && s.Key == key));
+
+    private void Cross(Vector2 at, float size, Color colour, float width)
+    {
+        DrawLine(at - new Vector2(size, size), at + new Vector2(size, size), colour, width, antialiased: true);
+        DrawLine(at + new Vector2(-size, size), at + new Vector2(size, -size), colour, width, antialiased: true);
+    }
+
+    // Where each side track is stopped, by which action of which node.
+    private List<(ScriptCard Track, string Key, int Op)> _stops = [];
+
+    private void FindStops(ScriptGraph graph) => _stops = [.. graph.Cards.Where(c => c.Hang == ScriptHang.Track).SelectMany(c => ScriptTracks.StopsOf(graph, c).Select(k => (c, k, Op: graph[k]!.Setup.ToList()
+        .FindIndex(o => (string?)o["op"] == "track.stop" && o["track"]?.ToString() == c.Track!.Value.Name))))];
+
+    /// <summary>Where the ✕ of a side track's first card is, which is dragged to where it's to stop.</summary>
+    private static Vector2 StopPortOf(CardView view) => view.At + new Vector2(0, view.Size.Height - 14);
+
+    /// <summary>Where a line's shot is taken hold of, left of its card.</summary>
+    private static Vector2? GripOf(CardView view, CardRow row) => row.ShotAt is { } shot ? view.At + new Vector2(-12, row.Y + shot.GetCenter().Y) : null;
+
+    private bool CanChange => _cards?.Form.WhyNot is null;
 
     /// <summary>A line's corners, rounded.</summary>
     private static Vector2[] Rounded(Vector2[] path)
@@ -585,7 +647,24 @@ public partial class ScriptCanvas : Control
         foreach (var (slot, at) in PortsOf(view))
         {
             DrawCircle(at, PortSize, Face.Lightened(0.15f), antialiased: true);
-            DrawCircle(at, PortSize, _held?.Port is { } held && held.Card == view.Card && held.Slot == slot ? ChosenEdge : Line, filled: false, width: 1.5f, antialiased: true);
+            DrawCircle(at, PortSize, _held?.Port is { Kind: Hold.Way } held && held.Card == view.Card && held.Slot == slot ? ChosenEdge : Line, filled: false, width: 1.5f, antialiased: true);
+        }
+        if (card.Hang == ScriptHang.Track && CanChange)
+        {
+            var (at, isOn) = (StopPortOf(view), _on is { Kind: Hold.Stop } on && on.Card == card);
+            DrawCircle(at, PortSize + 2, Face.Lightened(0.15f), antialiased: true);
+            DrawCircle(at, PortSize + 2, isOn ? ChosenEdge : ScriptCards.Beside, filled: false, width: 1.5f, antialiased: true);
+            Cross(at, 2.6f, isOn ? ChosenEdge : ScriptCards.Beside, 1.6f);
+        }
+        foreach (var row in view.Rows)
+        {
+            if (!CanChange || GripOf(view, row) is not { } at)
+                continue;
+            var isOn = _on is { Kind: Hold.Shot } on && on.Key == row.Step.Key;
+            if (isOn)
+                DrawRect(new Rect2(view.At + new Vector2(0, row.Y) + row.ShotAt!.Value.Position - new Vector2(ScriptCards.IconWidth + 3, 2), row.ShotAt.Value.Size + new Vector2(ScriptCards.IconWidth + 3, 4)), ChosenEdge with { A = 0.7f }, filled: false, width: 1);
+            for (var i = 0; i < 6; i++)
+                DrawCircle(at + new Vector2(i % 2 * 5 - 2.5f, (i / 2 - 1) * 5), 1.5f, isOn ? ChosenEdge : row.Step.Key == Here || _over?.Row == row ? Line : Line with { A = 0.55f }, antialiased: true);
         }
     }
 
@@ -600,6 +679,13 @@ public partial class ScriptCanvas : Control
             DrawLine(port.From, to, ChosenEdge, 2.5f, antialiased: true);
             if (At(at) is { } target)
                 DrawRect(new Rect2(target.Card.At + new Vector2(0, target.Row.Y), ScriptCards.Width, target.Row.Height), ChosenEdge, filled: false, width: 2);
+            if (port.Kind == Hold.Way)
+                return;
+            var says = port.Kind == Hold.Stop ? $"Stop “{port.Card.Track?.Name}” here" : _copies ? "Copy the shot here" : "Move the shot here (Ctrl copies it)";
+            var size = GetThemeDefaultFont().GetStringSize(says, HorizontalAlignment.Left, -1, ScriptCards.SmallSize);
+            var tag = new Rect2(to + new Vector2(14, 12) / _zoom, (size + new Vector2(12, 6)));
+            DrawStyleBox(_paperInUse, tag);
+            Say(says, tag.Position + new Vector2(6, 4), ScriptCards.Ink);
             return;
         }
         if (_held is not null || _over is not { Piece: { } piece } over || !_views.Contains(over.Card) || piece.Kind is PieceKind.Text or PieceKind.Problem)
@@ -652,22 +738,73 @@ public partial class ScriptCanvas : Control
 
     // ---- The mouse ----------------------------------------------------------------------------------------------------------
 
-    private sealed record Port(ScriptCard Card, int Slot, Vector2 From);
+    /// <summary>What can be dragged from a card to another.</summary>
+    private enum Hold
+    {
+        /// <summary>A way out, by its ring.</summary>
+        Way,
+        /// <summary>A side track's ✕.</summary>
+        Stop,
+        /// <summary>A line's shot, by the dots beside it.</summary>
+        Shot,
+    }
+
+    /// <param name="Key">The node it's of.</param>
+    private sealed record Port(Hold Kind, ScriptCard Card, string Key, int Slot, Vector2 From);
+
+    // What the mouse is on that can be dragged, and whether what's held is to be a copy.
+    private Port? _on;
+    private bool _copies;
+
+    /// <summary>What can be taken hold of at a place on the canvas.</summary>
+    private Port? PortAt(Vector2 screen)
+    {
+        if (_zoom <= Legible)
+            return null;
+        var world = ToWorld(screen);
+        Port? port = null;
+        foreach (var view in _views)
+        {
+            foreach (var (slot, at) in PortsOf(view))
+            {
+                if (at.DistanceTo(world) < PortSize + 5)
+                    port = new Port(Hold.Way, view.Card, view.Card.Tail.Key, slot, at);
+            }
+            if (!CanChange)
+                continue;
+            if (view.Card.Hang == ScriptHang.Track && StopPortOf(view).DistanceTo(world) < PortSize + 6)
+                port = new Port(Hold.Stop, view.Card, view.Card.Head.Key, 0, StopPortOf(view));
+            foreach (var row in view.Rows)
+            {
+                if (GripOf(view, row) is { } grip && Math.Abs(world.X - grip.X) < 9 && Math.Abs(world.Y - grip.Y) < 12)
+                    port = new Port(Hold.Shot, view.Card, row.Step.Key, 0, grip);
+            }
+        }
+        return port;
+    }
+
+    /// <summary>Where on the canvas a side track's ✕ or a line's shot is taken hold of, for a script that drives the editor.</summary>
+    internal Vector2? HoldOf(string key, bool isStop) => !_rows.TryGetValue(key, out var at) ? null : (isStop ? StopPortOf(at.Card) : GripOf(at.Card, at.Row)) is { } there ? ToScreen(there) : null;
 
     private (Vector2 Start, Vector2 At, Vector2 Scroll, Port? Port)? _held;
     private bool _moved;
 
     private void Over(Vector2 at)
     {
-        var over = At(at);
-        if (over?.Piece == _over?.Piece && over?.Row == _over?.Row)
+        var (over, on) = (At(at), PortAt(at));
+        if (over?.Piece == _over?.Piece && over?.Row == _over?.Row && on == _on)
             return;
-        _over = over;
-        MouseDefaultCursorShape = over?.Piece is { Kind: not PieceKind.Text and not PieceKind.Problem } ? CursorShape.PointingHand : CursorShape.Arrow;
+        (_over, _on) = (over, on);
+        MouseDefaultCursorShape = on is not null ? CursorShape.Drag : over?.Piece is { Kind: not PieceKind.Text and not PieceKind.Problem } ? CursorShape.PointingHand : CursorShape.Arrow;
         QueueRedraw();
     }
 
-    public override string _GetTooltip(Vector2 atPosition) => _zoom <= Legible && At(atPosition) is { } far ? far.Row.Step.Text : At(atPosition)?.Piece?.Tip ?? "";
+    public override string _GetTooltip(Vector2 atPosition) => PortAt(atPosition) is { } port ? port.Kind switch
+    {
+        Hold.Stop => "Drag this to the line where the side track is to stop. It also ends by itself after its last step.",
+        Hold.Shot => "Drag this shot to another line. Hold Ctrl to copy it.",
+        _ => "Drag this to where it goes next.",
+    } : _zoom <= Legible && At(atPosition) is { } far ? far.Row.Step.Text : At(atPosition)?.Piece?.Tip ?? "";
 
     public override void _GuiInput(InputEvent e)
     {
@@ -681,6 +818,14 @@ public partial class ScriptCanvas : Control
                 else
                     Looks = (_zoom, _scroll + (wheel.ShiftPressed || wheel.ButtonIndex is MouseButton.WheelLeft or MouseButton.WheelRight ? new Vector2(by, 0) : new Vector2(0, by)) * 70 * much / _zoom);
                 break;
+            case InputEventKey { Pressed: true, Keycode: Key.Escape } when _held is { Port: not null }:
+                (_held, _moved) = (null, false);
+                Redraw();
+                break;
+            case InputEventKey { Keycode: Key.Ctrl } ctrl when _held is { Port: not null }:
+                _copies = ctrl.Pressed;
+                Redraw();
+                break;
             case InputEventKey { Pressed: true } key when KeyPressed?.Invoke(key) == true:
                 break;
             case InputEventPanGesture pan:
@@ -693,6 +838,7 @@ public partial class ScriptCanvas : Control
                 Press(press);
                 break;
             case InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Left or MouseButton.Middle } release when _held is not null:
+                _copies = release.CtrlPressed;
                 Release(release.Position);
                 break;
             case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right } menu when At(menu.Position) is { } asked:
@@ -705,6 +851,8 @@ public partial class ScriptCanvas : Control
                 {
                     _moved |= motion.Position.DistanceTo(held.Start) > 5;
                     _held = held with { At = motion.Position };
+                    _copies = motion.CtrlPressed;
+                    SetProcess(true);
                     if (_moved && held.Port is null)
                         Looks = (_zoom, held.Scroll - (motion.Position - held.Start) / _zoom);
                     Redraw();
@@ -723,19 +871,7 @@ public partial class ScriptCanvas : Control
     private void Press(InputEventMouseButton press)
     {
         GrabFocus();
-        var world = ToWorld(press.Position);
-        Port? port = null;
-        if (press.ButtonIndex == MouseButton.Left && _zoom > Legible)
-        {
-            foreach (var view in _views)
-            {
-                foreach (var (slot, at) in PortsOf(view))
-                {
-                    if (at.DistanceTo(world) < PortSize + 5)
-                        port = new Port(view.Card, slot, at);
-                }
-            }
-        }
+        var port = press.ButtonIndex == MouseButton.Left ? PortAt(press.Position) : null;
         _held = (press.Position, press.Position, _scroll, port);
         _moved = false;
         if (press.DoubleClick && port is null && At(press.Position) is { Piece: null or { Kind: PieceKind.Text } } on)
@@ -753,7 +889,19 @@ public partial class ScriptCanvas : Control
         if (moved)
         {
             if (held.Port is { } port && At(position) is { } to)
-                Dragged?.Invoke(port.Card.Tail.Key, port.Slot, to.Row.Step.Key);
+            {
+                if (port.Kind == Hold.Way)
+                    Dragged?.Invoke(port.Key, port.Slot, to.Row.Step.Key);
+                else if (port.Kind == Hold.Stop)
+                    Stopped?.Invoke(port.Key, to.Row.Step.Key);
+                else if (to.Row.Step.Key != port.Key)
+                    ShotDropped?.Invoke(port.Key, to.Row.Step.Key, _copies);
+            }
+            return;
+        }
+        if (held.Port is { Kind: not Hold.Way } pressed)
+        {
+            Picked?.Invoke(pressed.Key);
             return;
         }
         if (At(position) is not { } on)
@@ -767,9 +915,9 @@ public partial class ScriptCanvas : Control
 
     public override void _Notification(int what)
     {
-        if (what == NotificationMouseExit && _over is not null)
+        if (what == NotificationMouseExit && (_over is not null || _on is not null))
         {
-            _over = null;
+            (_over, _on) = (null, null);
             QueueRedraw();
         }
     }

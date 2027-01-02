@@ -81,6 +81,23 @@ public class ShotFinderTests
         Assert.Empty(Find(Ground(), Two, [0, 1], []));
     }
 
+    /// <summary>With a height and a distance asked for, every shot has them.</summary>
+    [Fact]
+    public void ShotsAreAsHighAndAsFarOffAsIsAsked()
+    {
+        var finder = new ShotFinder(Two, Ground(), null, true);
+        float Pitch(FoundShot s) => float.RadiansToDegrees(MathF.Asin((s.Eye.Y - s.Aim.At.Y) / Vector3.Distance(s.Eye, s.Aim.At)));
+        float Nearest(ShotWish? wish, ShotSize size) => finder.Find([0, 1], [0], wish: wish).Where(s => s.Size == size).Min(s => Vector3.Distance(s.Eye, s.Aim.At));
+        foreach (var pitch in new[] { 0f, 12, 40 })
+        {
+            var shots = finder.Find([0, 1], [0], wish: new ShotWish(pitch));
+            Assert.True(shots.Select(s => s.Size).Distinct().Count() >= 4, $"{pitch}: {string.Join(", ", shots.Select(s => s.Size).Distinct())}");
+            Assert.All(shots, s => Assert.Equal(pitch, Pitch(s), 0.1f));
+        }
+        Assert.Equal(1.5f, Nearest(new ShotWish(Far: 1.5f), ShotSize.Medium) / Nearest(null, ShotSize.Medium), 0.01f);
+        Assert.Equal(finder.Find([0, 1], [0]), finder.Find([0, 1], [0], wish: new ShotWish()));
+    }
+
     [Fact]
     public void NoShotCrossesTheLine()
     {

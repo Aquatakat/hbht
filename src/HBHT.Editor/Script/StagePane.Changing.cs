@@ -27,6 +27,10 @@ public partial class StagePane
     /// <summary>The view from outside, for a script that drives the editor.</summary>
     internal StageOutside Outside => _outside;
 
+    /// <summary>What changes the scene on the stage that it's shown on, or null while there's none.</summary>
+    internal StageEdits? Edits => _session is { } session && _script is { } script && _look is { Film: { } film, Span: var span }
+        ? new StageEdits(session, script.Id, film.Stage.Chunk.Id, span.Marks) : null;
+
     /// <summary>Something to say along the bottom of the window.</summary>
     public event Action<string>? Said;
 

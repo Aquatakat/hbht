@@ -297,10 +297,10 @@ public sealed class StageEditsTests(Na10Import fixture)
         // Each took the last one's place, marks and all: the drift has four of its own, and two nodes.
         Assert.Equal((points + 4, count + 2), (Points(s), s.Plugins.Get<ScriptRecord>(Talk).Nodes.Count));
 
-        // Another on the next line has the same track, and a cut after that ends it with nothing to stop.
+        // Another on the next line has a track of its own, which takes the camera, and a cut after that takes it back with nothing to stop.
         var orbit = finder.Find([0, 1], [0], move: ShotMove.Orbit)[0];
         Edits(s).SetShot(Plan(s, "2"), orbit.Eye, orbit.Aim, orbit.Motion);
-        Assert.Equal("camera", (string?)Setup(s, "2")[0]!["track"]);
+        Assert.Equal("camera2", (string?)Setup(s, "2")[0]!["track"]);
         var still = finder.Find([0, 1], [0, 1])[0];
         Edits(s).SetShot(Plan(s, "3"), still.Eye, still.Aim);
         IsShot(s, "3", still.Eye, still.Aim.At);
@@ -315,6 +315,30 @@ public sealed class StageEditsTests(Na10Import fixture)
             IsShot(s, key, still.Eye, still.Aim.At);
         }
         Assert.Equal((points + 3, count), (Points(s), s.Plugins.Get<ScriptRecord>(Talk).Nodes.Count));
+        IsFine(s);
+    });
+
+    /// <summary>A shot that's copied or moved to another line is seen there as it was, and the marks of the one that was there go.</summary>
+    [Fact]
+    public void AShotIsSeenTheSameOnAnotherLine() => With(Two, s =>
+    {
+        var (points, eye, other) = (Points(s), Origin(s) + new Vector3(15, -18.9f, 73), Origin(s) + new Vector3(19, -18.9f, 73));
+        var at = Origin(s) + new Vector3(17, -19, 77);
+        Edits(s).SetShot(Plan(s, "1"), eye, ShotAim.Spot(at));
+        Edits(s).SetShot(Plan(s, "3"), other, ShotAim.Spot(at));
+        Assert.Equal(points + 4, Points(s));
+        Assert.Equal("3", Edits(s).MoveShot("1", "3", copies: true));
+        IsFine(s);
+        IsShot(s, "1", eye, at);
+        IsShot(s, "3", eye, at);
+        Assert.Equal(points + 2, Points(s));
+        // All of it is one step back.
+        s.Undo();
+        IsShot(s, "3", other, at);
+        Assert.Equal(points + 4, Points(s));
+        Edits(s).MoveShot("1", "3", copies: false);
+        IsShot(s, "3", eye, at);
+        Assert.Null(new ScriptForm(s, Talk).Graph["1"]!.Json["setup"]);
         IsFine(s);
     });
 

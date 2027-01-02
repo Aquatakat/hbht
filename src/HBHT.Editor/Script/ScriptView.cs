@@ -226,6 +226,19 @@ public partial class ScriptView : VBoxContainer
             _form!.Go(from, slot, to);
             return from;
         });
+        _canvas.Stopped += (track, at) => Do(() =>
+        {
+            _form!.StopTrackAt(track, at);
+            _tab.Say("The side track stops there now. Ctrl+Z takes it back.");
+            return at;
+        });
+        _canvas.ShotDropped += (from, to, copies) => Do(() =>
+        {
+            // With its stage there, the marks that only the shot in its place was by go too.
+            var at = _stage.Edits is { } edits ? edits.MoveShot(from, to, copies) : _form!.MoveShot(from, to, copies);
+            _tab.Say($"The shot is {(copies ? "copied" : "moved")}. Ctrl+Z takes it back.");
+            return at;
+        });
         _canvas.KeyPressed += OnKey;
         var text = _canvas.Text;
         text.GuiInput += OnTextKey;
@@ -999,6 +1012,9 @@ public partial class ScriptView : VBoxContainer
 
     /// <summary>The picture of a cut-scene on its stage.</summary>
     public StagePane Stage => _stage;
+
+    /// <summary>The cards, for a script that drives the editor.</summary>
+    internal ScriptCanvas Canvas => _canvas;
 
     private bool IsPlaying => _player.IsPlaying || _stage.IsPlaying;
 

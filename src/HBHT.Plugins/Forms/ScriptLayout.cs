@@ -4,7 +4,8 @@ namespace HBHT.Plugins.Forms;
 
 /// <summary>How tall a card is, and how far down it each way out leaves.</summary>
 /// <param name="Port">From the card's top, where the way to what's beside it leaves: its last node's row.</param>
-public readonly record struct CardSize(float Height, float Port);
+/// <param name="Starts">How far down it each side track that it starts is started, by the track's first node. One that isn't there is by <paramref name="Port"/>.</param>
+public readonly record struct CardSize(float Height, float Port, IReadOnlyDictionary<string, float>? Starts = null);
 
 /// <summary>The distances a <see cref="ScriptLayout"/> keeps.</summary>
 /// <param name="Width">Every card's.</param>
@@ -20,6 +21,9 @@ public readonly record struct CardSize(float Height, float Port);
 public sealed record LayoutGaps(float Width = 360, float Across = 64, float Down = 34, float Head = 18, float Near = 520, float Foot = 22, float Side = 40, float Out = 10, float In = 14, float Lane = 8)
 {
     public float Step => Width + Across;
+
+    /// <summary>How far down a side track's first card its name is, which is level with what starts it where there's room.</summary>
+    public float TrackHead => 15;
 
     /// <summary>From a card's right, where the ways to what's beside it part. The lanes are beyond.</summary>
     public float Fork => Across * 0.45f;
@@ -48,6 +52,11 @@ public enum WayShown
 /// <summary>A way that's drawn as a line.</summary>
 /// <param name="Aside">For <see cref="WayShown.Round"/>, how far its lane is from the column it comes from. Ways to the same card share one.</param>
 public sealed record ScriptWay(ScriptCard From, ScriptExit Exit, ScriptCard To, WayShown Shown, float Aside = 0);
+
+/// <summary>A line to a side track.</summary>
+/// <param name="Down">How far down the card it leaves.</param>
+/// <param name="Aside">How far before the track it turns.</param>
+public sealed record ScriptTrackWay(ScriptCard From, ScriptCard Track, float Down, float Aside);
 
 /// <summary>
 /// Where a script's cards go, worked out from its <see cref="ScriptGraph"/> and how tall they are: the same every time, so nobody places one. A card beside another starts level with the way to it,
@@ -129,12 +138,13 @@ public sealed class ScriptLayout
         {
             var (height, port) = (sizes[card.Place].Height, sizes[card.Place].Port);
             var shape = new Shape { Cards = { (card, 0, 0) }, Reach = { (0, height) } };
-            foreach (var hung in card.Hung)
+            // Those to the right as far down as what they're level with, so that a side track is beside its line however long the card is, and then those below.
+            foreach (var hung in card.Hung.OrderBy(h => h.Hang == ScriptHang.Below).ThenBy(h => h.Hang == ScriptHang.Below ? 0 : LevelOf(h)))
             {
                 var its = ShapeOf(hung);
                 var across = hung.Hang is ScriptHang.Beside or ScriptHang.Track ? 1 : 0;
                 // Level with the way to it; or straight under; or, where ways come together, under all that they were.
-                var least = across == 1 ? port - by.Head
+                var least = across == 1 ? LevelOf(hung)
                     : hung.Slot is not null ? height + by.Down
                     : shape.Reach.Take(2).Max(r => r.Bottom) + by.Down;
                 for (var c = 0; c < its.Reach.Count && c + across < shape.Reach.Count; c++)
@@ -151,6 +161,8 @@ public sealed class ScriptLayout
                 }
             }
             return shape;
+
+            float LevelOf(ScriptCard hung) => hung.Hang == ScriptHang.Track ? Math.Max(0, (sizes[card.Place].Starts?.TryGetValue(hung.Head.Key, out var start) == true ? start : port) - by.TrackHead) : port - by.Head;
         }
     }
 
@@ -210,6 +222,33 @@ public sealed class ScriptLayout
                 aside[to] = first + lane * apart;
         }
         return [.. ways.Select(w => w.Shown == WayShown.Round ? w with { Aside = aside[w.To] } : w)];
+    }
+
+    /// <summary>
+    /// The lines from what starts each side track to the track: how far down the card it leaves, and how far before the track it turns. Those that are side by side for a while have a lane each, the
+    /// first to leave nearest to the tracks, so that none crosses another.
+    /// </summary>
+    public IReadOnlyList<ScriptTrackWay> Tracks => field ??= [.. FindTracks()];
+
+    private List<ScriptTrackWay> FindTracks()
+    {
+        const float First = 12, Apart = 7;
+        var ways = new List<ScriptTrackWay>();
+        foreach (var column in Graph.Cards.Where(c => c.Hang == ScriptHang.Track).GroupBy(c => this[c].Column))
+        {
+            var lanes = new List<(float Top, float Bottom, int Lane)>();
+            foreach (var (track, from, y) in column.Select(c => (c, c.Under!, _sizes[c.Under!.Place] is var size && size.Starts?.TryGetValue(c.Head.Key, out var start) == true ? start : size.Port)).OrderBy(w => this[w.Item2].Y + w.Item3))
+            {
+                var (a, b) = (this[from].Y + y, this[track].Y + Gaps.TrackHead);
+                var (top, bottom) = (Math.Min(a, b) - Apart, Math.Max(a, b) + Apart);
+                // Level, it needs none.
+                var lane = bottom - top < Apart * 2 + 1 ? 0 : lanes.Where(l => l.Bottom > top && l.Top < bottom).Select(l => l.Lane + 1).DefaultIfEmpty(0).Max();
+                if (bottom - top >= Apart * 2 + 1)
+                    lanes.Add((top, bottom, lane));
+                ways.Add(new ScriptTrackWay(from, track, y, Math.Min(First + lane * Apart, Gaps.Across * 0.72f)));
+            }
+        }
+        return ways;
     }
 
     /// <summary>Where a way leaves a card, from the card's top left.</summary>

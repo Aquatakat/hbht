@@ -164,6 +164,100 @@ public sealed class ScriptTrackRecordTests : IDisposable
         }
     }
 
+    /// <summary>Each track is level with the line that starts it, however long the card, and the lines to those that are pushed down by others never cross.</summary>
+    [Fact]
+    public void ATrackIsBesideItsLine()
+    {
+        string Starting(int node) => $$"""{ "op": "track.start", "track": "t{{node}}", "node": {{node}} }""";
+        var graph = Graph(Script(string.Join(", ", Line("0", "One.", links: "1"), Line("1", "Two.", Starting(11), links: "2"), Line("2", "Three.", Starting(12), links: "3"), Line("3", "Four.", Starting(13), End),
+            Line("11", effect: Wait), Line("12", effect: Wait), Line("13", effect: Wait))));
+        // The first two are near one another, and the third far down.
+        var starts = new Dictionary<string, float> { ["11"] = 100, ["12"] = 130, ["13"] = 600 };
+        var layout = ScriptLayout.Of(graph, (c, _) => c.InTrack is null ? new CardSize(700, 660, starts) : new CardSize(80, 20));
+        float Y(string key) => layout[graph.CardOf(key)!].Y;
+        Assert.Equal((85, 585), (Y("11"), Y("13")));
+        Assert.Equal(layout[graph.CardOf("11")!].Bottom + layout.Gaps.Down, Y("12"));
+        Assert.Equal([100f, 130, 600], layout.Tracks.Select(t => t.Down));
+        // One that's level needs no lane, and where two go down side by side the first turns nearer to the tracks.
+        foreach (var (many, next) in new[] { (100f, 104f), (100, 130) })
+        {
+            starts["11"] = starts["12"] = many;
+            starts["13"] = next;
+            var ways = ScriptLayout.Of(graph, (c, _) => c.InTrack is null ? new CardSize(700, 660, starts) : new CardSize(80, 20)).Tracks;
+            Assert.True(ways[1].Aside < ways[2].Aside, $"{ways[1].Aside} and {ways[2].Aside}");
+        }
+    }
+
+    private static string Ops(JsonObject script, string key) => string.Join(" ", new ScriptGraph(script)[key]!.Setup.Select(o => $"{o["op"]}:{o["track"] ?? o["mark"] ?? o["entity"]}"));
+
+    private static JsonObject Long(params string[] more) => (JsonObject)JsonNode.Parse(Script(string.Join(", ", [Line("0", "One.", links: "1"), Line("1", "Two.", Start, links: "2"), Line("2", "Three.", links: "3"), Line("3", "Four.", links: "4"),
+        Line("4", "Five.", effect: End), Line("5", effect: Wait, links: "6"), Line("6", effect: Wait), .. more])))!;
+
+    [Fact]
+    public void ATrackIsStoppedWhereItsDraggedTo()
+    {
+        var script = Long();
+        IReadOnlyList<string> Stops(string head = "5") => new ScriptGraph(script) is var graph ? ScriptTracks.StopsOf(graph, graph.CardOf(head)!) : [];
+        Assert.Empty(Stops());
+        ScriptTracks.StopAt(script, "5", "3");
+        Assert.Equal(["3"], Stops());
+        // Dragged again, it's moved.
+        ScriptTracks.StopAt(script, "5", "2");
+        Assert.Equal(["2"], Stops());
+        Assert.Equal(("track.stop:a", ""), (Ops(script, "2"), Ops(script, "3")));
+        // Not before it starts, nor in itself.
+        foreach (var (at, why) in new[] { ("0", "hasn't started"), ("1", "hasn't started"), ("6", "in the side track itself") })
+            Assert.Contains(why, Assert.Throws<ModEditException>(() => ScriptTracks.StopAt((JsonObject)script.DeepClone(), "5", at)).Message);
+
+        // One of the same name takes its place, so to go on past that it has a name of its own.
+        script = Long(Line("7", effect: Wait));
+        ((JsonObject)script["nodes"]![2]!)["setup"] = JsonNode.Parse("""[ { "op": "track.start", "track": "a", "node": 7 } ]""");
+        ((JsonObject)script["nodes"]![3]!)["setup"] = JsonNode.Parse("""[ { "op": "track.stop", "track": "a" } ]""");
+        Assert.Equal((0, 1), (Stops().Count, Stops("7").Count));
+        ScriptTracks.StopAt(script, "5", "4");
+        Assert.Equal(("track.start:a2", "track.start:a", "track.stop:a", "track.stop:a2"), (Ops(script, "1"), Ops(script, "2"), Ops(script, "3"), Ops(script, "4")));
+        Assert.Equal(["4", "3"], [.. Stops(), .. Stops("7")]);
+        // With its track gone a stop has nothing to do.
+        ScriptEdits.Remove(script, "7");
+        Assert.Equal(("", "track.stop:a2"), (Ops(script, "3"), Ops(script, "4")));
+    }
+
+    [Fact]
+    public void AShotIsMovedOrCopiedToAnotherLine()
+    {
+        const string Cut = """{ "op": "camera.cutTo", "mark": 1 }""", Aim = """{ "op": "camera.lookAt", "entity": "hbht:who/leader" }""", Turn = """{ "op": "actor.face", "entity": "hbht:who/leader", "mark": 9 }""",
+            Comes = """{ "op": "actor.spawn", "entity": "hbht:who/leader", "mark": 8 }""", Time = """{ "op": "camera.time", "ticks": 50 }""";
+        var script = (JsonObject)JsonNode.Parse(Script(string.Join(", ", Line("0", "One.", $"{Time}, {Cut}, {Aim}, {Turn}", links: "1"), Line("1", "Two.", $$"""{ "op": "camera.cutTo", "mark": 2 }, {{Comes}}""", links: "2"), Line("2", links: "3"),
+            Line("3", "Three.", links: "4"), """{ "index": 4, "kind": "Menu", "text": "Well?", "links": [5, 6] }""", Line("5", "So."), Line("6", "Bye.", effect: End))))!;
+        string Shot(string from, string to, bool copies) => ScriptEdits.MoveShot(script, from, to, copies, Names);
+        // All but what else the line does, in place of the other's, and after whom it's aimed at has come in.
+        Assert.Equal("1", Shot("0", "1", copies: true));
+        Assert.Equal("actor.spawn:8 camera.cutTo:1 camera.lookAt:hbht:who/leader", Ops(script, "1"));
+        Assert.Equal(4, new ScriptGraph(script)["0"]!.Setup.Count);
+        Shot("0", "3", copies: false);
+        Assert.Equal(("camera.time: actor.face:9", "camera.cutTo:1 camera.lookAt:hbht:who/leader"), (Ops(script, "0"), Ops(script, "3")));
+
+        // One that moves goes with its side track, by either end of it, and a copy has a track of its own.
+        ScriptEdits.AddCameraTrack(script, "2", Names, [((JsonArray)JsonNode.Parse($"[{Cut}]")!, (JsonObject)JsonNode.Parse(Wait)!), ((JsonArray)JsonNode.Parse("""[ { "op": "camera.moveTo", "mark": 3, "ticks": 60 } ]""")!, null)]);
+        var head = new ScriptGraph(script)["2"]!.Starts[0].Node;
+        Shot(head, "1", copies: true);
+        Assert.Equal(("track.start:camera", "actor.spawn:8 track.start:camera2"), (Ops(script, "2"), Ops(script, "1")));
+        var graph = new ScriptGraph(script);
+        Assert.Equal(["script.wait", null], graph.CardOf(graph["1"]!.Starts[0].Node)!.Steps.Select(s => s.Does));
+        // A choice is shown with its menu, and a line that had only the shot goes with it.
+        Assert.Equal("4", Shot("2", "5", copies: false));
+        graph = new ScriptGraph(script);
+        Assert.Equal(("track.start:camera", null), (Ops(script, "4"), graph["2"]));
+        Assert.Equal(["3"], graph["1"]!.Links);
+        Assert.Equal(2, graph.Cards.Count(c => c.Hang == ScriptHang.Track));
+        Assert.Contains("already", Assert.Throws<ModEditException>(() => Shot("4", "6", false)).Message);
+        Assert.Contains("no shot", Assert.Throws<ModEditException>(() => Shot("0", "3", false)).Message);
+        // A still one in its place takes the track out.
+        Shot("3", "4", copies: true);
+        Assert.Equal("camera.cutTo:1 camera.lookAt:hbht:who/leader", Ops(script, "4"));
+        Assert.Equal(1, new ScriptGraph(script).Cards.Count(c => c.Hang == ScriptHang.Track));
+    }
+
     [Fact]
     public void AConversationsLineStartsNone() =>
         Assert.Contains("Only a cut-scene", Assert.Throws<ModEditException>(() => ScriptEdits.AddTrack((JsonObject)JsonNode.Parse(Script(Line("0", "One."), "Conversation"))!, "0", Names)).Message);

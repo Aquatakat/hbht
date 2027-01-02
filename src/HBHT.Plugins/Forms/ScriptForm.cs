@@ -320,6 +320,13 @@ public sealed class ScriptForm
     /// <summary>Has a side track stopped as a node is reached (<see cref="ScriptEdits.StopTrack"/>).</summary>
     public void StopTrack(string key, string track) => Edit($"Stop the side track “{track}” at {Says(key)}", r => ScriptEdits.StopTrack(r, key, track));
 
+    /// <summary>Has a side track stop at a node in place of where it did (<see cref="ScriptTracks.StopAt"/>).</summary>
+    /// <param name="head">The track's first node.</param>
+    public void StopTrackAt(string head, string key) => Edit($"Stop the side track “{Graph.CardOf(head)?.Track?.Name}” at {Says(key)}", r => ScriptTracks.StopAt(r, head, key));
+
+    /// <summary>Gives a line another's shot (<see cref="ScriptEdits.MoveShot"/>), and returns the key of the one that has it.</summary>
+    public string MoveShot(string from, string to, bool copies) => Edit($"{(copies ? "Copy" : "Move")} a shot to {Says(to)}", r => ScriptEdits.MoveShot(r, from, to, copies, Names));
+
     /// <summary>Takes one op out of a node's setup (<see cref="ScriptEdits.RemoveSetup"/>).</summary>
     public string? RemoveSetup(string key, int at) => Edit($"Remove action {(Graph[key]?.Setup.ElementAtOrDefault(at) is { } op ? $"“{Does(op)}”" : "nothing")}", r => ScriptEdits.RemoveSetup(r, key, at));
 

@@ -298,8 +298,10 @@ public sealed class StageEdits
             throw new ModEditException(why);
         var line = _form.Graph[plan.Line] ?? throw new ModEditException("There's no such line.");
         var ops = line.Json["setup"] as JsonArray ?? [];
-        var gone = Enumerable.Range(0, ops.Count).Where(i => OpOf(ops[i]) is var op && op.StartsWith("camera.", StringComparison.Ordinal) && op != "camera.time").ToList();
+        var gone = Enumerable.Range(0, ops.Count).Where(i => ops[i] is JsonObject op && ScriptEdits.IsOfShot(op)).ToList();
         var (tracks, isBeside) = (ScriptEdits.CameraTracks(_form.Graph, line.Key), _form.Graph.CardOf(line.Key)?.InTrack is not null);
+        // A drift is two steps, which a line of a side track has no room for itself.
+        var isOnTrack = motion is not null && (!isBeside || motion.Move == ShotMove.Drift);
         var marks = new Marks(this);
         NamedMark? Was(MarkUse use, params string[] kinds) => gone.Where(i => kinds.Contains(OpOf(ops[i]))).Select(i => UseOf(line.Key, i, use)).LastOrDefault(m => m is not null);
         var (was, looked) = (Was(MarkUse.Camera, "camera.cutTo", "camera.moveTo"), Was(MarkUse.Aim, "camera.lookAt", "camera.turnTo"));
@@ -308,8 +310,7 @@ public sealed class StageEdits
         var isDrift = motion?.Move == ShotMove.Drift;
         int? spot = isDrift || aim.Who is null ? marks.Put(looked, MarkUse.Aim, isDrift ? motion!.Aim : aim.At, SharedMark.New) : null;
         var then = isDrift ? (Place: marks.Put(null, MarkUse.Camera, motion!.ToEye, SharedMark.New), Spot: marks.Put(null, MarkUse.Aim, motion.ToAim, SharedMark.New)) : default;
-        var inTracks = tracks.SelectMany(t => t.Nodes).SelectMany(n => Enumerable.Range(0, _form.Graph[n]!.Setup.Count).Select(i => (Key: n, Op: i)));
-        foreach (var left in gone.Select(i => (line.Key, Op: i)).Concat(inTracks).Select(o => UseOf(o.Key, o.Op, Ops.First(u => u.Value.Contains(OpOf(_form.Graph[o.Key]!.Setup[o.Op]))).Key)).OfType<NamedMark>().Distinct())
+        foreach (var left in UsesOfShot(line.Key))
         {
             // Of a cut and a move, or an aim at a spot, one's mark has no more use.
             if (left != was && (spot is null || left != looked))
@@ -320,9 +321,10 @@ public sealed class StageEdits
             marks.Do(mod);
             mod.Change(_form.Script, r =>
             {
-                Write(r);
-                if (motion is not null && !isBeside)
-                    ScriptEdits.AddCameraTrack(r, line.Key, _form.Names, [.. Steps().Select(s => new JsonArray([.. s]))]);
+                var had = Write(r);
+                // Each step but the last waits a tick for its cuts to be done.
+                if (isOnTrack)
+                    ScriptEdits.AddCameraTrack(r, line.Key, _form.Names, [.. Steps().Reverse().Index().Reverse().Select(s => (new JsonArray([.. s.Item]), s.Index == 0 ? null : new JsonObject { ["op"] = "script.wait", ["ticks"] = 1 }))], had);
             });
 
             // What the camera does, and what it does once that's done.
@@ -353,9 +355,9 @@ public sealed class StageEdits
                 return op;
             }
 
-            void Write(JsonObject r)
+            string? Write(JsonObject r)
             {
-                ScriptEdits.RemoveCameraTracks(r, line.Key);
+                var had = ScriptEdits.RemoveCameraTracks(r, line.Key, keepsStops: isOnTrack);
                 var path = ScriptForm.PathOf(line.Key).Field("setup");
                 var now = (path.In(r) as JsonArray)?.Select(o => (JsonObject)o!.DeepClone()).ToList() ?? [];
                 var (who, and) = (aim.Who?.ToString(), aim.And?.ToString());
@@ -367,12 +369,35 @@ public sealed class StageEdits
                     now.RemoveAt(i);
                 // No one can be aimed at before they've come in.
                 at = Math.Max(at, now.FindLastIndex(o => OpOf(o) == "actor.spawn" && o["entity"]?.ToString() is { } entity && (entity == who || entity == and)) + 1);
-                if (motion is null || isBeside)
+                if (!isOnTrack)
                     now.InsertRange(at, Steps().SelectMany(s => s));
                 FormEdits.Set(r, Script, path, now.Count == 0 ? null : new JsonArray([.. now]));
+                return had;
             }
         });
         return marks.Done;
+    }
+
+    /// <summary>What a line's shot does with marks, its side track's too.</summary>
+    private IReadOnlyList<NamedMark> UsesOfShot(string key) => [.. ScriptEdits.CameraTracks(_form.Graph, key).SelectMany(t => t.Nodes).Prepend(key)
+        .SelectMany(n => _form.Graph[n]!.Setup.Index().Where(o => ScriptEdits.IsOfShot(o.Item)).Select(o => UseOf(n, o.Index, Ops.First(u => u.Value.Contains(OpOf(o.Item))).Key))).OfType<NamedMark>().Distinct()];
+
+    /// <summary>Gives a line another's shot, as one step (<see cref="ScriptEdits.MoveShot"/>), and takes out the mod's own marks that only the shot it had was by. Returns the key of the line that has it.</summary>
+    public string MoveShot(string from, string to, bool copies)
+    {
+        var marks = new Marks(this);
+        if (_form.Graph[to] is not null && ScriptEdits.ShotLine(_form.Graph, to) is var line && line != ScriptEdits.ShotLine(_form.Graph, from))
+        {
+            foreach (var left in UsesOfShot(line))
+                marks.Leave(User(left));
+        }
+        var at = to;
+        Session.Edit($"{(copies ? "Copy" : "Move")} a shot to {_form.Says(to)}", mod =>
+        {
+            mod.Change(_form.Script, r => at = ScriptEdits.MoveShot(r, from, to, copies, _form.Names));
+            marks.Do(mod);
+        });
+        return at;
     }
 
     /// <summary>Writes a view in a line's setup.</summary>

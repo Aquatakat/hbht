@@ -59,6 +59,11 @@ public sealed record FoundShot(ShotSize Size, ShotAngle Angle, Vector3 Eye, Shot
     public ShotMotion? Motion { get; init; }
 }
 
+/// <summary>How whoever picks a shot would have them all be.</summary>
+/// <param name="Pitch">How far above the level they're seen from, in degrees, or null for level, high and low ones together.</param>
+/// <param name="Far">How many times as far off as they'd be.</param>
+public sealed record ShotWish(float? Pitch = null, float Far = 1);
+
 /// <summary>
 /// Finds the shots that a line could have (docs/systems/editor.md#the-shots-a-line-could-have): close-ups, shots over a shoulder, and ones with everyone in them, each tried against the stage, so that
 /// what's offered has nothing in the way of a face, and no face behind the conversation box.
@@ -107,17 +112,19 @@ public sealed class ShotFinder(IReadOnlyList<StagePerson> people, CollisionWorld
     /// <param name="focus">Whom it's about, of those.</param>
     /// <param name="sides">The 180° line that holds, or null for none.</param>
     /// <param name="crosses">Whether shots over that are offered too, after those that aren't.</param>
+    /// <param name="wish">How high and how far off they're to be, or null for as is best.</param>
     /// <param name="move">What they're to do, for <paramref name="ticks"/>. Each then fits all the way.</param>
-    public IReadOnlyList<FoundShot> Find(IReadOnlyCollection<int> framed, IReadOnlyCollection<int> focus, ShotSides? sides = null, bool crosses = false, ShotMove move = ShotMove.Still, int ticks = 480)
+    public IReadOnlyList<FoundShot> Find(IReadOnlyCollection<int> framed, IReadOnlyCollection<int> focus, ShotSides? sides = null, bool crosses = false, ShotMove move = ShotMove.Still, int ticks = 480, ShotWish? wish = null)
     {
         var all = people.Where(p => framed.Contains(p.Actor)).ToList();
         var about = all.Where(p => focus.Contains(p.Actor)).ToList();
         if (about.Count == 0)
             return [];
         var without = people.Except(all).ToList();
-        IEnumerable<Try> tries = about is [var one] ? Alone(one).Concat(all.Where(p => p != one).SelectMany(p => OverShoulder(one, p))) : [];
+        wish ??= new ShotWish();
+        IEnumerable<Try> tries = about is [var one] ? Alone(one, wish).Concat(all.Where(p => p != one).SelectMany(p => OverShoulder(one, p, wish))) : [];
         if (all.Count > 1)
-            tries = tries.Concat(Together(all, about));
+            tries = tries.Concat(Together(all, about, wish));
         if (move != ShotMove.Still)
         {
             // What the camera keeps to is the heads of those it's aimed at, as the game has it, and a spot is itself.
@@ -176,21 +183,21 @@ public sealed class ShotFinder(IReadOnlyList<StagePerson> people, CollisionWorld
 
     private static ShotAngle AngleOf(float round, float pitch) => pitch > 14 ? ShotAngle.Above : pitch < -8 ? ShotAngle.Below : Math.Abs(round) is > 70 and < 110 ? ShotAngle.Side : ShotAngle.Level;
 
-    private static IEnumerable<Try> Alone(StagePerson who)
+    private static IEnumerable<Try> Alone(StagePerson who, ShotWish wish)
     {
         var aim = AimAt(who);
         foreach (var (size, distance) in new[] { (ShotSize.Close, 1.25f), (ShotSize.Medium, 2.2f), (ShotSize.Full, 5) })
-        foreach (var pitch in new[] { 3f, 20, -14 })
+        foreach (var pitch in wish.Pitch is { } one ? [one] : new[] { 3f, 20, -14 })
         foreach (var round in new[] { 30f, -30, 55, -55, 5, 85, -85 })
         {
-            var view = From(aim.At, who.Heading, round, pitch, distance * who.Size);
+            var view = From(aim.At, who.Heading, round, pitch, distance * who.Size * wish.Far);
             // Three quarters from the front is how a face is best seen.
-            yield return new Try(new FoundShot(size, AngleOf(round, pitch), view.Eye, aim), view, [who], Math.Abs(Math.Abs(round) - 30) / 30 + (pitch == 3 ? 0 : 1.4f));
+            yield return new Try(new FoundShot(size, AngleOf(round, pitch), view.Eye, aim), view, [who], Math.Abs(Math.Abs(round) - 30) / 30 + (pitch == 3 || wish.Pitch is not null ? 0 : 1.4f));
         }
     }
 
     /// <summary>One over another's shoulder, from either side of them.</summary>
-    private static IEnumerable<Try> OverShoulder(StagePerson who, StagePerson over)
+    private static IEnumerable<Try> OverShoulder(StagePerson who, StagePerson over, ShotWish wish)
     {
         var way = new Vector2(over.Eyes.X - who.Eyes.X, over.Eyes.Z - who.Eyes.Z);
         if (way.Length() is < 0.6f or > 14)
@@ -202,16 +209,24 @@ public sealed class ShotFinder(IReadOnlyList<StagePerson> people, CollisionWorld
             (Tuning.ShoulderBack, Tuning.ShoulderSide, Tuning.ShoulderRise), (Tuning.TightShoulderBack * 0.6f, Tuning.TightShoulderSide * 1.3f, Tuning.TightShoulderRise) }.Index())
         {
             var aside = new Vector2(-way.Y, way.X) * side;
-            var eye = over.Eyes + new Vector3(way.X * back + aside.X * across, rise, way.Y * back + aside.Y * across) * over.Size;
+            var eye = over.Eyes + new Vector3(way.X * back + aside.X * across, rise, way.Y * back + aside.Y * across) * over.Size * wish.Far;
+            if (wish.Pitch is { } pitch)
+            {
+                // As far from the face as it was, and the same way round.
+                var (up, flat) = MathF.SinCos(Degrees.ToRadians(pitch));
+                var off = eye - aim.At;
+                var level = Vector2.Normalize(new Vector2(off.X, off.Z));
+                eye = aim.At + new Vector3(level.X * flat, up, level.Y * flat) * off.Length();
+            }
             // Another who has their back turned is still looked at, last.
             var behind = Vector2.Dot(who.Heading, way) < -0.2f ? 3 : 0;
-            yield return new Try(new FoundShot(ShotSize.Shoulder, ShotAngle.Level, eye, aim, over.Actor), Shot.Of(eye, aim.At), [who], n * 0.5f + behind);
+            yield return new Try(new FoundShot(ShotSize.Shoulder, AngleOf(0, wish.Pitch ?? 0), eye, aim, over.Actor), Shot.Of(eye, aim.At), [who], n * 0.5f + behind);
         }
     }
 
     /// <summary>Everyone at once, from all round them.</summary>
     /// <param name="about">Whom it's aimed at, of them.</param>
-    private IEnumerable<Try> Together(IReadOnlyList<StagePerson> all, IReadOnlyList<StagePerson> about)
+    private IEnumerable<Try> Together(IReadOnlyList<StagePerson> all, IReadOnlyList<StagePerson> about, ShotWish wish)
     {
         var aim = about switch
         {
@@ -223,7 +238,7 @@ public sealed class ShotFinder(IReadOnlyList<StagePerson> people, CollisionWorld
         List<ShotSubject> held = [.. all.Select(p => p.Head)];
         var shows = all.ToArray();
         foreach (var (kind, scale, nearest) in new[] { (ShotSize.Together, 1f, 2.6f), (ShotSize.Wide, 1.7f, 6.5f) })
-        foreach (var pitch in new[] { 5f, 22, -10 })
+        foreach (var pitch in wish.Pitch is { } set ? [set] : new[] { 5f, 22, -10 })
         for (var round = 0; round < 360; round += 15)
         {
             var way = From(aim.At, Vector2.UnitX, round, pitch, 1);
@@ -231,7 +246,7 @@ public sealed class ShotFinder(IReadOnlyList<StagePerson> people, CollisionWorld
             // One that has to be a long way off has nobody to be seen in it.
             if (distance > 30 * size)
                 continue;
-            var view = From(aim.At, Vector2.UnitX, round, pitch, distance * scale);
+            var view = From(aim.At, Vector2.UnitX, round, pitch, distance * scale * wish.Far);
             // Faces turned to it, those it's about above all, and everyone apart from each other.
             var (turned, apart) = (0f, 1f);
             foreach (var p in all)
@@ -239,7 +254,7 @@ public sealed class ShotFinder(IReadOnlyList<StagePerson> people, CollisionWorld
             for (var i = 0; i < all.Count; i++)
             for (var j = i + 1; j < all.Count; j++)
                 apart = Math.Min(apart, Math.Abs(ShotFraming.OnScreen(view, all[i].Eyes, Widest).X - ShotFraming.OnScreen(view, all[j].Eyes, Widest).X));
-            yield return new Try(new FoundShot(kind, AngleOf(0, pitch), view.Eye, aim), view, shows, turned / all.Count + Math.Max(0, 0.25f - apart) * 4 + (pitch == 5 ? 0 : 0.6f));
+            yield return new Try(new FoundShot(kind, AngleOf(0, pitch), view.Eye, aim), view, shows, turned / all.Count + Math.Max(0, 0.25f - apart) * 4 + (pitch == 5 || wish.Pitch is not null ? 0 : 0.6f));
         }
     }
 

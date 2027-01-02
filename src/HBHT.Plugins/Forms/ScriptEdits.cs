@@ -87,10 +87,12 @@ public static class ScriptEdits
         }
     }
 
-    /// <summary>Takes nodes out, and every link to them.</summary>
-    private static void Take(JsonObject script, IReadOnlyCollection<string> keys)
+    /// <summary>Takes nodes out, and every link to them, and the stops of side tracks that went with them.</summary>
+    /// <param name="keepsStops">Whether those stay, for a track that's to come back under its name.</param>
+    private static void Take(JsonObject script, IReadOnlyCollection<string> keys, bool keepsStops = false)
     {
         var nodes = Nodes(script);
+        var tracks = ScriptTracks.Names(script);
         for (var i = nodes.Count - 1; i >= 0; i--)
         {
             if (keys.Contains(KeyOf(nodes[i])))
@@ -111,6 +113,8 @@ public static class ScriptEdits
             node.Remove("condition");
             node["text"] ??= "";
         }
+        if (!keepsStops)
+            ScriptTracks.RemoveStrayStops(script, tracks);
     }
 
     // ---- Adding -----------------------------------------------------------------------------------------------------------
@@ -485,9 +489,7 @@ public static class ScriptEdits
         if (ScriptLimits.ModeOf(script) != ScriptMode.Cutscene)
             throw new ModEditException("Only a cut-scene has side tracks, as it has a stage of its own.");
         var node = Find(script, key);
-        var taken = Nodes(script).OfType<JsonObject>().SelectMany(Starts).Select(s => s["track"]?.ToString()).ToHashSet();
-        for (var i = 1; track is null; i++)
-            track = (i == 1 ? "beside" : $"beside{i}") is var name && !taken.Contains(name) ? name : null;
+        track ??= FreeTrack(script, "beside");
         var made = Made(script, names, "", null, null);
         var setup = (JsonArray?)node["setup"]?.DeepClone() ?? [];
         setup.Add(new JsonObject { ["op"] = "track.start", ["track"] = track, ["node"] = Key(KeyOf(made)) });
@@ -495,7 +497,17 @@ public static class ScriptEdits
         return KeyOf(made);
     }
 
-    /// <summary>What a side track that has a moving shot is called. Each takes the last one's place, so that none needs stopping.</summary>
+    /// <summary>A name that none of a script's side tracks has: what's given, or that with the first free number from 2 after it.</summary>
+    public static string FreeTrack(JsonObject script, string stem)
+    {
+        var taken = ScriptTracks.Names(script);
+        var name = stem;
+        for (var i = 2; taken.Contains(name); i++)
+            name = $"{stem}{i}";
+        return name;
+    }
+
+    /// <summary>What a side track that has a moving shot is called, with a number after the first. None needs stopping, as the last camera move to start has the camera, whichever track it's on.</summary>
     private const string CameraTrack = "camera";
 
     /// <summary>
@@ -526,30 +538,95 @@ public static class ScriptEdits
         return found;
     }
 
-    /// <summary>Takes out the side tracks that a node starts for its camera alone (<see cref="CameraTracks"/>).</summary>
-    public static void RemoveCameraTracks(JsonObject script, string key) => Take(script, [.. CameraTracks(new ScriptGraph(script), key).SelectMany(t => t.Nodes)]);
-
-    /// <summary>Starts a side track as a node is reached that only moves the camera, in so many steps, each but the last of which waits a tick for its cuts to be done.</summary>
-    public static void AddCameraTrack(JsonObject script, string key, ScriptNames names, IReadOnlyList<JsonArray> steps)
+    /// <summary>Takes out the side tracks that a node starts for its camera alone (<see cref="CameraTracks"/>), and returns what the first was called, or null for none.</summary>
+    /// <param name="keepsStops">Whether what stops them stays, for one that's to come back by that name.</param>
+    public static string? RemoveCameraTracks(JsonObject script, string key, bool keepsStops = false)
     {
-        // One of that name that does more is the author's own.
-        var graph = new ScriptGraph(script);
-        var others = graph.Steps.SelectMany(s => s.Starts.Select(t => t.Track).Except(CameraTracks(graph, s.Key).Select(t => t.Track))).ToHashSet();
-        var track = CameraTrack;
-        for (var i = 2; others.Contains(track); i++)
-            track = $"{CameraTrack}{i}";
-        var at = AddTrack(script, key, names, track);
-        foreach (var (i, setup) in steps.Index())
+        var tracks = CameraTracks(new ScriptGraph(script), key);
+        Take(script, [.. tracks.SelectMany(t => t.Nodes)], keepsStops);
+        return tracks.Count > 0 ? tracks[0].Track : null;
+    }
+
+    /// <summary>Starts a side track as a node is reached that only moves the camera, in so many steps.</summary>
+    /// <param name="track">What it's to be called, if no other is. Otherwise it's the first of camera, camera2 and so on that none is.</param>
+    public static void AddCameraTrack(JsonObject script, string key, ScriptNames names, IReadOnlyList<(JsonArray? Setup, JsonObject? Effect)> steps, string? track = null)
+    {
+        var at = AddTrack(script, key, names, track is null || ScriptTracks.Names(script).Contains(track) ? FreeTrack(script, CameraTrack) : track);
+        foreach (var (i, (setup, effect)) in steps.Index())
         {
             if (i > 0)
             {
-                Put(Find(script, at), "effect", new JsonObject { ["op"] = "script.wait", ["ticks"] = 1 });
                 var next = Made(script, names, "", null, at);
                 Link(Find(script, at), [KeyOf(next)]);
                 at = KeyOf(next);
             }
             Put(Find(script, at), "setup", setup);
+            Put(Find(script, at), "effect", effect);
         }
+    }
+
+    // ---- A line's shot -----------------------------------------------------------------------------------------------------
+
+    /// <summary>Whether an op is part of a line's shot: anything done with the camera, but for how long later moves take by default.</summary>
+    public static bool IsOfShot(JsonObject op) => (string?)op["op"] is { } kind && kind.StartsWith("camera.", StringComparison.Ordinal) && kind != "camera.time";
+
+    /// <summary>The line whose shot a node has a part of: for a step of a moving shot's side track, the line that starts it, for a choice, its menu, as it's shown with that, and otherwise itself.</summary>
+    public static string ShotLine(ScriptGraph graph, string key)
+    {
+        if (graph.CardOf(key)?.InTrack is { } track && graph.Steps.FirstOrDefault(s => s.Starts.Any(t => t.Node == track.Head.Key)) is { } starter && CameraTracks(graph, starter.Key).Any(t => t.Nodes.Contains(key)))
+            return starter.Key;
+        return graph.CardOf(key) is { IsChoice: true } card && card.Head.Key == key ? card.Under!.Tail.Key : key;
+    }
+
+    /// <summary>
+    /// Gives a line another's shot, still or moving, in place of its own. What's left of a line that had nothing else goes too. A copy is by the same marks.
+    /// </summary>
+    /// <param name="copies">Whether the line it's from keeps it.</param>
+    /// <returns>The key of the line that has it now.</returns>
+    public static string MoveShot(JsonObject script, string from, string to, bool copies, ScriptNames names)
+    {
+        var graph = new ScriptGraph(script);
+        (from, to) = (ShotLine(graph, from), ShotLine(graph, to));
+        var (source, target) = (graph[from], graph[to]);
+        if (source is null || target is null)
+            throw new ModEditException("It isn't there any more.");
+        if (from == to)
+            throw new ModEditException("The shot is on that line already.");
+        if (target.Kind == ScriptNodeKind.If)
+            throw new ModEditException("A test shows nothing, so it has no shot. Drop it on a line.");
+        List<JsonObject> ops = [.. source.Setup.Where(IsOfShot).Select(Copied)];
+        var tracks = CameraTracks(graph, from).Select(t => (t.Track, Steps: t.Nodes.Select(n => (Setup: graph[n]!.Json["setup"]?.DeepClone() as JsonArray, Effect: graph[n]!.Effect is { } effect ? Copied(effect) : null)).ToList())).ToList();
+        if (ops.Count == 0 && tracks.Count == 0)
+            throw new ModEditException("That line has no shot of its own.");
+        var were = ScriptTracks.Names(script);
+        if (!copies)
+            ClearShot(script, from);
+        var (at, had) = ClearShot(script, to);
+        var setup = (Find(script, to)["setup"] as JsonArray)?.Select(o => o!.DeepClone()).ToList() ?? [];
+        // No one can be aimed at before they've come in.
+        var who = ops.SelectMany(o => new[] { o["entity"]?.ToString(), o["and"]?.ToString() }).OfType<string>().ToHashSet();
+        at = Math.Max(at ?? setup.Count, setup.FindLastIndex(o => (string?)o["op"] == "actor.spawn" && o["entity"]?.ToString() is { } entity && who.Contains(entity)) + 1);
+        setup.InsertRange(at.Value, ops);
+        Put(Find(script, to), "setup", setup.Count == 0 ? null : new JsonArray([.. setup]));
+        foreach (var (track, steps) in tracks)
+            AddCameraTrack(script, to, names, steps, copies ? had : track);
+        ScriptTracks.RemoveStrayStops(script, were);
+        if (!copies && from != ScriptGraph.Start && Step(script, from) is { Kind: ScriptNodeKind.Line, Text.Length: 0, Speaker: null, Setup.Count: 0, Effect: null, Note: null, Selects: null, LineOfAction: null, Links.Count: 1 })
+            Remove(script, from);
+        return to;
+
+        static JsonObject Copied(JsonObject op) => (JsonObject)op.DeepClone();
+    }
+
+    /// <summary>Takes out all that a line does with the camera. Where in its setup that began, if in it at all, and what its side track was called.</summary>
+    private static (int? At, string? Track) ClearShot(JsonObject script, string key)
+    {
+        var track = RemoveCameraTracks(script, key, keepsStops: true);
+        var setup = Step(script, key).Setup.ToList();
+        var at = setup.FindIndex(IsOfShot);
+        if (at >= 0)
+            Put(Find(script, key), "setup", setup.Where(o => !IsOfShot(o)).Select(o => o.DeepClone()).ToArray() is { Length: > 0 } left ? new JsonArray(left) : null);
+        return (at < 0 ? null : at, track);
     }
 
     /// <summary>Has a side track stopped as a node is reached, before the rest of its setup, so that what the track moved is free for that.</summary>

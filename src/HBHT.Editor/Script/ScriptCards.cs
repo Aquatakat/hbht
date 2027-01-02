@@ -84,6 +84,12 @@ public sealed class CardRow(IReadOnlyList<ScriptStep> steps)
     /// <summary>What the mod makes of it, or null for a node as it is beneath.</summary>
     public ChangeKind? Mark { get; set; }
 
+    /// <summary>Where in it the shot is that it gives the scene, to take hold of it by, or null for none.</summary>
+    public Rect2? ShotAt { get; set; }
+
+    /// <summary>Where one of its actions is, by its place in the setup: how far down the card.</summary>
+    public float? DownTo(int op) => Pieces.FirstOrDefault(p => p.Kind == PieceKind.Setup && p.Op == op) is { } piece ? Y + piece.At.GetCenter().Y : null;
+
     public Rect2 TextAt => Pieces.FirstOrDefault(p => p.Kind == PieceKind.Text)?.At ?? default;
 }
 
@@ -194,6 +200,8 @@ public sealed class ScriptCards(ScriptForm form, Font font)
             if (i == 0 && waysIn is not null)
                 at.Say(PieceKind.WaysIn, waysIn, card.IsReached ? Dim : Asks, SmallSize);
             Fill(graph, row, at);
+            if (form.Mode == ScriptMode.Cutscene && row.Step.Kind != ScriptNodeKind.If)
+                FindShot(graph, row);
             Judge(row, at, _problems);
             i += count;
             if (i == card.Steps.Count)
@@ -206,10 +214,30 @@ public sealed class ScriptCards(ScriptForm form, Font font)
             view.Rows.Add(row);
         }
         var last = view.Rows[^1];
-        view.Size = new CardSize(y, last.Y + 18);
+        var starts = new Dictionary<string, float>();
+        foreach (var row in view.Rows)
+        {
+            foreach (var (n, op) in row.Step.Setup.Index())
+            {
+                if ((string?)op["op"] == "track.start" && op["node"]?.ToString() is { } track && row.DownTo(n) is { } down)
+                    starts.TryAdd(track, down);
+            }
+        }
+        view.Size = new CardSize(y, last.Y + 18, starts);
         return view;
 
         bool IsRun(int step, int next) => card.Steps[step].IsStaging && card.Steps[next].IsStaging;
+    }
+
+    /// <summary>Notes which of a line's actions are its shot: what it does with the camera, and the side tracks that only move it.</summary>
+    private static void FindShot(ScriptGraph graph, CardRow row)
+    {
+        // A moving shot's side track is taken hold of by the line that starts it.
+        if (ScriptEdits.ShotLine(graph, row.Step.Key) != row.Step.Key)
+            return;
+        var tracks = row.Step.Starts.Count > 0 ? ScriptEdits.CameraTracks(graph, row.Step.Key).Select(t => t.Op).ToHashSet() : [];
+        foreach (var piece in row.Pieces.Where(p => p is { Kind: PieceKind.Setup, Op: { } op } && (tracks.Contains(op) || ScriptEdits.IsOfShot(row.Step.Setup[op]))))
+            row.ShotAt = row.ShotAt?.Merge(piece.At) ?? piece.At;
     }
 
     /// <summary>Whether a step only ends the script, or does nothing at all, so that it's of the row of the one before it: it's nothing to anyone but the game.</summary>
