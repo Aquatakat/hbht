@@ -40,6 +40,16 @@ The original has one body struct (`playerData`) and one loop over them (`Process
   - A point exactly on a triangle's edge counts as inside for only half the triangles. A sphere balanced exactly on some shared edges can drop through.
 - **Every loaded chunk.** The original collides only with the chunk the player is in, and keeps him 0.05 from its edges. The port collides with every loaded chunk. Where they overlap, a neighbour's triangles the original never meets from the player's chunk can differ from his chunk's own: O24 has a plain copy of the Jundar gate's toggles in P24, so a toggle's change carries to its copies ([map objects](map-objects.md#tripwires)), and Modern movement takes a plain copy's surface ([below](#modern-movement)).
 
+## Jumping
+
+`!flea` lets Alaron jump ([cheats](events.md#cheats)): A, while he's on the ground, adds 0.084 up and 0.06 along his heading to his velocity (`Body.ApplyInput`, `0x80014FEC`; the double at `0x800CDC58`, and `0xBD75C28F` against a heading kept reversed). That's 1.18 up, about 56 ticks in the air and some 3.4 on. `Body.Jump` ports it, and `player.jump` allows it (`GameState.Jumps`).
+
+Where the port differs, by choice:
+
+- **A jumps only when it has nothing to use.** 1.0 jumps first and then uses what's in reach with the same press, which would have him hop at every door.
+- **There's none in a battle**, where 1.0 jumps on A too (`Combat.InputTurn`, `0x80084DB0`), the button that takes the turn's action.
+- **Under Modern movement the push along lasts till he lands.** The original's falling stops it once he's falling at 0.048.
+
 ## Narrow gaps
 
 1.0's sphere gets through gaps narrower than itself, where a swept sphere of its size can't, and gets nearer a goal past a wall than one kept clear of the wall.

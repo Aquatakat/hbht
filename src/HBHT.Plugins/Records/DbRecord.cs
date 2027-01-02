@@ -73,11 +73,14 @@ public sealed record DbRecord(RecordId Id, string Name, [property: RefersTo(Reco
 /// 0.5, which the original makes the player's body with whoever he is, and which every base entity has. A map set may hold it up
 /// (<see cref="MapSetRecord.MinPlayerRadius"/>). In the original's movement a sphere climbs only ledges lower than its radius.
 /// </param>
+/// <param name="HeadScale">How many times its model's own size its head is, the port's own, where it has one that's found (docs/formats/actors.md#heads). It grows about the neck. None is 1.</param>
+/// <param name="HeldScale">How many times its own size whatever it holds is, the port's own, about where it's held, over the size a script's hold gives it. None is 1.</param>
 public sealed record EntityBody([property: RefersTo(RecordTypes.Actor)] RecordId Actor, float Radius, float Scale, float Height, float Strike = EntityBody.DefaultStrike,
     [property: RefersTo(RecordTypes.Request)] IReadOnlyDictionary<RecordId, float>? Strikes = null,
     float StopReach = EntityBody.DefaultStopReach, float StopPace = EntityBody.DefaultStopPace, int Stride = EntityBody.DefaultStride,
     float SetOffTurn = EntityBody.DefaultSetOffTurn, byte Alpha = EntityBody.DefaultAlpha, bool WeaponsModelled = false,
-    BowHand BowHand = BowHand.Usual, bool FallsStraight = false, float TrekRadius = EntityBody.DefaultTrekRadius)
+    BowHand BowHand = BowHand.Usual, bool FallsStraight = false, float TrekRadius = EntityBody.DefaultTrekRadius,
+    float? HeadScale = null, float? HeldScale = null)
 {
     /// <summary>The radius the original makes the player's body with, whoever he is.</summary>
     public const float DefaultTrekRadius = 0.5f;

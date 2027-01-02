@@ -77,7 +77,7 @@ The port's own, for a model of a mod's with fingers (roadmap B4). The game's mod
 
 ## Heads
 
-A cut-scene ([looking](../systems/scripts.md#looking-at-something)) and a composed shot can turn anyone's head over whatever they're doing, and Alaron's turns by itself in trek. Beyond Alaron's nothing in 1.0 says which part of a model is its head (locator 3, which spells take for it, is on the chest's joint for nearly everyone), so the port finds it (`SceneHead`, over `SceneJoints`), as it does the [hands](#hands): as the scene is read, with no table and nothing in the import, so that an edited ROM's and a mod's copy have theirs too.
+A cut-scene ([looking](../systems/scripts.md#looking-at-something)) and a composed shot can turn anyone's head over whatever they're doing, and Alaron's turns by itself in trek. Anyone's can be [another size](../systems/characters.md#sizes) too. Beyond Alaron's nothing in 1.0 says which part of a model is its head (locator 3, which spells take for it, is on the chest's joint for nearly everyone), so the port finds it (`SceneHead`, over `SceneJoints`), as it does the [hands](#hands): as the scene is read, with no table and nothing in the import, so that an edited ROM's and a mod's copy have theirs too.
 
 **Which parts.** The joints that bear an arm, or reach the ground, are the body. A head is what branches off that in the middle, and is judged where the model stands at rest, as a few (the townswomen, the human bandit) are drawn about another place than they stand.
 

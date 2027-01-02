@@ -16,7 +16,7 @@ internal static class RomFingerprints
     {
         [RomVersionId.Na10] = new(14585, "4e9d51e94035ed4a", new Dictionary<string, string>
         {
-            ["code"] = "709b58e0cebea416",
+            ["code"] = "5d9a6b3a5ed18b55",
             ["borgs"] = "1778ed38876e0b57",
             ["mapsets"] = "c45e3bb54a9619e5",
             ["code/ToggledZoneScenes"] = "9669268705d0e3af",
@@ -33,6 +33,7 @@ internal static class RomFingerprints
             ["code/ScriptEndings"] = "691984050f12cb38",
             ["code/GameOverScenes"] = "7f0856abcb567871",
             ["code/JournalNotice"] = "19fad452daf5da72",
+            ["code/VersionText"] = "9aadeda896615cd9",
             ["code/WorldMapPieces"] = "0470b2de759e5885",
             ["code/WorldMapTowns"] = "998187c2988b4e7e",
             ["code/CampFactors"] = "dc85f9ddd480b278",
@@ -158,7 +159,7 @@ internal static class RomFingerprints
         }),
         [RomVersionId.Na11] = new(14585, "bcae6e0fb4e079e8", new Dictionary<string, string>
         {
-            ["code"] = "3e4210428d779960",
+            ["code"] = "a2970a14247d07be",
             ["borgs"] = "1778ed38876e0b57",
             ["mapsets"] = "c45e3bb54a9619e5",
             ["code/ToggledZoneScenes"] = "9ae0fd1f82351700",
@@ -175,6 +176,7 @@ internal static class RomFingerprints
             ["code/ScriptEndings"] = "691984050f12cb38",
             ["code/GameOverScenes"] = "7f0856abcb567871",
             ["code/JournalNotice"] = "19fad452daf5da72",
+            ["code/VersionText"] = "bd61ab9e1c3ba32b",
             ["code/WorldMapPieces"] = "0470b2de759e5885",
             ["code/WorldMapTowns"] = "998187c2988b4e7e",
             ["code/CampFactors"] = "dc85f9ddd480b278",

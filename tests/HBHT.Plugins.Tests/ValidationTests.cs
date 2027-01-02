@@ -217,6 +217,19 @@ public sealed class ValidationTests : IDisposable
     }
 
     [Fact]
+    public void ASizeIsAboveZeroAndASizingOpChangesOne()
+    {
+        var set = PluginSet.Load([Base(), _temp.Add("mymod", ["aidyn"], ("triggers.json", """
+            [
+              { "id": "mymod:trigger/0", "on": "item.gained",
+                "do": [{ "op": "body.size", "head": 2 }, { "op": "body.size" }, { "op": "body.size", "held": 0 }, { "op": "player.jump" }, { "op": "world.showPlace" }] }
+            ]
+            """))]);
+
+        Assert.Equal([("mymod:trigger/0", "do[1]"), ("mymod:trigger/0", "do[2]")], set.ValidateHeld().Problems.Select(p => (p.Record.ToString(), p.Path)));
+    }
+
+    [Fact]
     public void AnOpThatWouldChangeTheBattleIsAProblemOfTheModOnAnEventInsideOne()
     {
         var set = PluginSet.Load([Base(), _temp.Add("mymod", ["aidyn"], ("triggers.json", """

@@ -213,6 +213,14 @@ public sealed class CombatImportTests(Na10Import fixture)
             .Where(t => t.Do is [ScriptOp.GameOver]).Select(t => t.Subject!.Value));
     }
 
+    /// <summary>The triggers in their numbers' order, but for the four toggling cheats', which were added after them all (<see cref="CheatTests"/>).</summary>
+    private List<TriggerRecord> BeforeTheToggles()
+    {
+        var all = Set.All<TriggerRecord>(RecordTypes.Trigger).OrderBy(t => int.Parse(t.Id.Key, System.Globalization.CultureInfo.InvariantCulture)).ToList();
+        Assert.All(all[^4..], t => Assert.Equal("cheat.entered", t.On));
+        return all[..^4];
+    }
+
     [Fact]
     public void TheGoblinAmbushIsNonLethalAndEndsInOrianasHut()
     {
@@ -254,7 +262,7 @@ public sealed class CombatImportTests(Na10Import fixture)
         Assert.False(string.IsNullOrEmpty(line.Text));
         // Combatant.ShadowFightTrick holds Alaron to 1 a hit in its battle, and the second keels him over: two triggers on blow.landing about
         // him, under the ambush's flag, after the four above and before the Shadow's nine, so no trigger's number moved.
-        var all = Set.All<TriggerRecord>(RecordTypes.Trigger).OrderBy(t => int.Parse(t.Id.Key, System.Globalization.CultureInfo.InvariantCulture)).ToList();
+        var all = BeforeTheToggles();
         var inAmbush = new ScriptOp.CheckEncounter(script.Won!.Value);
         const int shadows = 9;
         Assert.Equal((BattleEvents.BlowLanding, (RecordId?)alaron), (all[^(shadows + 2)].On, all[^(shadows + 2)].Subject));
@@ -282,7 +290,7 @@ public sealed class CombatImportTests(Na10Import fixture)
         // No other entity has either.
         Assert.Equal([shadowId], Entities.Where(e => e.Combat is { } c && (c.Aura is not null || c.Touches is not null)).Select(e => e.Id));
 
-        // Its rules are the last nine triggers, about the Horn of Kynon.
+        // Its rules are the last nine triggers before the toggling cheats', about the Horn of Kynon.
         var horn = Set.All<ItemRecord>(RecordTypes.Item).Single(i => i.Name == "Horn of Kynon").Id;
         var carried = new ScriptOp.CheckItem(horn);
         var notCarried = new ScriptOp.CheckItem(horn) { Between = new ScriptRange(0, 0) };
@@ -290,7 +298,7 @@ public sealed class CombatImportTests(Na10Import fixture)
         var vanish = new ScriptOp.BattleInterrupt { Text = "The Shadow dissipates", Frames = 60, Entity = shadowId };
         var merge = new ScriptOp.BattleInterrupt { Entity = shadowId };
         var flag = RecordId.Decimal(RecordTypes.Flag, 566);
-        var all = Set.All<TriggerRecord>(RecordTypes.Trigger).OrderBy(t => int.Parse(t.Id.Key, System.Globalization.CultureInfo.InvariantCulture)).ToList();
+        var all = BeforeTheToggles();
         var rules = all[^9..].Select(t => (t.On, t.Subject, If: t.If ?? [], t.Do)).ToList();
         (string, RecordId?, IReadOnlyList<ScriptOp>, IReadOnlyList<ScriptOp>)[] expected =
         [

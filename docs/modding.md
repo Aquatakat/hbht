@@ -134,6 +134,8 @@ The sample mod has none of this either. Everyone on a map walks round **wander n
 ]
 ```
 
+A body's `scale` is how large they are, and `headScale` and `heldScale` how large their head and what they hold are, each times their own and 1 if you leave it out. To change one as the game goes, a trigger or a script's node does `{ "op": "body.size", "entity": "village_life:entity/goodwife", "head": 1.5 }`. Without the `entity` it's everyone's.
+
 **Her round** is an `npc` with a home, and a node at each corner of the way:
 
 ```json

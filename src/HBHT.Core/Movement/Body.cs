@@ -105,6 +105,28 @@ public sealed class Body
     /// </summary>
     public float Scale { get; internal set; }
 
+    /// <summary>How many times its model's own size its head is drawn (<see cref="EntityBody.HeadScale"/>), and <see cref="HeldScale"/> whatever it holds.</summary>
+    public float HeadScale { get; set; } = 1;
+
+    public float HeldScale { get; set; } = 1;
+
+    /// <summary>Gives it the sizes of how it looks: as it's made, and again as they change under it (<see cref="Characters.Sizes"/>).</summary>
+    internal void Fit(EntityBody look) => (Scale, HeadScale, HeldScale) = (look.Scale, look.HeadScale ?? 1, look.HeldScale ?? 1);
+
+    /// <summary>What a jump gives its velocity, a tick: up, and along its heading (<c>Body.ApplyInput</c>, <c>0x80014FEC</c>: 0.084, a double at <c>0x800CDC58</c>, and 0.06).</summary>
+    private const float JumpUp = 0.084f, JumpOn = 0.06f;
+
+    /// <summary>Has it jump, if it stands on something. Whether it did (docs/systems/movement.md#jumping).</summary>
+    internal bool Jump()
+    {
+        if (!(_movement == MovementMode.Modern ? Modern.OnGround : StandsOnGround))
+            return false;
+        if (_movement == MovementMode.Modern)
+            Modern.Lift();
+        Sphere.Velocity += new Vector3(Heading.X * JumpOn, JumpUp, Heading.Y * JumpOn);
+        return true;
+    }
+
     /// <summary>Its sphere's radius at its scale (<c>scaleRad</c>).</summary>
     public float ScaledRadius => Sphere.Radius * Scale;
 
@@ -849,6 +871,7 @@ public sealed class Body
     public static Body Spawn(CollisionWorld world, Vector3 at, EntityBody look, IRandom? random, float? near = null)
     {
         var body = new Body(at, look.Radius, look.Scale) { Rules = ModernRules.Default.For(look), FallsStraight = look.FallsStraight };
+        body.Fit(look);
         body.Sphere.Position = SetDown(world, at, look.Radius, random, near).Position;
         return body;
     }

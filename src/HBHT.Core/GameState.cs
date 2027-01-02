@@ -125,6 +125,15 @@ public sealed class GameState : IScriptWorld
     /// <summary>Which minimaps' pieces the party has seen.</summary>
     public MinimapSeen Minimaps { get; }
 
+    /// <summary>Who's another size than their record says (<see cref="ScriptOp.BodySize"/>).</summary>
+    public Sizes Sizes { get; } = new();
+
+    /// <summary>Whether the player jumps with A (<see cref="ScriptOp.PlayerJump"/>).</summary>
+    public bool Jumps { get; private set; }
+
+    /// <summary>Whether where the player is, is shown (<see cref="ScriptOp.WorldShowPlace"/>). Never saved, as 1.0 forgets it.</summary>
+    public bool ShowsPlace { get; private set; }
+
     /// <summary>Where the player is, as the runtime last said. None is where a new game starts.</summary>
     public SavePlace? Place { get; set; }
 
@@ -209,6 +218,8 @@ public sealed class GameState : IScriptWorld
         }
 
         game.Minimaps.Load(save.Minimaps, game._problems);
+        game.Sizes.Load(save.Sizes);
+        game.Jumps = save.Jumps == true;
 
         // The weather sees the loaded time's part of the day, so the first frame doesn't roll, and the first terrain
         // without a roll.
@@ -270,6 +281,8 @@ public sealed class GameState : IScriptWorld
             Lua = Random.Lua.Seed,
         },
         Minimaps = Minimaps.Save(),
+        Sizes = Sizes.Save(),
+        Jumps = Jumps ? true : null,
         Weather = new SaveWeather(Weather.Kind.ToString(), Weather.Precipitation.ToString(), Weather.Intensity, Weather.Fog, Weather.Storm,
             Weather.Wind, Weather.Falling.ToString(), Weather.FallIntensity, Weather.FogTime),
     };
@@ -590,6 +603,23 @@ public sealed class GameState : IScriptWorld
     public bool RegateAsked { get; internal set; }
 
     void IScriptWorld.Regate() => RegateAsked = true;
+
+    bool IScriptWorld.Change(ScriptOp op)
+    {
+        switch (op)
+        {
+            case ScriptOp.BodySize size:
+                return Sizes.Change(size);
+            case ScriptOp.PlayerJump jump:
+                Jumps = jump.Toggle ? !Jumps : jump.On;
+                return true;
+            case ScriptOp.WorldShowPlace place:
+                ShowsPlace = place.Toggle ? !ShowsPlace : place.On;
+                return true;
+            default:
+                return false;
+        }
+    }
 
     /// <summary>The menus of mods' own that are up or waiting to be (<see cref="ScriptOp.MenuOpen"/>). Never saved: a game can't be while there's one.</summary>
     public Menus.CustomMenus Menus => _menus ??= new(Plugins);

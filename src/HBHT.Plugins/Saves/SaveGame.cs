@@ -70,11 +70,20 @@ public sealed record SaveGame
     /// <summary>The weather. None starts it as a new game does: clear, with a new game's wind.</summary>
     public SaveWeather? Weather { get; init; }
 
+    /// <summary>Who's another size than their own (<see cref="ScriptOp.BodySize"/>), or null for no one.</summary>
+    public IReadOnlyList<SaveSize>? Sizes { get; init; }
+
+    /// <summary>Whether the player jumps (<see cref="ScriptOp.PlayerJump"/>), or null where they don't.</summary>
+    public bool? Jumps { get; init; }
+
     /// <summary>
     /// The minimaps' pieces the party has seen (<c>MiniMap_Save</c>), for each minimap where they're not as it starts.
     /// </summary>
     public IReadOnlyList<SaveMinimap> Minimaps { get; init; } = [];
 }
+
+/// <summary>How many times their own size someone is, their head and what they hold, or everyone with no <paramref name="Entity"/>.</summary>
+public sealed record SaveSize(RecordId? Entity, float Scale, float Head, float Held);
 
 /// <summary>A minimap's seen pieces, by their place in its record.</summary>
 public sealed record SaveMinimap(RecordId MapSet, IReadOnlyList<int> Seen);

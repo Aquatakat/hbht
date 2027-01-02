@@ -119,7 +119,7 @@ public sealed partial class TrekLoop : IMapObjectHost
         Zone = zone;
         Player = player;
         Camera = camera;
-        Wanderers = new Wanderers(game.Plugins) { Does = DoErrand };
+        Wanderers = new Wanderers(game.Plugins) { Does = DoErrand, Sized = game.Sizes.Of };
         Use = new MapObjectUse(game, MenuText.From(game.Plugins), this) { World = zone.World, Camera = camera, PlayerRadius = player.Sphere.Radius };
         Hud = new TrekHud(game);
         Box = DialogueBox.For(game);

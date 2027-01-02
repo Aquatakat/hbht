@@ -100,6 +100,9 @@ The set of ops is the `JsonDerivedType` list on `ScriptOp` (`ScriptOps.cs`), wit
 | `message.show` | `text` | trigger | (engine code: the windows' help and trek's journal notice) |
 | `party.heal` | `member` | trigger | (engine code: the Goblin Ambush's end) |
 | `party.restoreStat` | `stat`, `member` (else the leader) | trigger | (engine code: the Goblin Ambush's end) |
+| `body.size` | `entity`? (else everyone), `scale`?, `head`?, `held`?, `toggle`? | effect, trigger | (engine code: `!balloon`, `!bigw`, `!flea`; [sizes](characters.md#sizes)) |
+| `player.jump` | `on`?, `toggle`? | effect, trigger | (engine code: `!flea`; [jumping](movement.md#jumping)) |
+| `world.showPlace` | `on`?, `toggle`? | effect, trigger | (engine code: `!version`; [events](events.md#cheats)) |
 | `trek.returnTo` | `place`, `position`, `heading` | trigger | (engine code: the Goblin Ambush's end, `Zones.SavedPosition`) |
 | `battle.heal` | `member`? (else the leader), `amount`? (else in full) | trigger, on an event inside a battle | (engine code: the Goblin Ambush's start, `Combat.Init`; [events](events.md#inside-a-battle)) |
 | `battle.lockLine` | `text`, `speaker`? | trigger, on an event inside a battle | (engine code: the Goblin Ambush's fall, `TurnOrder.Defeat`) |

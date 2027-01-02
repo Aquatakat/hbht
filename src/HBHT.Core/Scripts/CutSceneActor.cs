@@ -33,7 +33,14 @@ public sealed class CutSceneActor
     public RecordId Entity { get; }
 
     /// <summary>Its entity's actor, radius, scale and height.</summary>
-    public EntityBody Look { get; }
+    public EntityBody Look { get; private set; }
+
+    /// <summary>Gives it how it looks now that sizes have changed (<see cref="Characters.Sizes"/>).</summary>
+    internal void Fit(EntityBody look)
+    {
+        Look = look;
+        Body.Fit(look);
+    }
 
     public Body Body { get; }
 

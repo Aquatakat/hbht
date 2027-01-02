@@ -157,6 +157,10 @@ public enum WorldValue
 [JsonDerivedType(typeof(CharacterRaiseProtection), "character.raiseProtection")]
 // The world's.
 [JsonDerivedType(typeof(WorldRegate), "world.regate")]
+[JsonDerivedType(typeof(WorldShowPlace), "world.showPlace")]
+// How big people are, and the player's jump.
+[JsonDerivedType(typeof(BodySize), "body.size")]
+[JsonDerivedType(typeof(PlayerJump), "player.jump")]
 // A menu of a mod's own.
 [JsonDerivedType(typeof(MenuOpen), "menu.open")]
 [JsonDerivedType(typeof(MenuClose), "menu.close")]
@@ -933,6 +937,45 @@ public partial record ScriptOp
     public sealed record WorldRegate : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect | OpUse.Trigger | OpUse.InBattle | OpUse.Errand;
+    }
+
+    /// <summary>
+    /// The chunk the player's in and where in it they stand are shown at the bottom of the screen, or no longer (<c>!version</c>, docs/hardcoded-content.md#cheats). It's
+    /// forgotten as the game is left or another is loaded.
+    /// </summary>
+    /// <param name="On">Whether it's shown.</param>
+    /// <param name="Toggle">It's shown if it wasn't and not if it was, whatever <paramref name="On"/> says.</param>
+    public sealed record WorldShowPlace(bool On = true, bool Toggle = false) : ScriptOp
+    {
+        protected override OpUse Places() => OpUse.Effect | OpUse.Trigger;
+    }
+
+    // ---- How big people are --------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Someone, or everyone, is another size from now on, wherever they are, until it's said again (docs/systems/characters.md#sizes). Each size is how many times what their
+    /// own record has, so 1 puts it back. One that's left out stays as it is. A save keeps it.
+    /// </summary>
+    /// <param name="Entity">Who, or null for everyone. Someone's own goes over everyone's: the two are multiplied.</param>
+    /// <param name="Scale">All of them. They also move that many times as far with each step.</param>
+    /// <param name="Head">Their head.</param>
+    /// <param name="Held">Whatever they hold.</param>
+    /// <param name="Toggle">Where they're already these sizes, they go back to their own.</param>
+    public sealed record BodySize([property: RefersTo(RecordTypes.Entity, RecordTypes.Who)] RecordId? Entity = null, float? Scale = null, float? Head = null, float? Held = null, bool Toggle = false) : ScriptOp
+    {
+        /// <summary>What's wrong with one, or null.</summary>
+        public string? Problem => Scale is null && Head is null && Held is null ? "It changes no size: give it a scale, a head or a held."
+            : new[] { Scale, Head, Held }.Any(s => s is { } size && !(size > 0 && float.IsFinite(size))) ? "A size is more than 0 times their own." : null;
+
+        protected override OpUse Places() => OpUse.Effect | OpUse.Trigger;
+    }
+
+    /// <summary>The player jumps with A where it has nothing to use, or no longer does (<c>!flea</c>, docs/systems/movement.md#jumping). A save keeps it.</summary>
+    /// <param name="On">Whether they jump.</param>
+    /// <param name="Toggle">They jump if they didn't and don't if they did, whatever <paramref name="On"/> says.</param>
+    public sealed record PlayerJump(bool On = true, bool Toggle = false) : ScriptOp
+    {
+        protected override OpUse Places() => OpUse.Effect | OpUse.Trigger;
     }
 
     // ---- A trigger's alone ---------------------------------------------------------------------------------------------------

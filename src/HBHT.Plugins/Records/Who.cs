@@ -86,6 +86,7 @@ public partial record ScriptOp
             ActorRunTo o => At(o.Entity) is var x && x == o.Entity ? o : o with { Entity = x },
             ActorAnimate o => At(o.Entity) is var x && x == o.Entity ? o : o with { Entity = x },
             ActorHold o => At(o.Entity) is var x && x == o.Entity ? o : o with { Entity = x },
+            BodySize { Entity: { } e } o => At(e) is var x && x == e ? o : o with { Entity = x },
             ActorPutAway o => At(o.Entity) is var x && x == o.Entity ? o : o with { Entity = x },
             ShopOpen o => At(o.Keeper) is var x && x == o.Keeper ? o : o with { Keeper = x },
             TrainingOpen o => At(o.Trainer) is var x && x == o.Trainer ? o : o with { Trainer = x },

@@ -2,6 +2,7 @@ using HBHT.Core;
 using HBHT.Core.Events;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
+using HBHT.Plugins.Saves;
 
 namespace HBHT.Rom.Tests;
 
@@ -27,12 +28,12 @@ public sealed class CheatTests(Na10Import fixture)
     public void TheCodesAreTheCheatsTablesAsTheNameEntryWritesThem()
     {
         var game = GameState.NewGame(Set);
-        Assert.Equal(["!slashing", "!darkside", "!cheater", "!bingo", "Keepbusy", "Imadoofus"],
+        Assert.Equal(["!slashing", "!darkside", "!cheater", "!bingo", "Keepbusy", "Imadoofus", "!balloon", "!bigw", "!flea", "!version"],
             Set.All<TriggerRecord>(RecordTypes.Trigger).Where(t => t.On == GameEvents.CheatEntered)
                 .Select(t => t.If!.OfType<ScriptOp.CheckName>().Single().Text));
         Assert.True(game.Triggers.IsCode("!bingo"));
-        // The toggles, the model swaps and !version aren't ported, so they're names; !gene and !gotmilk are no codes in 1.0.
-        Assert.False(game.Triggers.IsCode("!balloon"));
+        // The model swaps aren't ported, so they're names; !gene and !gotmilk are no codes in 1.0.
+        Assert.False(game.Triggers.IsCode("!tweety"));
         Assert.False(game.Triggers.IsCode("!gene"));
         Assert.False(game.Triggers.IsCode("Alaron"));
         Assert.False(game.Triggers.IsCode("!BINGO"));
@@ -80,5 +81,42 @@ public sealed class CheatTests(Na10Import fixture)
         Assert.True(accepted);
         Assert.EndsWith("Imadoofus", Assert.Single(shown).Trim(), StringComparison.Ordinal);
         Assert.EndsWith("Keepbusy", Assert.Single(Enter(game, "Imadoofus").Shown).Trim(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheTogglesGoOnAndOffAndASaveKeepsThem()
+    {
+        var game = GameState.NewGame(Set);
+        var (alaron, other) = (Set.Get<EntityRecord>(Ids.Alaron).Body!, Set.Get<EntityRecord>(TestBattles.Rat).Body!);
+        Assert.Same(alaron, game.Sizes.Of(Ids.Alaron, alaron));
+        foreach (var code in new[] { "!balloon", "!bigw", "!flea" })
+            Assert.True(Enter(game, code).Accepted);
+        Check(game);
+        var save = SaveFile.Parse(SaveFile.Serialize(game.Save()));
+        Check(GameState.Load(Set, save));
+
+        foreach (var code in new[] { "!flea", "!bigw", "!balloon" })
+            Assert.True(Enter(game, code).Accepted);
+        Assert.Same(alaron, game.Sizes.Of(Ids.Alaron, alaron));
+        Assert.False(game.Jumps);
+        var plain = SaveFile.Serialize(game.Save());
+        Assert.DoesNotContain("\"sizes\"", plain, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"jumps\"", plain, StringComparison.Ordinal);
+
+        void Check(GameState on)
+        {
+            Assert.Equal(alaron with { Scale = alaron.Scale / 4, HeadScale = 2, HeldScale = 2 }, on.Sizes.Of(Ids.Alaron, alaron));
+            Assert.Equal(other with { HeadScale = 2, HeldScale = 2 }, on.Sizes.Of(TestBattles.Rat, other));
+            Assert.True(on.Jumps);
+        }
+    }
+
+    [Fact]
+    public void VersionSaysTheOriginalsVersion()
+    {
+        var game = GameState.NewGame(Set);
+        Assert.Equal("Aidyn Chronicles\nVersion: 02.02a-LOT-CHECK\nCompile: Feb  2 2001-06:04:39", Assert.Single(Enter(game, "!version").Shown));
+        Assert.True(game.ShowsPlace);
+        Assert.False(GameState.Load(Set, game.Save()).ShowsPlace);
     }
 }

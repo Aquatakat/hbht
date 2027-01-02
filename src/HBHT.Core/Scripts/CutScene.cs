@@ -91,6 +91,9 @@ public sealed class CutScene
     private static readonly int StimulusTicks = Cadence.Frames(2);
 
     private readonly GameState _game;
+
+    /// <summary>The sizes its actors were last given theirs at (<see cref="Characters.Sizes.Version"/>).</summary>
+    private int _sizes;
     private readonly IScriptHost? _host;
     private readonly List<CutSceneActor> _actors = [];
     private readonly List<string> _problems = [];
@@ -310,6 +313,15 @@ public sealed class CutScene
     /// <param name="motion">Each actor's animations.</param>
     public void Tick(Func<CutSceneActor, IActorMotion> motion)
     {
+        if (_sizes != _game.Sizes.Version)
+        {
+            _sizes = _game.Sizes.Version;
+            foreach (var actor in _actors)
+            {
+                if (_game.Plugins.TryGet<DbRecord>(actor.Entity)?.Body is { } own)
+                    actor.Fit(_game.Sizes.Of(actor.Entity, own));
+            }
+        }
         foreach (var actor in _actors)
         {
             actor.StepFade();
@@ -537,11 +549,12 @@ public sealed class CutScene
     {
         Unhide();
         var entity = spawn.Actor;
-        if (_game.Plugins.TryGet<DbRecord>(entity)?.Body is not { } look)
+        if (_game.Plugins.TryGet<DbRecord>(entity)?.Body is not { } own)
         {
             Problem($"{entity} has no body to spawn.");
             return;
         }
+        var look = _game.Sizes.Of(entity, own);
         if (Point(spawn.Mark) is not { } at)
             return;
         var body = Body.Spawn(Stage.World, at, look, _game.Random.World);

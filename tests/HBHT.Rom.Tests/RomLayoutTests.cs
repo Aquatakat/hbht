@@ -70,6 +70,9 @@ public class RomLayoutTests
                 Assert.Equal(CasesAt(na10, original), CasesAt(rom, bytes));
             else if (PointerTables.Contains(table))
                 Assert.Equal(Pointees(na10, original), Pointees(rom, bytes));
+            else if (table == CodeTable.VersionText)
+                // Each version says its own, and when it was compiled.
+                Assert.StartsWith("Aidyn Chronicles\nVersion: 02.", System.Text.Encoding.ASCII.GetString(bytes), StringComparison.Ordinal);
             else
                 Assert.True(bytes.SequenceEqual(original), $"{table} isn't NA 1.0's.");
         }

@@ -43,7 +43,7 @@ internal static class TriggerImporter
         var cheats = ctx.Db.Strings[RomStringTable.Cheats].Select(DialogueText.Unescape).ToList();
         ctx.WriteRecords("triggers.json",
             BuildTriggers(ctx.Engine, WorldImporter.FirstScriptObject(ctx.Chunks, ctx.Archive, OpeningMap, OpeningScript), messages, chunks, cheats,
-                CombatImporter.SparedLine(ctx.Db), CombatImporter.CombatLine(ctx.Db, CombatImporter.DissipatesLine)));
+                CombatImporter.SparedLine(ctx.Db), CombatImporter.CombatLine(ctx.Db, CombatImporter.DissipatesLine), VersionText(ctx.Rom)));
         ctx.WriteLua(ShadowMergeLua);
     }
 
@@ -72,8 +72,9 @@ internal static class TriggerImporter
     /// <param name="cheats">The Cheats string table, the codes and the two hints. None writes no cheats.</param>
     /// <param name="sparedLine">The line Alaron says as the party falls in the Goblin Ambush, the combat strings' <c>0x74</c>.</param>
     /// <param name="dissipates">What the Shadow's vanishing shows, the combat strings' <c>0xF0</c>.</param>
+    /// <param name="version">What <c>!version</c> shows (<see cref="VersionText"/>).</param>
     internal static List<TriggerRecord> BuildTriggers(EngineTables tables, RecordId openingObject, Messages messages,
-        IReadOnlyList<ChunkRecord>? chunks = null, IReadOnlyList<string>? cheats = null, string sparedLine = "", string dissipates = "")
+        IReadOnlyList<ChunkRecord>? chunks = null, IReadOnlyList<string>? cheats = null, string sparedLine = "", string dissipates = "", string version = "")
     {
         var cinematic = (int n) => RecordId.Decimal(RecordTypes.Cinematic, n);
         var triggers = new List<(string On, RecordId? Subject, IReadOnlyList<ScriptOp>? If, IReadOnlyList<ScriptOp> Do)>
@@ -133,6 +134,8 @@ internal static class TriggerImporter
             triggers.AddRange(Cheats(cheats));
         triggers.AddRange(GoblinAmbush(sparedLine));
         triggers.AddRange(ShadowRules(tables, dissipates));
+        if (cheats is not null)
+            triggers.AddRange(Toggles(cheats, version));
         return [.. triggers.Select((t, i) => new TriggerRecord(RecordId.Decimal(RecordTypes.Trigger, i), t.On, t.Subject, t.If, t.Do))];
     }
 
@@ -142,8 +145,8 @@ internal static class TriggerImporter
     /// (<c>Cheats.Slashing</c> <c>0x8003ED24</c>, <c>Cheats.Darkside</c> <c>0x8003ED48</c>); <c>!cheater</c> gives each member 500,000
     /// experience and <c>!bingo</c> the party 100,000 gold, each once, by its flag (<c>Cheats.Cheater</c> <c>0x8003EE28</c>, 3693;
     /// <c>Cheats.Bingo</c> <c>0x8003EFA4</c>, 3694); <c>Keepbusy</c> and <c>Imadoofus</c> each show the line after it, which names the other
-    /// (<c>Cheats.Keepbusy</c> <c>0x8003F030</c>, <c>Cheats.Imadoofus</c> <c>0x8003F094</c>). The toggles, the model swaps and
-    /// <c>!version</c> (lines 0–2, 5–7, 16) aren't ported; <c>!gene</c> and <c>!gotmilk</c> (14, 15) are no codes in 1.0.
+    /// (<c>Cheats.Keepbusy</c> <c>0x8003F030</c>, <c>Cheats.Imadoofus</c> <c>0x8003F094</c>). The toggles and <c>!version</c>
+    /// (lines 0–2, 16) are <see cref="Toggles"/>, and the model swaps (5–7) aren't ported; <c>!gene</c> and <c>!gotmilk</c> (14, 15) are no codes in 1.0.
     /// </summary>
     internal static IEnumerable<(string On, RecordId? Subject, IReadOnlyList<ScriptOp>? If, IReadOnlyList<ScriptOp> Do)> Cheats(IReadOnlyList<string> lines)
     {
@@ -156,6 +159,32 @@ internal static class TriggerImporter
         yield return ("cheat.entered", null, [typed(9), clear(3694)], [set(3694), new ScriptOp.PartyAddGold(100000)]);
         yield return ("cheat.entered", null, [typed(10)], [new ScriptOp.MessageShow(lines[11])]);
         yield return ("cheat.entered", null, [typed(12)], [new ScriptOp.MessageShow(lines[13])]);
+    }
+
+    /// <summary>
+    /// The cheats that change how people look and what the player can do: <c>!balloon</c> has heads at twice their size and <c>!bigw</c> what's held
+    /// (<c>Cheats.ToggleBalloon</c>, <c>0x8003ECD0</c>, and <c>ToggleBigWeapons</c>, <c>0x8003ECEC</c>; 2 at <c>0x800CDC08</c> and <c>0x800CDBE4</c>), <c>!flea</c> has Alaron at a quarter of his and jumping
+    /// (<c>Cheats.ToggleFlea</c>, <c>0x8003ED08</c>; 0.25 at <c>0x800CDBF4</c>), each until it's typed again, and <c>!version</c> says the game's version and shows where the player is (<c>Cheats.Version</c>,
+    /// <c>0x8003F0F8</c>), which typed again it no longer does, the port's. 1.0's heads are Alaron's alone, the only one drawn apart from its body; the port's are everyone's.
+    /// </summary>
+    internal static IEnumerable<(string On, RecordId? Subject, IReadOnlyList<ScriptOp>? If, IReadOnlyList<ScriptOp> Do)> Toggles(IReadOnlyList<string> lines, string version)
+    {
+        var typed = (string code) => new ScriptOp.CheckName(lines.First(l => l == code));
+        yield return ("cheat.entered", null, [typed("!balloon")], [new ScriptOp.BodySize(Head: 2, Toggle: true)]);
+        yield return ("cheat.entered", null, [typed("!bigw")], [new ScriptOp.BodySize(Held: 2, Toggle: true)]);
+        yield return ("cheat.entered", null, [typed("!flea")],
+            [new ScriptOp.BodySize(DbRecordIds.Required(new ItemId(Alaron)), Scale: 0.25f, Toggle: true), new ScriptOp.PlayerJump(Toggle: true)]);
+        yield return ("cheat.entered", null, [typed("!version")], [new ScriptOp.MessageShow(version), new ScriptOp.WorldShowPlace(Toggle: true)]);
+    }
+
+    /// <summary>What <c>!version</c> says: the version, and the date and time it was compiled. 1.0's last line, the size of its code, is left out, as the port has none of it.</summary>
+    internal static string VersionText(RomImage rom)
+    {
+        var parts = System.Text.Encoding.ASCII.GetString(rom.Table(CodeTable.VersionText)).Split('\0', StringSplitOptions.RemoveEmptyEntries);
+        // An edited ROM may have put words of its own there.
+        if (parts.Length < 3)
+            return string.Concat(parts);
+        return string.Join('\n', parts[0].Split('\n').Where(l => !l.Contains("%lu", StringComparison.Ordinal))).Replace("%s-%s", $"{parts[1]}-{parts[2]}", StringComparison.Ordinal);
     }
 
     /// <summary>

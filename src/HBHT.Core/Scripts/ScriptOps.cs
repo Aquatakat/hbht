@@ -46,7 +46,8 @@ public sealed class ScriptOps
     public static bool ChangesState(ScriptOp op) => op is ScriptOp.FlagSet or ScriptOp.FlagClear or ScriptOp.PartyAddGold
         or ScriptOp.PartyTakeGold or ScriptOp.PartyAddItem or ScriptOp.PartyTakeItem or ScriptOp.PartyAddMember
         or ScriptOp.PartyRemoveMember or ScriptOp.PartyAddExperience or ScriptOp.CharacterRaise
-        or ScriptOp.WorldRegate or ScriptOp.MenuOpen or ScriptOp.MenuClose or ScriptOp.MenuSet;
+        or ScriptOp.WorldRegate or ScriptOp.MenuOpen or ScriptOp.MenuClose or ScriptOp.MenuSet
+        or ScriptOp.BodySize or ScriptOp.PlayerJump or ScriptOp.WorldShowPlace;
 
     /// <summary>Whether a raise is of the Level, which a member's experience sets, so that only a joining enemy's can be (<see cref="ScriptOp.CharacterRaiseStat"/>).</summary>
     internal static bool RaisesLevel(ScriptOp.CharacterRaise op) => op is ScriptOp.CharacterRaiseStat raise && raise.Stat == Characters.Stat.Level.Record;
@@ -151,6 +152,8 @@ public sealed class ScriptOps
                 return true;
             case ScriptOp.MenuOpen or ScriptOp.MenuClose or ScriptOp.MenuSet:
                 return _world.Menu(op);
+            case ScriptOp.BodySize or ScriptOp.PlayerJump or ScriptOp.WorldShowPlace:
+                return _world.Change(op);
             default:
                 return false;
         }

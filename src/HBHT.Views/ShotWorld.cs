@@ -142,7 +142,7 @@ public partial class ShotWorld : Node3D
         }
     }
 
-    private static bool LooksLike(ShotActor a, ShotActor b) => (a.Entity, a.Member.Model, a.Scale, a.Look?.Actor, a.Look?.Radius, a.Look?.Alpha) == (b.Entity, b.Member.Model, b.Scale, b.Look?.Actor, b.Look?.Radius, b.Look?.Alpha);
+    private static bool LooksLike(ShotActor a, ShotActor b) => (a.Look?.HeadScale, a.Look?.HeldScale) == (b.Look?.HeadScale, b.Look?.HeldScale) && (a.Entity, a.Member.Model, a.Scale, a.Look?.Actor, a.Look?.Radius, a.Look?.Alpha) == (b.Entity, b.Member.Model, b.Scale, b.Look?.Actor, b.Look?.Radius, b.Look?.Alpha);
 
     /// <summary>Has everything as it is on a tick, and says what the camera sees.</summary>
     /// <param name="through">What it's seen through in place of the shot's camera, or null for that.</param>
@@ -199,7 +199,7 @@ public partial class ShotWorld : Node3D
         public ShotActor Actor { get; set; }
 
         public CastView(ShotActor actor, EntityBody look, PluginSet plugins, Models models, Texture2D? shadow)
-            : base($"Cast {actor.Key}", new Body(default, look.Radius, actor.Scale), look, plugins, models, shadow, owned: actor.Motion)
+            : base($"Cast {actor.Key}", new Body(default, look.Radius, actor.Scale) { HeadScale = look.HeadScale ?? 1, HeldScale = look.HeldScale ?? 1 }, look, plugins, models, shadow, owned: actor.Motion)
         {
             Actor = actor;
             HoldsStill = true;

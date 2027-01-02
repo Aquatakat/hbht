@@ -275,6 +275,7 @@ The port's, not the original's (it has no Lua), and the user's to revisit:
 - **The raises and `battle.heal` are the only writes to a sheet.** Nothing lowers a stat, takes a spell away or touches experience and gear from Lua; `party.addExperience` and `party.restoreStat` are a trigger's. They come when a handler needs one.
 - **A spell's `lua` effect** (`LuaEffect`, [magic](magic.md)) still loads and does nothing. It needs the battle API's targets first.
 - **Ops that take over** (`cinematic.play`, `script.start`, `credits.roll`, `game.over`, `trek.returnTo`) aren't in the API. Carried out in a trigger's `do` loop, they'd take over as a written one does; they wait for a handler that needs one.
+- **`body.size`, `player.jump` and `world.showPlace`** ([events](events.md#cheats)) aren't in the API either. A trigger or a script node does them; they wait for a handler that needs one.
 - **A plugin's Lua in more than one file**: there's no `require`. A loader over the plugin's own `lua/` folder, with each module run fresh per call as the file is, is the natural shape.
 - **`print` goes nowhere in the game**: `LuaHost.Output` is for a console the runtime doesn't have yet. Trying a handler shows what it prints; a script that's played in the editor doesn't.
 - **Lua-CSharp's next version** (0.5.9) should bring `LuaTable.Freeze`, which can replace the proxies (and `rawset`'s wrapper), and `NumberFormat`. Read its release notes for changes of meaning before taking it, and run `LuaSandboxTests`, which are the spike's probes.

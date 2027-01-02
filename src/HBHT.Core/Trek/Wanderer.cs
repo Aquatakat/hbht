@@ -53,7 +53,14 @@ public sealed partial class Wanderer
     public PartyObject Party { get; }
 
     /// <summary>The party's entity's model and size.</summary>
-    public EntityBody Look { get; }
+    public EntityBody Look { get; private set; }
+
+    /// <summary>Gives it how it looks now that sizes have changed (<see cref="Characters.Sizes"/>).</summary>
+    internal void Fit(EntityBody look)
+    {
+        Look = look;
+        Body.Fit(look);
+    }
 
     /// <summary>What's on its face, while a conversation with it says (<see cref="Scripts.ExpressCue"/>).</summary>
     public Actors.FaceShown Shows { get; } = new();

@@ -298,6 +298,13 @@ public abstract partial class BodyView : Node3D
         _last = feet;
         Position = drawn.ToGodot();
         if (_turn is not null)
+            _turn.Scale = Vector3.One * Body.Scale;
+        if (Body.HeadScale != _headSize && _model?.Animator is { } animator)
+        {
+            _head ??= HeadRig.For(_plugins!, _actor!);
+            animator.SizeHead(_head, _headSize = Body.HeadScale);
+        }
+        if (_turn is not null)
             _turn.Rotation = new Vector3(0, Mathf.Atan2(heading.X, heading.Y), 0);
     }
 
@@ -326,6 +333,9 @@ public abstract partial class BodyView : Node3D
     }
 
     private HeadRig? _head;
+
+    /// <summary>The size its head was last given.</summary>
+    private float _headSize = 1;
 
     /// <summary>
     /// Lights the body by the moon and the point lights that reach its centre this frame (<see cref="WorldLights.ForBody"/>).
@@ -370,6 +380,8 @@ public abstract partial class BodyView : Node3D
         for (var slot = 0; slot < _held.Length; slot++)
         {
             var want = slot < held.Count ? held[slot] : null;
+            if (want is { } own && Body.HeldScale != 1)
+                want = own with { Scale = own.Scale * Body.HeldScale };
             if (_held[slot]?.Held != want)
             {
                 if (_held[slot] is { } old)

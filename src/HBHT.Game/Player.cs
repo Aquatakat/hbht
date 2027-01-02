@@ -78,8 +78,10 @@ public partial class Player : Node3D
         var drawn = Motion.Movement == MovementMode.Modern ? feet : ((_last ?? feet) + feet) / 2;
         Position = drawn.ToGodot();
         _last = feet;
-        if (_model is not null)
-            _model.Rotation = new Vector3(0, Mathf.Atan2(Motion.Heading.X, Motion.Heading.Y), 0);
+        if (_model is null)
+            return;
+        _model.Rotation = new Vector3(0, Mathf.Atan2(Motion.Heading.X, Motion.Heading.Y), 0);
+        _model.Scale = Vector3.One * Motion.Body.Scale;
     }
 
     /// <summary>Draws him where he is now, not partway from where he was, after a jump; then resets the interpolation.</summary>

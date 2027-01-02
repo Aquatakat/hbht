@@ -159,6 +159,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         StyleOverlay();
         hud.AddChild(_cameraIntent);
         hud.AddChild(_overlay);
+        hud.AddChild(_place);
         hud.AddChild(_message);
         AddChild(hud);
         // GitHub's latest release, asked for once a run as the cards play, which the title menu offers (docs/systems/updates.md).
@@ -809,7 +810,10 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
             DressPlayer(_plugins!);
         if (session.Trek.PlayerAnimation is ActorAnimator animator)
         {
-            animator.Look(session.Trek.PlayerGaze.Rig, session.Trek.PlayerGaze.Gaze);
+            var size = _player.Motion.Body.HeadScale;
+            var head = session.Trek.PlayerGaze.Rig ?? (size != 1 && session.Trek.PlayerLook is { } look ? Core.Actors.HeadRig.For(_plugins!, look) : null);
+            animator.Look(head, session.Trek.PlayerGaze.Gaze);
+            animator.SizeHead(head, size);
             animator.Express(session.Trek.PlayerShows.Now, 0, _blinks++);
         }
         _player.Fade(session.Trek.PlayerFade);
@@ -1055,6 +1059,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
 
         if (_overlay.Visible)
             UpdateOverlay(chunks, focus);
+        _place.Text = _session?.PlaceShown ?? "";
     }
 
     /// <summary>

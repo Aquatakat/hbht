@@ -97,6 +97,8 @@ public enum CodeTable
     /// <c>NewJournalEntryPopup</c>), a C string.
     /// </summary>
     JournalNotice,
+    /// <summary>What <c>!version</c> shows (<c>0x800D0978</c> in 1.0), then the date and the time it was compiled, three C strings.</summary>
+    VersionText,
     /// <summary>Flag, Borg8 image, x and y of each world map piece (<c>WorldMapPieces</c>).</summary>
     WorldMapPieces,
     /// <summary>Borg8 image, x and y of each town's name on the world map (<c>0x800d0b20</c> in 1.0).</summary>

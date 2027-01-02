@@ -405,6 +405,22 @@ public sealed class ActorAnimator : IActorMotion
         _skinned?.Update();
     }
 
+    private float _headSize = 1;
+
+    /// <summary>Has its head so many times its own size from now on, about its neck, however it's turned (docs/systems/characters.md#sizes). One with no head that can be told stays as it is.</summary>
+    public void SizeHead(HeadRig? head, float size)
+    {
+        if (_headSize == size && ReferenceEquals(_head, head))
+            return;
+        Unturn();
+        if (!ReferenceEquals(_head, head))
+            _headNodes = _eyeNodes = null;
+        (_head, _headSize) = (head, size);
+        TurnHead();
+        _mirroring?.Update();
+        _skinned?.Update();
+    }
+
     private IReadOnlyList<GripLayer> _fingers = [];
     private readonly Dictionary<string, Node3D?> _fingerNodes = [];
 
@@ -448,11 +464,20 @@ public sealed class ActorAnimator : IActorMotion
     {
         CloseHands();
         PoseFace();
-        if (_gaze is not { } to || _head?.Stand(_shown.State, _shown.Clock) is not { } stand)
+        if (_gaze is null && _headSize == 1 || _head?.Stand(_shown.State, _shown.Clock) is not { } stand)
             return;
+        if (_gaze is { } to)
+            Turn(stand, to);
+        // Last, so that its eyes, which are on it, go with it.
+        if (_headSize != 1)
+            Turn(_headNodes ??= NodesOf(_head.Head.Nodes), new Transform3D(Basis.FromScale(Vector3.One * _headSize), stand.Pivot.ToGodot() * (1 - _headSize)));
+    }
+
+    private void Turn(HeadStand stand, Gaze to)
+    {
         if (to.Head is { } head)
-            Turn(_headNodes ??= NodesOf(_head.Head.Nodes), HeadRig.Move(stand, head).ToGodot());
-        if (!_head.HasEyes)
+            Turn(_headNodes ??= NodesOf(_head!.Head.Nodes), HeadRig.Move(stand, head).ToGodot());
+        if (!_head!.HasEyes)
             return;
         _eyeNodes ??= NodesOf(_head.Head.Eyes);
         for (var i = 0; i < _eyeNodes.Length; i++)

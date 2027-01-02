@@ -96,6 +96,7 @@ public static class RomVersions
         new(CodeTable.PotionDescriptions,         0x40,   0x00D0360, 0x00DC8E0),
         new(CodeTable.ItemDescriptions,           0x14C,  0x00D03A0, 0x00DC948),
         new(CodeTable.SpellDescriptions,          0xE0,   0x00D04EC, 0x00DCAA8),
+        new(CodeTable.VersionText,                0x60,   0x00D1578, 0x00DA5A0),
         new(CodeTable.WorldMapTowns,              0x24,   0x00D1720, 0x00DDF50),
         new(CodeTable.RegionFlags,                0x7A4,  0x00D1E6C, 0x00DE7CC),
         new(CodeTable.ScriptBattleFlags,          0xC,    0x00D2A80, 0x00DF740),

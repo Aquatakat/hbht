@@ -18,7 +18,6 @@ The larger tasks, in order. Sizes, where one was given, are relative: S, M, L.
 | --- | --- |
 | **The rest of the editor:** the World tab and the journal over the editor's game, as the Party tab is, which it shows only with [made-up values](systems/editor.md#a-menus-page), and using doors, tripwires and teleporters from their map object pages. Then the [smaller items](#the-editor) | |
 | **More of the bugfix mod:** the content fixes the user chooses ([bugfix-mod](systems/bugfix-mod.md)), and the cut content that's restored beside them ([restored-mod](systems/restored-mod.md)). What the hunt through the game's story data found, and the user chose, is in. Left: what playing its restored scenes finds ([user checks](user-checks.md)) | S |
-| **The cheats' toggles and `!version`,** which need engine options first ([hardcoded content](hardcoded-content.md#cheats)) | S |
 | **The wording audit,** [below](#wording-audit). For later | |
 | **A mod manager,** [below](#a-mod-manager). For later | |
 | **Kinds of weather as records,** so that a mod can add one with its own look ([hardcoded content](hardcoded-content.md#whats-left)). For later, the user's call | M |
@@ -163,7 +162,7 @@ The reasons and the likely fixes are in [lua](systems/lua.md#whats-left).
 
 - The VM's `..` has no length cap, so a doubling loop reaches 2 GB before it fails. The fix is in Lua-CSharp's `CONCAT`; raising it upstream is the user's call.
 - There's no `require` across a plugin's files, and `print` goes to no console in the game.
-- The ops that take over (`cinematic.play`, `script.start` and the rest) aren't in the API.
+- The ops that take over (`cinematic.play`, `script.start` and the rest) aren't in the API, nor are `body.size`, `player.jump` and `world.showPlace`.
 - A spell's `lua` effect loads and does nothing.
 - An op's `reads` can't say "whoever the event's about", so a handler that reads the dead one's sheet has to list every entity that may be.
 

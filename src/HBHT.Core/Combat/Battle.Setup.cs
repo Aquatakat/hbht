@@ -361,7 +361,7 @@ public sealed partial class Battle
     /// </summary>
     private Combatant Make(int slot, Character sheet, bool hostile, bool party, Vector2 cell, int direction, bool nudge = true)
     {
-        var look = sheet.Record.Body ?? Visuals.NoBody;
+        var look = Game.Sizes.Of(sheet.Entity, sheet.Record.Body ?? Visuals.NoBody);
         var footprint = Footprint(look);
         var at = BodyStart(Arena.Origin, cell);
         // A body walking to a point in combat gives it up where it stands after 30 ticks of coming no nearer (Body.StepTowardGoal).

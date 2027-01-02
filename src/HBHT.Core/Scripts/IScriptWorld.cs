@@ -104,6 +104,9 @@ public interface IScriptWorld
     {
     }
 
+    /// <summary>Does what an op asks of how people and the player are: <see cref="ScriptOp.BodySize"/>, <see cref="ScriptOp.PlayerJump"/>, <see cref="ScriptOp.WorldShowPlace"/>. Whether it could.</summary>
+    bool Change(ScriptOp op) => false;
+
     /// <summary>Does what an op of a mod's menus asks (<see cref="ScriptOp.MenuOpen"/>, <see cref="ScriptOp.MenuClose"/>, <see cref="ScriptOp.MenuSet"/>). Whether it could; it can't where there are none.</summary>
     bool Menu(ScriptOp op) => false;
 

@@ -17,6 +17,18 @@ public partial class Game
 
     private readonly Label _overlay = new() { Position = new Vector2(8, 8), Visible = Debugging };
 
+    /// <summary>Where the player is, once <c>!version</c> has asked for it (<see cref="Core.GameSession.PlaceShown"/>), in any build: near the bottom left, as 1.0 has it.</summary>
+    private readonly Label _place = Place();
+
+    private static Label Place()
+    {
+        var label = new Label { GrowVertical = Control.GrowDirection.Begin };
+        label.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomLeft, Control.LayoutPresetMode.Minsize, 24);
+        label.AddThemeColorOverride("font_outline_color", Colors.Black);
+        label.AddThemeConstantOverride("outline_size", 4);
+        return label;
+    }
+
     /// <summary>The overlay's drawing of what Camera: Enhanced is trying to do in a battle.</summary>
     private readonly CameraIntentView _cameraIntent = new() { Visible = Debugging };
 

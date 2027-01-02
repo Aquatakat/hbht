@@ -84,6 +84,13 @@ internal static class RecordRules
     {
         if (record is EntityRecord { Body.TrekRadius: not > 0 })
             yield return ("body.trekRadius", "The player's sphere needs a size: a trek radius is above 0.");
+        if (record is EntityRecord { Body: { } body })
+        {
+            if (body.HeadScale is not (null or > 0))
+                yield return ("body.headScale", "A head is more than 0 times its own size.");
+            if (body.HeldScale is not (null or > 0))
+                yield return ("body.heldScale", ScriptOp.ActorHold.NoSize);
+        }
         switch (record)
         {
             case FlagRecord { Formula: { } formula }:
@@ -243,6 +250,8 @@ internal static class RecordRules
                         yield return ($"do[{i}]", $"{trigger.Do[i].Name} can't run on {trigger.On}, inside a battle: only an op that changes nothing the battle plays with can.");
                     if (BattleEvents.Refuses(trigger.Do[i], trigger.On) is { } refused)
                         yield return ($"do[{i}]", refused);
+                    if (trigger.Do[i] is ScriptOp.BodySize { Problem: { } size })
+                        yield return ($"do[{i}]", size);
                     if (trigger.Do[i] is ScriptOp.CharacterRaiseStat { Stat: var stat } && stat == Level && trigger.On != BattleEvents.Joining)
                         yield return ($"do[{i}]", LevelRaised);
                 }

@@ -15,16 +15,12 @@ What stays in code is engine vocabulary:
 ## What's left
 
 - **Kinds of weather** (layer 3): clear, fog, rain and snow are the engine's four, rain or snow by the terrain. Records for them would let a mod add one (a sandstorm for the desert) with its own look. For later, the user's call ([roadmap](roadmap.md#next)).
-- **The cheats' options** (layer 3), below.
 - **Unsettled**: whether 1.0 reads perception per dialogue entity (`EntityDB::GetPerception`). The importer writes 10 on the dialogue entities (`EntityRecord.DialoguePerception`), which also covers a wanderer whose entity no plugin has.
 
 ## Cheats
 
-Typed as Alaron's name in the Options' Rename, the ones that set a flag, give experience or gold, or say something are the base plugin's triggers on `cheat.entered` ([events](systems/events.md#cheats)). The rest aren't ported, so the name entry takes them as names, where 1.0 puts the name back.
+Typed as Alaron's name in the Options' Rename. They're the base plugin's triggers on `cheat.entered` ([events](systems/events.md#cheats)), but for the model swaps, which the name entry takes as names, where 1.0 puts the name back:
 
 | Code | Effect | Needs |
 | --- | --- | --- |
-| `!balloon`, `!bigw` | Toggle drawing heads, or weapons, at double size (`Cheats.BigHeads` `0x800DA494`, `Cheats.BigWeapons` `0x800DA490`, read in `Bodies.Render`) | 3: render options |
-| `!flea` | Toggles a quarter-size Alaron who jumps with A (`Cheats.Flea` `0x800DA498`, `Bodies.Render`, `Body.ApplyInput`) | 3: a player option |
 | `!crawdaddy`, `!fatboy`, `!tweety` | The player's model becomes the chaos trooper, ogre or gryphon (actors `0x2E82`, `0x324D`, `0x3094`), or Alaron's again if it already is; rejected with no player body (`Cheats.SwapPlayerModel` `0x8003ED6C`) | Not planned, the owner's choice |
-| `!version` | Shows "Version: 02.02a-LOT-CHECK", the compile time and the code size, and turns on the map row, column and X/Z display (`Debug.ShowCoords` `0x800DACA6`, drawn in `AppProc`) | 3: a debug option |

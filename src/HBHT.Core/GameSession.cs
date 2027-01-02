@@ -1622,6 +1622,9 @@ public sealed partial class GameSession
     /// <summary>The party leader's entity whose body's steps the player moves by under Modern movement, or null before the first tick.</summary>
     private RecordId? _playerBodyOf;
 
+    /// <summary>The sizes it was given them at (<see cref="Characters.Sizes.Version"/>).</summary>
+    private int _playerSizes;
+
     /// <summary>
     /// Gives the player the party leader's body's steps under Modern movement (<see cref="ModernRules.For"/>): how far the rest of a
     /// step carries him once the stick is let go, and how he sets off; and its timing of his uses of containers and teleporters
@@ -1632,19 +1635,32 @@ public sealed partial class GameSession
     private void KeepPlayerBody()
     {
         var leader = Game.Leader;
-        if (leader == _playerBodyOf)
+        if (leader == _playerBodyOf && _playerSizes == Game.Sizes.Version)
             return;
-        _playerBodyOf = leader;
+        if (_playerSizes != Game.Sizes.Version)
+            Trek.Wanderers.Fit();
+        (_playerBodyOf, _playerSizes) = (leader, Game.Sizes.Version);
         var record = Game.LeaderRecord;
-        var body = record?.Body;
+        var body = record?.Body is { } own ? Game.Sizes.Of(leader!.Value, own) : null;
         Trek.PlayerSounds = record?.Sounds;
         Trek.Player.Rules = ModernRules.Default.For(body);
         Trek.PlayerLook = body;
         // A leader without a body leaves it as it was.
         if (body is not null)
-            (Trek.Player.Body.FallsStraight, Trek.Player.Body.Scale) = (body.FallsStraight, body.Scale);
+        {
+            Trek.Player.Body.FallsStraight = body.FallsStraight;
+            Trek.Player.Body.Fit(body);
+        }
         Trek.FitPlayer();
     }
+
+    /// <summary>
+    /// The chunk the player's in and where in it they stand, X and Z, while that's shown in trek (<see cref="ScriptOp.WorldShowPlace"/>), or null: 1.0's <c>%c%02d-(%2.1f,%2.1f)</c>
+    /// (<c>Debug.ShowCoords</c>, <c>0x800DACA6</c>, drawn in <c>AppProc</c>).
+    /// </summary>
+    public string? PlaceShown => Game.ShowsPlace && TrekRuns && Trek.Chunks.ChunkAt(Trek.Player.Sphere.Position) is { } chunk
+        && Trek.Player.Sphere.Position - Trek.Chunks.Origin(chunk) is var at
+            ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{chunk.Name}-({at.X:F1},{at.Z:F1})") : null;
 
     /// <summary>The player's body's actor: the party leader's (<see cref="EntityBody.Actor"/>), Alaron's in the base game.</summary>
     public RecordId? PlayerActor => Game.LeaderRecord?.Body?.Actor;

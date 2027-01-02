@@ -78,7 +78,7 @@ public sealed partial class TrekLoop
             case MenuAction.Accept:
                 if (dead || frozen || TeleportFade.Fading || _using is not null)
                     return PressOutcome.Ignored;
-                return UseNearest() ? PressOutcome.Used : PressOutcome.Ignored;
+                return UseNearest() ? PressOutcome.Used : Game.Jumps && Player.Body.Jump() ? PressOutcome.Taken : PressOutcome.Ignored;
             case MenuAction.Back:
                 return !frozen && PressB() ? PressOutcome.Taken : PressOutcome.Ignored;
             default:

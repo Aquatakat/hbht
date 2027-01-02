@@ -20,6 +20,18 @@ Each type's fields are its declaration in `HBHT.Plugins.Records`; what follows i
 
 The tables are read from the code segment for each ROM version, and the literals are carried as facts from the code.
 
+## Sizes
+
+How large somebody is, their head and what they hold, has one place it's asked for, `Sizes.Of` (`GameState.Sizes`), which gives their body's record with the sizes worked in. All that follows from a size (the collision radius, the step, the height, the camera's measures) is worked out of that record, so none of it can disagree.
+
+- **A record's own** are `body.scale`, `body.headScale` and `body.heldScale`, a multiple each and 1 when left out. A mod gives a character a large head by `headScale` and nothing else.
+- **`body.size`** changes them as the game goes: `scale`, `head` and `held`, for an `entity` or, with none, for everyone. Someone's own and everyone's multiply, over the record's. With `toggle`, a size that's already as asked goes back to 1. It sets what it names and leaves the others, and it's in the save ([saves](saves.md#the-format)).
+- **Who takes them:** the player, wanderers and a cut-scene's actors, those who are there already too, who are fitted again when `Sizes.Version` moves (`Body.Fit`), and a battle's combatants as they're made, which is why the op isn't for an event inside one.
+- **A head** grows about the neck's pivot, which is found as [turning it](../formats/actors.md#heads) finds it, so whoever's head can't be found keeps theirs. The size goes on after the turn (`ActorAnimator.SizeHead`).
+- **What's held** is drawn by the body's `HeldScale` times the size `actor.hold` gave it (`BodyView.Hold`).
+
+A small body also walks a small step, as the animation's root motion goes by its scale, in 1.0 too: `!flea`'s Alaron covers a quarter of the ground.
+
 ## A character sheet
 
 `Character` is the original's `CharSheet`: stats, skills, experience, aspect, school, True Name, heavy, protection, damage and a spellbook. `Character.Create` builds one from an entity record (`Entity::Init`), with its experience at its level's threshold, as a joining party member's is. The sheet keeps that record and reads its aspect, school, heavy and sole weapon from it, so a loaded sheet takes the record now installed, not the one it was saved under; its True Name is the save's, or for a save without it the record's or its flag's. Stats and skills are held by record ([below](#a-mods-own-stats-and-skills)): every stat, skill and weapon skill the installed plugins have, the original's and a mod's alike. Whether a character can learn a spell, for a scroll and a trainer alike, is `Character.CanLearn`. Equipment is in [items](items.md); the effects of spells, potions and worn enchantments, up to 15 spells' and seven potions', and how they age, are in [magic](magic.md#effects-on-a-character).

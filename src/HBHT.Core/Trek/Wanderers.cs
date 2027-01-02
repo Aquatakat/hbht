@@ -45,6 +45,19 @@ public sealed class Wanderers(PluginSet plugins)
     /// </summary>
     public Action<Wanderer, ScriptOp>? Does { get; set; }
 
+    /// <summary>How someone looks at the size they are now (<see cref="Characters.Sizes.Of"/>); as their record has them, without.</summary>
+    public Func<RecordId, EntityBody, EntityBody>? Sized { get; set; }
+
+    /// <summary>Gives everyone how they look now that sizes have changed.</summary>
+    internal void Fit()
+    {
+        foreach (var w in _all)
+        {
+            if (plugins.TryGet<DbRecord>(w.Party.Entity)?.Body is { } own)
+                w.Fit(Sized?.Invoke(w.Party.Entity, own) ?? own);
+        }
+    }
+
     private readonly List<Wanderer> _all = [];
     private readonly List<CrowdMember?> _crowd = [];
     private readonly Dictionary<RecordId, WanderRules> _rules = [];
@@ -91,8 +104,9 @@ public sealed class Wanderers(PluginSet plugins)
         if (party.Home is not { } homeId || map[homeId] is not WanderNodeObject home || (home.Flags & WanderFlags.Move) == 0)
             return null;
         var record = plugins.TryGet<DbRecord>(party.Entity);
-        if (record?.Body is not { } look)
+        if (record?.Body is not { } own)
             return null;
+        var look = Sized?.Invoke(party.Entity, own) ?? own;
         var at = map.Origin + party.Position;
         // AllocWanderer sweeps from 1 above the party to 1 below, its sphere's centre there, or failing that from on high.
         var body = Body.Spawn(world, at, look, random, near: at.Y);
@@ -117,8 +131,9 @@ public sealed class Wanderers(PluginSet plugins)
     public bool HasRoom(LoadedMap map, PartyObject party, CollisionSphere player)
     {
         var pose = BodyPose.Of(plugins, party);
-        if (plugins.TryGet<DbRecord>(party.Entity)?.Body is not { } look || pose is { Lies: true, Solid: false })
+        if (plugins.TryGet<DbRecord>(party.Entity)?.Body is not { } own || pose is { Lies: true, Solid: false })
             return true;
+        var look = Sized?.Invoke(party.Entity, own) ?? own;
         var place = new CollisionSphere { Radius = look.Radius, Position = map.Origin + party.Position };
         var away = (pose?.InTheWay(place, party.Faces ?? Body.DefaultHeading) ?? place).Position - player.Position;
         return MathF.Abs(away.Y) > Crowd.Height || new Vector2(away.X, away.Z).Length() >= look.Radius * look.Scale;

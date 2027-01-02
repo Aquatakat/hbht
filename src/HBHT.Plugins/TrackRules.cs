@@ -77,6 +77,9 @@ internal static class TrackRules
             case ScriptOp.ActorLook { Ticks: < 0 }:
                 yield return "Coming to look at something takes 0 ticks or more.";
                 break;
+            case ScriptOp.BodySize { Problem: { } problem }:
+                yield return problem;
+                break;
             case ScriptOp.ActorHold { Scale: <= 0 }:
                 yield return ScriptOp.ActorHold.NoSize;
                 break;
