@@ -22,6 +22,8 @@ public enum ScriptGesture
     StopEarly,
     DontStop,
     Track,
+    /// <summary>The side tracks that can be stopped at the line: a menu of its own, where there are any.</summary>
+    StopTrack,
     RemoveAction,
     /// <summary>For a test, where it goes when it holds.</summary>
     GoesSo,
@@ -96,6 +98,7 @@ public static class ScriptMenu
                 add.Add(new(ScriptGesture.DontStop, "Don't stop early"));
         }
         add.Add(new(ScriptGesture.Track, "Start a side track", limits.WhyNot("track.start", OpUse.Setup)));
+        add.Add(new(ScriptGesture.StopTrack, "Stop side track", limits.WhyNot("track.stop", OpUse.Setup) ?? (form.TracksToStop(key).Count == 0 ? "There's no other side track to stop here. One also ends by itself after its last line, unless it loops." : null)));
         if (!isTest)
         {
             add.Add(new(ScriptGesture.RemoveAction, "Remove action", isOnSetup ? null : step.Effect is null ? "This line has no action yet. Use Add action… to give it one."

@@ -1192,6 +1192,19 @@ public partial class ScriptView : VBoxContainer
                     AddCalledTo(menu, key, step);
                     continue;
                 }
+                if (item is { Gesture: ScriptGesture.StopTrack, WhyNot: null })
+                {
+                    var (tracks, which) = (_form!.TracksToStop(key), new PopupMenu());
+                    foreach (var track in tracks)
+                        which.AddItem(track);
+                    which.IndexPressed += i => Do(() =>
+                    {
+                        _form!.StopTrack(key, tracks[(int)i]);
+                        return key;
+                    });
+                    menu.AddSubmenuNodeItem(item.Text, which);
+                    continue;
+                }
                 // The keys are only to be read here: a menu that's no button's hears none of its own, so the page's (OnKey) are all that does anything by them.
                 menu.AddItem(item.Text, (int)item.Gesture, KeysOf(item.Gesture));
                 if (item.WhyNot is not { } why)

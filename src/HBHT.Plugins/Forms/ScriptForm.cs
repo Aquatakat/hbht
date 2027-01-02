@@ -143,14 +143,14 @@ public sealed class ScriptForm
     /// <summary>An op in words: "Set flag: Maren asked for her bow".</summary>
     public string Does(JsonObject op) => Form.Words.Of(op, FieldType.Of(typeof(ScriptOp)));
 
-    /// <summary>An op of a node's setup in words. A camera move with no time of its own is said with the script's default there: "Move the camera to mark 39, over 2.33 seconds (default)".</summary>
+    /// <summary>An op of a node's setup in words. A camera move with no time of its own is said with the script's default there: "Move the camera to mark 39, over 2.33 s (default)".</summary>
     public string DoesInSetup(ScriptStep step, int at)
     {
         var op = step.Setup[at];
         if (!ScriptEdits.IsTimed((string?)op["op"]) || op["ticks"] is not null || CameraTimes.At(step, at) is not { Count: > 0 } times)
             return Does(op);
         var said = times.Select(t => FieldText.Seconds(t)).ToList();
-        return $"{Does(op)}, over {(said.Count == 1 ? said[0] : $"{string.Join(", ", said.SkipLast(1))} or {said[^1]}")} {(said is ["1"] ? "second" : "seconds")} (default)";
+        return $"{Does(op)}, over {(said.Count == 1 ? said[0] : $"{string.Join(", ", said.SkipLast(1))} or {said[^1]}")} s (default)";
     }
 
     private (ScriptGraph? Of, PluginCatalog? In, ScriptCameraTimes? Times) _cameraTimes;
@@ -297,6 +297,17 @@ public sealed class ScriptForm
 
     /// <summary>Starts a side track as a node is reached (<see cref="ScriptEdits.AddTrack"/>) and returns the key of its first line.</summary>
     public string AddTrack(string key, string? track = null) => Edit($"Start a side track at {Says(key)}", r => ScriptEdits.AddTrack(r, key, Names, track));
+
+    /// <summary>The side tracks that a node may stop: the script's, but for one that it starts itself, is in, or stops already.</summary>
+    public IReadOnlyList<string> TracksToStop(string key)
+    {
+        static IEnumerable<string> Named(ScriptStep step, string kind) => step.Setup.Where(op => (string?)op["op"] == kind).Select(op => op["track"]?.ToString()).OfType<string>();
+        return Graph[key] is not { } step ? [] : [.. Graph.Steps.SelectMany(s => Named(s, "track.start")).Distinct()
+            .Except([.. Named(step, "track.start"), .. Named(step, "track.stop"), Graph.CardOf(key)?.InTrack?.Track?.Name ?? ""])];
+    }
+
+    /// <summary>Has a side track stopped as a node is reached (<see cref="ScriptEdits.StopTrack"/>).</summary>
+    public void StopTrack(string key, string track) => Edit($"Stop the side track “{track}” at {Says(key)}", r => ScriptEdits.StopTrack(r, key, track));
 
     /// <summary>Takes one op out of a node's setup (<see cref="ScriptEdits.RemoveSetup"/>).</summary>
     public string? RemoveSetup(string key, int at) => Edit($"Remove action {(Graph[key]?.Setup.ElementAtOrDefault(at) is { } op ? $"“{Does(op)}”" : "nothing")}", r => ScriptEdits.RemoveSetup(r, key, at));

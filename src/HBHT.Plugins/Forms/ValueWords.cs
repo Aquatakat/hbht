@@ -79,7 +79,7 @@ public sealed class ValueWords(PluginCatalog catalog)
             case FieldKind.Object when value is JsonObject o:
                 return depth >= Deepest ? "…" : Object(o, type, depth);
             case FieldKind.Whole when type.IsTime:
-                return FieldText.Shown(value, type) is "1" ? "1 second" : $"{FieldText.Shown(value, type)} seconds";
+                return $"{FieldText.Shown(value, type)} s";
             default:
                 return FieldText.Of(value, type);
         }

@@ -495,6 +495,15 @@ public static class ScriptEdits
         return KeyOf(made);
     }
 
+    /// <summary>Has a side track stopped as a node is reached, before the rest of its setup, so that what the track moved is free for that.</summary>
+    public static void StopTrack(JsonObject script, string key, string track)
+    {
+        var node = Find(script, key);
+        var setup = (JsonArray?)node["setup"]?.DeepClone() ?? [];
+        setup.Insert(0, new JsonObject { ["op"] = "track.stop", ["track"] = track });
+        Put(node, "setup", setup);
+    }
+
     // ---- Where it goes -----------------------------------------------------------------------------------------------------
 
     /// <summary>

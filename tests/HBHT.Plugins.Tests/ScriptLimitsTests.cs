@@ -250,7 +250,7 @@ public sealed class ScriptLimitsTests : IDisposable
         form.Write(ticks, "1.5");
         Assert.Equal("90", ticks.In(form.Json)!.ToJsonString());
         var type = FormEdits.TypeOf(form.Json, form.Type, ticks)!;
-        Assert.Equal("1.5 seconds", form.Words.Of(ticks.In(form.Json), type));
+        Assert.Equal("1.5 s", form.Words.Of(ticks.In(form.Json), type));
         Assert.All(Enumerable.Range(0, 5000), n => Assert.Equal($"{n}", FieldText.ReadShown(FieldText.Shown(n, type), type)!.ToJsonString()));
         Assert.Null(FieldText.ReadShown("", type));
         Assert.Throws<ModEditException>(() => FieldText.ReadShown("soon", type));
@@ -278,16 +278,29 @@ public sealed class ScriptLimitsTests : IDisposable
         var session = ModSession.Open(_temp.Root, "my");
         var scene = new ScriptForm(session, Id("scene"));
         string Says(string key, int at = 0) => scene.DoesInSetup(scene.Graph[key]!, at);
-        Assert.Equal("Move the camera to mark 1, over 1 second (default)", Says("0"));
-        Assert.Equal("Turn the camera to mark 2, over 3 seconds (default)", Says("1", 1));
+        Assert.Equal("Move the camera to mark 1, over 1 s (default)", Says("0"));
+        Assert.Equal("Turn the camera to mark 2, over 3 s (default)", Says("1", 1));
         // The talk goes back to the choices, so this may come after the slow one.
-        Assert.Equal("Move the camera to mark 2, over 1 or 3 seconds (default)", Says("2"));
-        Assert.Equal("Move the camera to mark 3, over 1 or 3 seconds (default)", Says("3"));
-        Assert.Equal("Move the camera to mark 3, over 0.5 seconds", Says("3", 1));
-        Assert.Equal("Take the camera round mark 4, by 90°, over 1 second (default)", Says("6"));
+        Assert.Equal("Move the camera to mark 2, over 1 or 3 s (default)", Says("2"));
+        Assert.Equal("Move the camera to mark 3, over 1 or 3 s (default)", Says("3"));
+        Assert.Equal("Move the camera to mark 3, over 0.5 s", Says("3", 1));
+        Assert.Equal("Take the camera round mark 4, by 90°, over 1 s (default)", Says("6"));
         // What another script leaves it at, or hands on, isn't known here.
         Assert.Equal("Move the camera to mark 5", Says("7"));
         var run = new ScriptForm(session, Id("run"));
         Assert.Equal("Move the camera to mark 1", run.DoesInSetup(run.Graph["0"]!, 0));
+    }
+
+    [Fact]
+    public void ASideTrackIsStoppedFromTheMenuOfALineOutsideIt()
+    {
+        var scene = new ScriptForm(Session(), Id("scene"));
+        // The line that starts it, and its own, can't.
+        Assert.NotNull(Item(scene, "0", ScriptGesture.StopTrack).WhyNot);
+        Assert.NotNull(Item(scene, "2", ScriptGesture.StopTrack).WhyNot);
+        Assert.Null(Item(scene, "1", ScriptGesture.StopTrack).WhyNot);
+        scene.StopTrack("1", Assert.Single(scene.TracksToStop("1")));
+        Assert.Equal("Stop a side track: “crowd”", scene.DoesInSetup(scene.Graph["1"]!, 0));
+        Assert.Empty(scene.TracksToStop("1"));
     }
 }
