@@ -259,4 +259,35 @@ public sealed class ScriptLimitsTests : IDisposable
         scene.RemoveSetup("0", 3);
         Assert.Equal(3, scene.Graph["0"]!.Setup.Count);
     }
+
+    /// <summary>A camera move that goes by the script's default says what that is there, by every way to it.</summary>
+    [Fact]
+    public void AMoveWithNoTimeOfItsOwnSaysTheDefault()
+    {
+        _temp.Aidyn();
+        _temp.Mod("my", """
+            [{ "id": "my:script/scene", "number": 0, "mode": "Cutscene", "nodes": [
+               { "index": 0, "kind": "Menu", "text": "Well?", "setup": [{ "op": "camera.moveTo", "mark": 1 }, { "op": "track.start", "track": "a", "node": 6 }], "links": [1, 2] },
+               { "index": 1, "kind": "Line", "text": "Slow.", "setup": [{ "op": "camera.time", "ticks": 180 }, { "op": "camera.turnTo", "mark": 2 }], "links": [3] },
+               { "index": 2, "kind": "Line", "text": "As it is.", "setup": [{ "op": "camera.moveTo", "mark": 2 }], "links": [3] },
+               { "index": 3, "kind": "Line", "text": "On.", "setup": [{ "op": "camera.moveTo", "mark": 3 }, { "op": "camera.moveTo", "mark": 3, "ticks": 30 }] },
+               { "index": 6, "kind": "Line", "setup": [{ "op": "camera.goRound", "mark": 4, "degrees": 90 }], "effect": { "op": "script.call", "scripts": ["my:script/run"] }, "links": [7] },
+               { "index": 7, "kind": "Line", "setup": [{ "op": "camera.moveTo", "mark": 5 }] }] },
+             { "id": "my:script/run", "number": 0, "mode": "Conversation", "nodes": [{ "index": 0, "kind": "Line", "setup": [{ "op": "camera.moveTo", "mark": 1 }, { "op": "camera.time", "ticks": 90 }] }] }]
+            """);
+        var session = ModSession.Open(_temp.Root, "my");
+        var scene = new ScriptForm(session, Id("scene"));
+        string Says(string key, int at = 0) => scene.DoesInSetup(scene.Graph[key]!, at);
+        Assert.Equal("Move the camera to mark 1, over 1 second (default)", Says("0"));
+        Assert.Equal("Turn the camera to mark 2, over 3 seconds (default)", Says("1", 1));
+        // The talk goes back to the choices, so this may come after the slow one.
+        Assert.Equal("Move the camera to mark 2, over 1 or 3 seconds (default)", Says("2"));
+        Assert.Equal("Move the camera to mark 3, over 1 or 3 seconds (default)", Says("3"));
+        Assert.Equal("Move the camera to mark 3, over 0.5 seconds", Says("3", 1));
+        Assert.Equal("Take the camera round mark 4, by 90°, over 1 second (default)", Says("6"));
+        // What another script leaves it at, or hands on, isn't known here.
+        Assert.Equal("Move the camera to mark 5", Says("7"));
+        var run = new ScriptForm(session, Id("run"));
+        Assert.Equal("Move the camera to mark 1", run.DoesInSetup(run.Graph["0"]!, 0));
+    }
 }

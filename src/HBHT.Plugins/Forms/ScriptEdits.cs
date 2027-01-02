@@ -682,9 +682,6 @@ public static class ScriptEdits
         return Step(script, key) is { Kind: ScriptNodeKind.Line, Text.Length: 0, Speaker: null, Note: null, Selects: null, Effect: null, Links.Count: > 0 } && key != ScriptGraph.Start ? Remove(script, key) : key;
     }
 
-    // What a camera's time is until a script sets one (ScriptOp.CameraTime).
-    private const int FirstCameraTime = 60;
-
     /// <summary>
     /// Has a camera move that's new in a node's setup take as long as the one before it on the way there, and say so itself, so that it stays as it is whatever's done to the one before. Where that one goes
     /// by the script's default, it's what the default is there. The default itself starts the same way. Any other op, and a move that says how long it takes, is left as it is.
@@ -695,7 +692,7 @@ public static class ScriptEdits
             op["ticks"] = CameraTimeBefore(new ScriptGraph(script), key, at);
     }
 
-    private static bool IsTimed(string? op) => op is "camera.moveTo" or "camera.turnTo" or "camera.goRound";
+    internal static bool IsTimed(string? op) => op is "camera.moveTo" or "camera.turnTo" or "camera.goRound";
 
     /// <summary>How long the last camera move before a place in a node's setup takes, by the shortest way back. One that loops has a pace rather than a length, so it's passed over.</summary>
     private static int CameraTimeBefore(ScriptGraph graph, string key, int at)
@@ -728,7 +725,7 @@ public static class ScriptEdits
                     next.Enqueue((to, until, isByDefault));
             }
         }
-        return FirstCameraTime;
+        return ScriptCameraTimes.First;
     }
 
     /// <summary>Takes out what a node does. One that then says and does nothing goes itself. Returns the key of the node to go on from.</summary>

@@ -143,6 +143,35 @@ public sealed class ScriptForm
     /// <summary>An op in words: "Set flag: Maren asked for her bow".</summary>
     public string Does(JsonObject op) => Form.Words.Of(op, FieldType.Of(typeof(ScriptOp)));
 
+    /// <summary>An op of a node's setup in words. A camera move with no time of its own is said with the script's default there: "Move the camera to mark 39, over 2.33 seconds (default)".</summary>
+    public string DoesInSetup(ScriptStep step, int at)
+    {
+        var op = step.Setup[at];
+        if (!ScriptEdits.IsTimed((string?)op["op"]) || op["ticks"] is not null || CameraTimes.At(step, at) is not { Count: > 0 } times)
+            return Does(op);
+        var said = times.Select(t => FieldText.Seconds(t)).ToList();
+        return $"{Does(op)}, over {(said.Count == 1 ? said[0] : $"{string.Join(", ", said.SkipLast(1))} or {said[^1]}")} {(said is ["1"] ? "second" : "seconds")} (default)";
+    }
+
+    private (ScriptGraph? Of, PluginCatalog? In, ScriptCameraTimes? Times) _cameraTimes;
+
+    private ScriptCameraTimes CameraTimes
+    {
+        get
+        {
+            var (graph, catalog) = (Graph, Session.Catalog);
+            if (_cameraTimes.Of != graph || _cameraTimes.In != catalog)
+                _cameraTimes = (graph, catalog, new ScriptCameraTimes(graph, IsCalled || IsTrackOfAnother(catalog), script => RecordId.TryParse(script, out var id) && SetsCameraTime(catalog, id, [])));
+            return _cameraTimes.Times!;
+        }
+    }
+
+    private bool IsTrackOfAnother(PluginCatalog catalog) => catalog.ReferencesTo(Script).Select(r => r.From).Where(from => from.Type == RecordTypes.Script).Distinct()
+        .Any(from => StepsOf(catalog, from).SelectMany(s => s.Setup).Any(op => (string?)op["op"] == "track.start" && op["script"]?.ToString() == Script.ToString()));
+
+    private static bool SetsCameraTime(PluginCatalog catalog, RecordId script, HashSet<RecordId> seen) => seen.Add(script)
+        && StepsOf(catalog, script).Any(s => s.Setup.Any(op => ScriptCameraTimes.Sets(op) is not null) || s.Calls.Any(c => RecordId.TryParse(c, out var id) && SetsCameraTime(catalog, id, seen)));
+
     /// <summary>What a test asks, to follow "if": "Flag is set: Maren asked for her bow" is said as "Maren asked for her bow".</summary>
     public string Holds(ScriptStep step) => step.Condition is not { } condition ? "nothing, so never"
         : Asks(condition);

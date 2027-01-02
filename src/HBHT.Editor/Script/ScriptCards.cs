@@ -268,7 +268,7 @@ public sealed class ScriptCards(ScriptForm form, Font font)
         var isTyped = Typing?.Key == step.Key;
         var says = isTyped ? Typing!.Value.Text : ScriptText.Typed(step.Text).Trim();
         foreach (var (n, before) in step.Setup.Index())
-            at.Say(PieceKind.Setup, form.Does(before), ((string?)before["op"])?.StartsWith("track.", StringComparison.Ordinal) == true ? Beside : IsStaging(before) ? Dim : Does, SmallSize, tip: "This is done as the talk comes to this line.", icon: Icons.OfOp((string?)before["op"] ?? "")).Op = n;
+            at.Say(PieceKind.Setup, form.DoesInSetup(step, n), ((string?)before["op"])?.StartsWith("track.", StringComparison.Ordinal) == true ? Beside : IsStaging(before) ? Dim : Does, SmallSize, tip: "This is done as the talk comes to this line.", icon: Icons.OfOp((string?)before["op"] ?? "")).Op = n;
         if (says.Length > 0 || isTyped || step.Speaker is not null)
         {
             if (step.Speaker is not null || graph.Speakers.Count > 0 || isTyped)
